@@ -484,3 +484,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   by 7.9 (steady); chem_L2se 35 of 41 by 6.8; py3_L2sb stood from hour 5 (61 of 132).
 - 18:30 UTC: py3_L2sb stopped (61 packs of 135 due by hour 5.5, none since hour 5): py-3 stays at L5. Its slot goes to logi_L1t.
 - 19:30 UTC: logi_L1t (L1s + loop-deep, place chests) stood like every L1 run: 2 packs by hour 1.9 of 12 due. Stopped; py2_L2f takes the slot. logi_L2k at 38,881 of 43,200 s, still 74 packs.
+- **20:15 UTC: logi_L2k (L2 + loop-deep + place chests, no starters) FAIL**: the port delivered 100% of plan over the
+  measured window (the surplus of hours 1 to 7 covered the stand), but the check also wants the target made to the
+  end: 0 pack crafts in the last 3 hours, 18.4 planned. It stood from hour 7.8 on batteries (nas batteries, pbsb alloy,
+  simik lead, bio ore, z3 reagent short of methanol; behind them the filtration-media / xyhiphoe / fish loop). The
+  best L2 logistic run (8 to 12 packs an hour to hour 7, against 3.5 and 5 before). Logistic stays at L2s.
