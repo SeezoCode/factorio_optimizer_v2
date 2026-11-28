@@ -10,17 +10,17 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 |---|---:|---|---|---|---|---|---|---|---|---|---|
 | Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h |
 | pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | stopped |
-| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | stopped | · | **pass** 10.8 h | stopped | stopped | running, 2.4 h | stopped | stopped |
+| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | stopped | · | **pass** 10.8 h | stopped | stopped | stopped, 100% | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 2 | 411 | **L5 fed** | **pass** 3.6 h | stopped | stopped | running, 2.4 h | · | stopped | stopped | stopped | · |
-| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | stopped | stopped | running, 2.4 h | · | stopped | stopped | stopped | · |
-| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | · | running, 1.2 h | · | · | stopped | · | · |
+| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | stopped | stopped | **pass** 10.8 h | · | stopped | running, 2.4 h | stopped | · |
+| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | stopped | running, 1.2 h | running, 9.6 h | · | stopped | stopped | stopped | · |
+| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | running, 0 h | stopped | · | · | stopped | · | · |
 | Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · |
 | pY science pack 4 | 51 blocks laid out; stitch not run (after production) | | · | · | · | · | · | · | · | · | · |
 | Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · |
 | Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-11-28 14:28 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-11-28 21:13 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
 ## Conquered
@@ -42,6 +42,13 @@ Sciences that passed at some level, newest last, with the fairest level they pas
   oxygen and slacked lime), 100 barrels and 16 empty honeycombs as the player's carrier kit in the warm-up. Without
   the starters (L2, logi_L2d) the mukmoux bones loop drained at hour 3.5; L1 (built parts only) stands on the tin
   cycle and the water-barrel distribution. See below.
+- **Py science 2: L2s, the factory-flow mod with loop starters all along** (2026-11-28 21:40 UTC, py2_L2se). 12 game
+  hours (2 h warm-up, 10 h measured): 65 pack crafts against 49 due, 3 to 8 every hour, 12 in the last 3 hours
+  (12.2 planned), the port at 100% of plan. Help counted: loop starters while measuring (24,700 coke, 19,300 moss,
+  7,200 biomass, 5,800 seaweed, 3,900 ash, 3,700 fish, and fluids, most of them water-saline, steam, hydrogen and
+  oxygen); the carrier kit through the run (127 barrels, 99 of them while measured, and 54 stone bricks); extras
+  `--loop-deep 7 --carrier-kit run`. Without starters (L2) its bacteria loop drained at hour 6 (py2_L2, older code);
+  py2_L2f (L2 with every fix of the 28th) is running.
 
 ## By science
 
