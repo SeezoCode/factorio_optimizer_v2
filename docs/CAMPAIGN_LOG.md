@@ -494,3 +494,4 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   100%. Starters while measuring: coke 24,676, moss 19,308, biomass 7,230, seaweed 5,838, ash 3,854, fish 3,683 and
   fluids (water-saline 493k, steam 395k, hydrogen 11k, oxygen 10k); kit 127 barrels (99 measured), 54 stone bricks
   (36 measured). Py-2's fairest pass so far.
+- 21:50 UTC queued: logi_L2l (L2 + loop-deep + the kit through the run; logi_L2k stood at hour 7.8), chem_L2sf (chem_L2se's settings again: a second sample).
