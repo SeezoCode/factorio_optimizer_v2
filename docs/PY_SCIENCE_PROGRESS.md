@@ -42,7 +42,7 @@ Sciences that passed at some level, newest last, with the fairest level they pas
   oxygen and slacked lime), 100 barrels and 16 empty honeycombs as the player's carrier kit in the warm-up. Without
   the starters (L2, logi_L2d) the mukmoux bones loop drained at hour 3.5; L1 (built parts only) stands on the tin
   cycle and the water-barrel distribution. See below.
-- **Py science 2: L2s, the factory-flow mod with loop starters all along** (2026-11-28 21:40 UTC, py2_L2se). 12 game
+- **Py science 2: L2s, the factory-flow mod with loop starters all along** (2026-11-28 21:20 UTC, py2_L2se). 12 game
   hours (2 h warm-up, 10 h measured): 65 pack crafts against 49 due, 3 to 8 every hour, 12 in the last 3 hours
   (12.2 planned), the port at 100% of plan. Help counted: loop starters while measuring (24,700 coke, 19,300 moss,
   7,200 biomass, 5,800 seaweed, 3,900 ash, 3,700 fish, and fluids, most of them water-saline, steam, hydrogen and

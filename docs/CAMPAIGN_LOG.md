@@ -489,7 +489,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   end: 0 pack crafts in the last 3 hours, 18.4 planned. It stood from hour 7.8 on batteries (nas batteries, pbsb alloy,
   simik lead, bio ore, z3 reagent short of methanol; behind them the filtration-media / xyhiphoe / fish loop). The
   best L2 logistic run (8 to 12 packs an hour to hour 7, against 3.5 and 5 before). Logistic stays at L2s.
-- **21:40 UTC: Py science 2 PASSES at L2s** (py2_L2se: mod + starters all along + loop-deep + the kit through the
+- **21:20 UTC: Py science 2 PASSES at L2s** (py2_L2se: mod + starters all along + loop-deep + the kit through the
   run, place chests): 65 pack crafts of 49 due over 12 game hours, 12 in the last 3 hours (12.2 planned), the port at
   100%. Starters while measuring: coke 24,676, moss 19,308, biomass 7,230, seaweed 5,838, ash 3,854, fish 3,683 and
   fluids (water-saline 493k, steam 395k, hydrogen 11k, oxygen 10k); kit 127 barrels (99 measured), 54 stone bricks
