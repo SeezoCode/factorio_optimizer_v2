@@ -498,3 +498,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 22:30 UTC: chem_L3sc (rules + starters + kit through the run) 4 packs of 18 due by hour 2.9 and py3_L3s 9 of 32 by
   1.3 (none in hour 2): stopped for logi_L2l and chem_L2sf. **py2_L2f (L2, no starters) 24 of 17 by hour 4.2.**
   chem_L2se 63 of 71 by 11.6 (about 87% in the measured window: short of 95%).
+- 23:05 UTC: **chem_L2se FAIL at 86.0%** of plan over the measured window (the best chemical run below L5: 63 pack
+  crafts by hour 11.6, 17 in the last 3 hours of 18.4 planned; L2s + loop-deep + kit through the run + rate cap 1.5
+  + place chests). Its slot goes to py3_L2sc (L2s + loop-deep + kit through the run). chem_L2sf (the same settings
+  again) running.
