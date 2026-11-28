@@ -495,3 +495,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   fluids (water-saline 493k, steam 395k, hydrogen 11k, oxygen 10k); kit 127 barrels (99 measured), 54 stone bricks
   (36 measured). Py-2's fairest pass so far.
 - 21:50 UTC queued: logi_L2l (L2 + loop-deep + the kit through the run; logi_L2k stood at hour 7.8), chem_L2sf (chem_L2se's settings again: a second sample).
+- 22:30 UTC: chem_L3sc (rules + starters + kit through the run) 4 packs of 18 due by hour 2.9 and py3_L3s 9 of 32 by
+  1.3 (none in hour 2): stopped for logi_L2l and chem_L2sf. **py2_L2f (L2, no starters) 24 of 17 by hour 4.2.**
+  chem_L2se 63 of 71 by 11.6 (about 87% in the measured window: short of 95%).
