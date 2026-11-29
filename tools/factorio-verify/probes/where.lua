@@ -1,5 +1,5 @@
 -- Where an item is now: machines, belts (whole), chests, inserter hands (edit ITEM). Sets beside flow-sim --where.
-local ITEM = "grade-1-nickel"
+local ITEM = "barrel"
 local ok, err = pcall(function()
   local run = storage.run
   local s = (type(run.surface) == "userdata" and run.surface.valid) and run.surface or nil
