@@ -26,6 +26,18 @@ added = subprocess.run(["git", "-C", REPO, "log", "--diff-filter=A", "--format=%
 if added:
     start = min(start, datetime.datetime.fromisoformat(added[-1]))
 commit = subprocess.run(["git", "-C", REPO, "rev-list", "-1", f"--before={start.isoformat()}", "HEAD"], capture_output=True, text=True).stdout.strip()
+# (A run often started from changes committed only after it: when that commit's verify.py lacks one of the run's
+# flags, the first later commit that has them all.)
+def has_flags(c):
+    v = subprocess.run(["git", "-C", REPO, "show", f"{c}:tools/factorio-verify/verify.py"], capture_output=True, text=True).stdout
+    return all(f'"{f}"' in v for f in flags if f.startswith("--"))
+if not has_flags(commit):
+    later = subprocess.run(["git", "-C", REPO, "rev-list", "--reverse", f"--after={start.isoformat()}", "HEAD"], capture_output=True, text=True).stdout.split()
+    ok = [c for c in later[:40] if has_flags(c)]
+    if not ok:
+        sys.exit(f"no commit near {start} has all of {run}'s flags")
+    print(f"(the commit before the start lacks a flag of the run: taking {ok[0][:9]}, after it)")
+    commit = ok[0]
 print(f"{run}: {layout} {' '.join(flags)}\nstarted {start:%Y-%m-%d %H:%M} UTC; code at {commit[:9]}")
 
 scratch = os.environ.get("FLOW_SIM_SCRATCH", tempfile.gettempdir())

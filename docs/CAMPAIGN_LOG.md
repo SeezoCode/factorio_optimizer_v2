@@ -641,7 +641,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   surplus; the packs stood in their maker. Fixed in the check (target_at always set, a target's sink is never an
   overflow sink) and in the model.
 - 18:40 UTC: logi_c1 (logistic L1c, 3 h test, before the port and target fixes) PASSED in the game.
-- 19:00-21:20 UTC, calibration:
+- 19:00-19:50 UTC, calibration:
   - The 18:40 entry's "decline" was no fault: 24.5 crafts/h is Py-1's plan rate, and the pack port takes only that;
     the model reached it later because it buffered more. **Measured in a sandbox: an assembler stands full_output,
     and inserters stop feeding it, once its output holds the insertion limit's crafts** (3 gears at 0.667 s or 1 s a

@@ -44,7 +44,7 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   logistic ~50x (12 game hours in ~15 min).
 - Runs: logi_x1 (logistic L1c 4 h, exported at the build) and py1_x1 (12 h) in the game as calibration targets;
   py2_circ (L1c, older code, no export) as campaign progress. The scheduler is stopped.
-- 19:00-20:30 UTC: **the assembler output limit** (sandbox, tools/flow-combinator/test/sandbox.py with
+- 19:00-19:35 UTC: **the assembler output limit** (sandbox, tools/flow-combinator/test/sandbox.py with
   limits.lua/gate.lua kept in the scratchpad): an assembler stands `full_output`, and inserters put nothing more into
   it, once an item product holds the insertion limit's crafts of it (`max(2, ceil(1.166 / craft s) + 1)` crafts: 3
   gears at 0.667 s or 1 s a craft, 4 at 0.4 s, 2 for slow recipes; Py-1's research center stood full with 6 packs =
@@ -56,10 +56,10 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   2x in the model; each step follows the flow program's rules (the urea maker, on in the model and off in the game,
   posts "behind" and the spore maker's cap gives way); the game's seaweed farm barely ran in hours 1-2 (2, 1 crafts)
   where the model's ran at the cap.
-- **Old exports lack fields** the model reads (primes, carrier_base before 18:30; fluids before 20:20): use
+- **Old exports lack fields** the model reads (primes, carrier_base before 18:30; fluids before 19:45): use
   `replay.py <run> --no-sim` to export again with the run's own code and today's exporter (logi_x1 done:
   solves/logi_x1/flow_sim_replay_model.json; py1_x1's old export works as the farms need no kit).
-- Fixed in the model 20:20: seed temperatures are lists (`steam: [150]`) and the check takes the first candidate in
+- Fixed in the model 19:40: seed temperatures are lists (`steam: [150]`) and the check takes the first candidate in
   the ingredient's range (a product's temperature, the seed temperatures, the fluid's default) or seeds nothing; the
   model had seeded steam at 15 where an oil refinery needs 250 (logistic's oil chain stood still). Logistic at 1.08
   h: 189 of 385 recipes within 30% (139 before). Open: sodium bisulfate/sulfate 950 vs 65 crafts, nexelit ore 2165
