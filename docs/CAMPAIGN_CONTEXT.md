@@ -19,7 +19,7 @@ current; the log of what was tried is [CAMPAIGN_LOG.md](CAMPAIGN_LOG.md), the re
   (same file path keeps the URL; from a new session pass the URL as `url`).
 - Keep-alive: the user worries the container stops after 30 idle minutes. Three hourly scheduled check-ins fire
   into this session at :07, :27 and :47 (trig_01Ea9ZbET52dNvSMRFxCnHL7, trig_018cG15oJoz8fTM8NfK78W9W,
-  trig_01Sx2onJBB9rXDpDoAhCujUu). Delete them at the end (2026-11-29 19:00 UTC report).
+  trig_01Sx2onJBB9rXDpDoAhCujUu). Delete them at the end (2026-12-06 19:00 UTC report).
 - Use all the CPU. Let runs take as long as they need.
 - **Belts only, no robots** (user, 2026-11-26 23:26): layouts must be belt-built; **sinks are allowed**
   (`blocks.local_sinks`: by-products end in a chest or Py's fluid void beside their block).
@@ -27,8 +27,27 @@ current; the log of what was tried is [CAMPAIGN_LOG.md](CAMPAIGN_LOG.md), the re
   chemical work before continuing with py-3, production, py-4 (utility and space were stopped earlier).
   Production's stitch is paused (SIGSTOP, pid in `pgrep -f resume=solves/production`), py-3 runs at the queue's end.
 - Push only to the branch `claude/practical-davinci-i6iqkj-6m4aie` (the user chose that; not main).
-- **Do not stop** unless (a) stuck and progress stalls, (b) a very important decision, (c) **2026-11-29 20:00 CET
-  (19:00 UTC)**: then report progress. The user is in exam season and will not intervene much.
+- **Do not stop** unless (a) stuck and progress stalls, (b) a very important decision, (c) the deadline: then
+  report progress. The user is in exam season and will not intervene much. The deadline was 2026-11-29 20:00 CET;
+  **the user extended it to 2026-12-06 20:00 CET (19:00 UTC)** (2026-11-29 10:10 UTC).
+
+## Phase 2 (from the user, 2026-11-29 10:10 UTC)
+
+"once that's done, could i ask you to work the sciences, and make them work? like fixing the loop issues, or doing
+structures so that lower levels work (L1 is sufficient)? maybe like circuit network controlled factory through a
+lua combinator mod (so it's not gigantic) and maybe some structure changes so that... i'll extend the deadline from
+sunday 20:00 to next sunday 6.12 20:00"
+
+- Goal: each science passes at **L1** (real built parts, the factory run by circuits; no script switching machines).
+- "Once that's done": the last round of phase 1 runs (ending about 17:30 UTC on the 29th) finishes first.
+- **The Lua combinator**: our own small mod (downloading one needs the user's mod portal login; the user may push
+  one to the `mods-upload` branch instead). Fair use: its script reads only the signals wired to it and writes only
+  its own output signals (plus its own memory); machines, inserters and belts act on circuit conditions as a player
+  would wire them. Starters only as a player's one-time kit in the warm-up.
+- Plan: (1) the mod; (2) why logistic stands at L1 (barrel distribution, the tin cycle) in detail; (3) the flow
+  mod's rules (pull, quotas, loop first, shares, gates) as wired combinators, built by the check from the plan
+  (level L1c); (4) structure fixes where a rule cannot be wired (barrel distribution by plan, loop buffers, planner
+  rings); (5) logistic, then py-2, chemical, py-3 at L1; then production and py-4's stitch if time is left.
 
 ## Environment (cloud container, 4 cores, 16 GB, ~60 GB disk allowance)
 
