@@ -90,10 +90,11 @@ Set up as in [CLOUD_SETUP.md](CLOUD_SETUP.md); the container is lost when the se
 | L1s | built + starters | L1 + `--seed-through` (starters all along) | 2 h / 10 h |
 | L3 | rules | fair set + the rule set (script) | 2 h / 22 h (big factories 10 h) |
 | L2 | mod | fair set + `--flow-mod` + the rule set less `--flow` | 2 h / 22 h (big factories 10 h) |
+| L1c | circuit | fair set + `--circuit`: a flow combinator (tools/flow-combinator) beside each machine runs the flow program on its wires (the machine's own red network; the bus over the poles); real parts, a programmable combinator | 2 h / 10 h |
 | L1 | built | fair set + `--pull-built --self-exit-built --reserve-built --reserve-self` (real parts only; before 04:35 on 11-27 it had `--flow --no-pull --pull-built`: those runs are level L1f) | 2 h / 22 h (big factories 10 h) |
 | L0 | plain | `--prime-all` only | 2 h / 22 h |
 
-Ranking for "fairest pass" (launch.py, builds_page.py): L5, L4, L3s, L2s, L1s, L3, L2, L1, L0 (a level with starters
+Ranking for "fairest pass" (launch.py, builds_page.py): L5, L4, L3s, L2s, L1s, L3, L2, L1c, L1, L0 (a level with starters
 all along counts as more help than any level without). Extras a run adds (`--loop-deep 7`, `--carrier-kit run`,
 `--rate-cap 1.5`, ...) are listed per run in solves/<run>/cmd.txt; check fixes (place chests, ground pickup, relief
 limits, heated fluids, the kit's bootstrap) apply to every run started after them.
