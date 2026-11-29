@@ -1549,6 +1549,10 @@ local function start(params)
           for name in pairs((m.flow or {}).take or {}) do
             if not inr[name] and prototypes.item[name] then ings[#ings + 1] = { name = name, type = "item", amount = 1, fuel = true } end
           end
+          -- (A furnace not yet set to its recipe (a barrel filler before its first craft) has no fluid filters: an
+          -- input box counts as the one fluid its planned recipe takes.)
+          local n_fluid_in, only_fluid = 0, nil
+          for _, ing in pairs(r.ingredients) do if ing.type == "fluid" then n_fluid_in = n_fluid_in + 1; only_fluid = ing.name end end
           for _, ing in pairs(ings) do
             local keys = {}
             local ok, err = pcall(function()
@@ -1557,6 +1561,7 @@ local function start(params)
                   local flt = e.get_fluid_filter(i)
                   local proto = e.get_fluid_box_prototype(i)
                   if proto and proto.index == nil and proto[1] then proto = proto[1] end
+                  if not flt and n_fluid_in == 1 and only_fluid == ing.name and not e.get_recipe() then flt = { name = ing.name } end
                   if flt and flt.name == ing.name and proto and proto.production_type ~= "output" then
                     for _, seg in pairs(box_segments(e, i)) do keys[#keys + 1] = channel("f:" .. ing.name .. ":" .. seg, true) end
                   end

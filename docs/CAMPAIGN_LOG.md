@@ -611,3 +611,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   turns). The shares work in logi_c1 (the second water filler planned 2.0%, 2.4% and 95.7% to the simik's, the
   arqad's and the calves' belts; the two small ones ahead after 19 each and held). **py2_circ, chem_circ, py3_circ
   restarted** with the current program.
+- 16:15 UTC: L1c runs ramping (logi_c1 11 of 7 due by hour 1.2; py2_circ 5 of 4, chem_circ 4 of 5, py3_circ 4 of 16
+  by 0.7-0.9). py3_circ's packs wait on arqad propolis, its naphtha barrels: the barreller had no channel for its
+  naphtha (a furnace not yet set to its recipe has no fluid filters). Fixed for the next runs: an input box counts
+  as the one fluid the planned recipe takes.
