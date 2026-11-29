@@ -13,8 +13,18 @@ pub const PERIOD: u64 = 30;
 
 const DRIVER: &str = r#"
 local cells, keyidx, keys, out = {}, {}, {}, {}
-function fs_register(i, prog, p, mem, red, green, count)
-  cells[i] = { prog = prog, ctx = { red = red, green = green, count = count, p = p, mem = mem, tick = 0, dt = 0 } }
+function fs_register(i, prog, p, mem, red, green, count, kr, kg, kc)
+  cells[i] = { prog = prog, kr = kr, kg = kg, kc = kc, ctx = { red = red, green = green, count = count, p = p, mem = mem, tick = 0, dt = 0 } }
+end
+-- (the values of a cell's read keys, red then green then counted, in its key lists' order; 0 is no signal)
+function fs_fill(i, ...)
+  local c = cells[i]
+  local a = { ... }
+  local red, green, count = c.ctx.red, c.ctx.green, c.ctx.count
+  local j = 0
+  for k = 1, #c.kr do j = j + 1; local v = a[j]; if v ~= 0 then red[c.kr[k]] = v else red[c.kr[k]] = nil end end
+  for k = 1, #c.kg do j = j + 1; local v = a[j]; if v ~= 0 then green[c.kg[k]] = v else green[c.kg[k]] = nil end end
+  for k = 1, #c.kc do j = j + 1; count[c.kc[k]] = a[j] end
 end
 function fs_key(i) return keys[i] end
 local function put(t, j)
@@ -66,9 +76,9 @@ pub struct CellRt {
     pub t_red: Option<RegistryKey>,
     pub t_green: Option<RegistryKey>,
     pub t_count: Option<RegistryKey>,
-    pub lkeys_red: Vec<(mlua::String, Sig, String)>,
-    pub lkeys_green: Vec<(mlua::String, Sig, String)>,
-    pub lkeys_count: Vec<(mlua::String, String)>,
+    pub lkeys_red: Vec<(Sig, String)>,
+    pub lkeys_green: Vec<(Sig, String)>,
+    pub lkeys_count: Vec<String>,
     pub registered: bool,
 }
 
@@ -266,19 +276,23 @@ impl Cells {
             let count = self.lua.create_table()?;
             let p: Table = self.lua.registry_value(&self.rt[ci].params)?;
             let mem: Table = self.lua.registry_value(&self.rt[ci].mem)?;
+            let (rr, gg) = self.rt[ci].reads.clone().unwrap_or((vec![], vec![]));
+            let cks: Vec<String> = self.rt[ci].counts.iter().map(|(k, _, _)| k.clone()).collect();
+            // (the key lists live in Lua: a Lua string held from Rust takes a slot of mlua's reference stack, 8000 in
+            // all, and Py science 3's cells have more keys than that)
+            let kr = self.lua.create_sequence_from(rr.iter().map(|(k, _)| k.clone()))?;
+            let kg = self.lua.create_sequence_from(gg.iter().map(|(k, _)| k.clone()))?;
+            let kc = self.lua.create_sequence_from(cks.iter().cloned())?;
             let reg: Function = self.lua.globals().get("fs_register")?;
-            reg.call::<()>((ci + 1, prog, p, mem, red.clone(), green.clone(), count.clone()))?;
+            reg.call::<()>((ci + 1, prog, p, mem, red.clone(), green.clone(), count.clone(), kr, kg, kc))?;
             let c = &mut self.rt[ci];
-            let (rr, gg) = c.reads.clone().unwrap_or((vec![], vec![]));
             for (k, sg) in rr.iter() {
-                c.lkeys_red.push((self.lua.create_string(k)?, *sg, k.clone()));
+                c.lkeys_red.push((*sg, k.clone()));
             }
             for (k, sg) in gg.iter() {
-                c.lkeys_green.push((self.lua.create_string(k)?, *sg, k.clone()));
+                c.lkeys_green.push((*sg, k.clone()));
             }
-            for (k, _, _) in c.counts.iter() {
-                c.lkeys_count.push((self.lua.create_string(k)?, k.clone()));
-            }
+            c.lkeys_count = cks;
             c.t_red = Some(self.lua.create_registry_value(red)?);
             c.t_green = Some(self.lua.create_registry_value(green)?);
             c.t_count = Some(self.lua.create_registry_value(count)?);
@@ -287,30 +301,31 @@ impl Cells {
         let c = &self.rt[ci];
         let comb = c.comb;
         let conn = w.combinators[comb].conn;
-        let fill = |t: &Table, keys: &Vec<(mlua::String, Sig, String)>, red: bool| -> mlua::Result<()> {
+        let vals_of = |keys: &Vec<(Sig, String)>, red: bool, out: &mut Vec<f64>| {
             let n_in = colour_net(&conn, red);
             let n_out = if red { conn.out_red } else { conn.out_green };
             let last = if red { &c.last_red } else { &c.last_green };
             let same = n_in.is_some() && n_in == n_out;
-            for (ls, sg, k) in keys.iter() {
+            for (sg, k) in keys.iter() {
                 let mut v = n_in.map(|n| w.nets[n].get(*sg)).unwrap_or(0);
                 if same {
                     v -= *last.get(k).unwrap_or(&0);
                 }
-                if v != 0 {
-                    t.raw_set(ls.clone(), v as f64)?;
-                } else {
-                    t.raw_set(ls.clone(), mlua::Nil)?;
-                }
+                out.push(v as f64);
             }
-            Ok(())
         };
         let tr: Table = self.lua.registry_value(c.t_red.as_ref().unwrap())?;
         let tg: Table = self.lua.registry_value(c.t_green.as_ref().unwrap())?;
         let tc: Table = self.lua.registry_value(c.t_count.as_ref().unwrap())?;
         if c.reads.is_some() {
-            fill(&tr, &c.lkeys_red, true)?;
-            fill(&tg, &c.lkeys_green, false)?;
+            let mut vals: Vec<f64> = Vec::with_capacity(c.lkeys_red.len() + c.lkeys_green.len() + c.lkeys_count.len());
+            vals_of(&c.lkeys_red, true, &mut vals);
+            vals_of(&c.lkeys_green, false, &mut vals);
+            for k in c.lkeys_count.iter() {
+                vals.push(*c.acc.get(k).unwrap_or(&0.0));
+            }
+            let ff: Function = self.lua.globals().get("fs_fill")?;
+            ff.call::<()>((ci + 1, mlua::Variadic::from_iter(vals.into_iter())))?;
         } else {
             // (a cell with no reads list reads every signal on its input wires, its own last output taken out where
             // in and out are one network: the mod before 2026-11-29 afternoon)
@@ -337,8 +352,10 @@ impl Cells {
                 }
             }
         }
-        for (ls, k) in c.lkeys_count.iter() {
-            tc.raw_set(ls.clone(), *c.acc.get(k).unwrap_or(&0.0))?;
+        if c.reads.is_none() {
+            for k in c.lkeys_count.iter() {
+                tc.raw_set(k.as_str(), *c.acc.get(k).unwrap_or(&0.0))?;
+            }
         }
         if self.trace == Some(comb) && tick < w.tick0 + 216000 {
             let dump = |t: &Table| -> String {
