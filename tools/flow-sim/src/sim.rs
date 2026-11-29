@@ -14,6 +14,13 @@ pub struct Cell {
     pub last: Value,
 }
 
+pub struct Prime {
+    pub machine: usize,
+    pub pf0: u64,
+    pub topups: u32,
+    pub given: Inv,
+}
+
 pub struct Source {
     pub chest: usize,
     pub keep: Vec<(Sig, i64)>,
@@ -51,6 +58,11 @@ pub struct World {
     pub segments: Vec<Segment>,
     pub valves: Vec<Valve>,
     pub voids: Vec<usize>,
+    /// What the voids took, by fluid.
+    pub voided: std::collections::HashMap<Sig, f64>,
+    /// What the sources gave (measured window: given_measure).
+    pub given: Inv,
+    pub given_measure: Inv,
     pub drain_segments: Vec<usize>,
     pub sources: Vec<Source>,
     pub sinks: Vec<SinkRec>,
@@ -79,6 +91,22 @@ pub struct World {
     pub void_except: Vec<Sig>,
     pub used_by: Option<HashMap<Sig, usize>>,
     pub relieved: Inv,
+    // loop starters and the carrier kit (warm-up)
+    pub primes: Vec<Prime>,
+    pub seeds: Vec<Sig>,
+    pub seed_carriers: Vec<Sig>,
+    pub seed_rates: HashMap<(String, Sig), f64>,
+    pub seed_temps: HashMap<Sig, Vec<f64>>,
+    /// Each fluid's default temperature (the exporter's fluids; 15 where it gave none).
+    pub fluid_default: HashMap<Sig, f64>,
+    pub carrier_base: Vec<Sig>,
+    pub demand_of: HashMap<(String, Sig), f64>,
+    pub cshort: HashMap<(usize, Sig), u64>,
+    pub seeded: Inv,
+    pub bootstrapped: Inv,
+    pub t0: u64,
+    pub warm_end: u64,
+    pub seed_stop: u64,
     // measurement
     pub measuring: bool,
     pub target_items: Vec<Sig>,
@@ -115,6 +143,30 @@ impl World {
         let ct = self.craft_ticks(m) / 60.0;
         let crafts = if ct > 0.0 { ((1.166 / ct).ceil() + 1.0).max(2.0) } else { 2.0 };
         (amount * crafts).ceil() as i64
+    }
+
+    /// An assembler's output stands full (status full_output; inserters put nothing more in) once an item product
+    /// holds the insertion limit's crafts of it: 3 gears at 0.667 s or 1 s a craft, 4 at 0.4 s, 2 crafts for slow
+    /// recipes (sandbox, 2026-11-29: the same crafts as the input limit). The machine still crafts what it holds, up
+    /// to a stack. Furnaces fill their result slot (a furnace stood working with 81 plates out).
+    pub fn output_full(&self, m: &Machine) -> bool {
+        if m.is_furnace {
+            return false;
+        }
+        let r = match m.recipe {
+            Some(r) => r,
+            None => return false,
+        };
+        for p in self.recipes[r].products.iter() {
+            if p.fluid {
+                continue;
+            }
+            let a = if p.amount > 0.0 { p.amount } else { p.amount_max.max(p.amount_min) };
+            if a > 0.0 && inv_get(&m.output, p.sig) >= self.insert_limit(m, a) {
+                return true;
+            }
+        }
+        false
     }
 
     // ---- circuits ----------------------------------------------------------------------------------------------

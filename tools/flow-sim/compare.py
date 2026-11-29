@@ -8,11 +8,13 @@ model, the largest differences first. Run from the repository root."""
 import json, os, subprocess, sys
 run = sys.argv[1]
 rest = sys.argv[2:]
-args = [a for i, a in enumerate(rest) if not a.startswith('--') and not (i > 0 and rest[i - 1] == '--hours')]
+args = [a for i, a in enumerate(rest) if not a.startswith('--') and not (i > 0 and rest[i - 1] in ('--hours', '--programs'))]
 model = args[0] if args else f"solves/{run}/flow_sim_model.json"
 extra = []
 if '--hours' in sys.argv:
-    extra = ['--hours', sys.argv[sys.argv.index('--hours') + 1]]
+    extra += ['--hours', sys.argv[sys.argv.index('--hours') + 1]]
+if '--programs' in sys.argv:
+    extra += ['--programs', sys.argv[sys.argv.index('--programs') + 1]]
 rep = f"solves/{run}/flow_sim_report.json"
 r = subprocess.run(['tools/flow-sim/target/release/flow-sim', model, '--report', rep, '--quiet'] + extra, capture_output=True, text=True)
 print(r.stdout.strip())

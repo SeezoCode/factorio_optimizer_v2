@@ -114,7 +114,9 @@ fn main() {
     let mut cells = cells::Cells::new(&mut w, &programs);
     if let Some(i) = args.iter().position(|a| a == "--trace-machine") {
         // the combinator of machine index N: the cell whose red network is the machine's
-        let mi: usize = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        // (a machine's index, or its entity id in the model)
+        let n: usize = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        let mi = w.machines.iter().position(|m| m.id == n as u64).unwrap_or(n);
         let red = w.machines[mi].conn.red;
         cells.trace = cells.rt.iter().find(|c| w.combinators[c.comb].conn.in_red == red && red.is_some() && c.program.as_deref() == Some("flow")).map(|c| c.comb);
         eprintln!("tracing machine {} cell {:?}", mi, cells.trace);
@@ -185,6 +187,8 @@ fn main() {
         if w.params.get("relief").and_then(|x| x.as_bool()).unwrap_or(false) {
             w.step_relief(w.tick.saturating_sub(dt), w.tick);
         }
+        w.step_seeds(w.tick.saturating_sub(dt), w.tick);
+        w.step_kit(w.tick.saturating_sub(dt), w.tick);
         w.step_fluids(dtf);
         if let Some(tid) = trace_seg {
             if let Some(si) = w.segments.iter().position(|x| x.id == tid) {
@@ -286,6 +290,40 @@ fn main() {
     let mut out = serde_json::Map::new();
     out.insert("by_hour".into(), serde_json::json!(by_hour));
     out.insert("timeline".into(), serde_json::Value::Array(timeline));
+    {
+        // (crafts by recipe at the end of the run, from the start: to set beside a live game at any hour)
+        let mut pf = serde_json::Map::new();
+        for m in w.machines.iter() {
+            if let Some(r) = m.recipe {
+                let e = pf.entry(w.recipes[r].name.clone()).or_insert(serde_json::json!(0));
+                *e = serde_json::json!(e.as_u64().unwrap_or(0) + m.finished);
+            }
+        }
+        out.insert("end".into(), serde_json::json!({"h": (w.tick - t0) as f64 / 216000.0, "pf": pf}));
+        let named = |v: &Inv| -> serde_json::Map<String, serde_json::Value> {
+            v.iter().map(|(&k, &n)| (w.sig.bare(k).to_string(), serde_json::json!(n))).collect()
+        };
+        out.insert("bootstrapped".into(), serde_json::Value::Object(named(&w.bootstrapped)));
+        out.insert("seeded".into(), serde_json::Value::Object(named(&w.seeded)));
+        let mut taken = Inv::new();
+        for k in w.sinks.iter() {
+            for (&a, &b) in k.taken.iter() {
+                inv_add(&mut taken, a, b);
+            }
+        }
+        out.insert("taken".into(), serde_json::Value::Object(named(&taken)));
+        out.insert("given".into(), serde_json::Value::Object(named(&w.given)));
+        out.insert("given_measure".into(), serde_json::Value::Object(named(&w.given_measure)));
+        let mut tm = Inv::new();
+        for k in w.sinks.iter() {
+            for (&a, &b) in k.taken_measure.iter() {
+                inv_add(&mut tm, a, b);
+            }
+        }
+        out.insert("taken_measure".into(), serde_json::Value::Object(named(&tm)));
+        out.insert("voided".into(), serde_json::json!(w.voided.iter().map(|(&k, &v)| (w.sig.bare(k).to_string(), serde_json::json!(v.round()))).collect::<serde_json::Map<_, _>>()));
+        out.insert("carrier_base".into(), serde_json::json!(w.carrier_base.iter().map(|&k| w.sig.bare(k).to_string()).collect::<Vec<_>>()));
+    }
     let measured_s = ((end.min(m_to)).saturating_sub(m_from)) as f64 / 60.0;
     let mut ports = serde_json::Map::new();
     let mut verdict = true;

@@ -72,6 +72,8 @@ impl World {
     fn can_start(&self, mi: usize, r: usize) -> Result<(), Status> {
         let m = &self.machines[mi];
         let rec = &self.recipes[r];
+        // (short of an ingredient with its output at the limit: the game shows full_output, not a shortage)
+        let lack = if self.output_full(m) { Status::FullOutput } else { Status::NoIngredients };
         for ing in rec.ingredients.iter() {
             if ing.fluid {
                 let have: f64 = m
@@ -82,10 +84,10 @@ impl World {
                     .map(|b| b.amount)
                     .sum();
                 if have + 1e-6 < ing.amount {
-                    return Err(Status::NoFluid);
+                    return Err(if lack == Status::FullOutput { lack } else { Status::NoFluid });
                 }
             } else if inv_get(&m.input, ing.sig) < ing.amount as i64 {
-                return Err(Status::NoIngredients);
+                return Err(lack);
             }
         }
         // room for the products: an item's slot holds a stack; a fluid's box its capacity
@@ -401,6 +403,9 @@ impl World {
         // Py's voids: what reaches them is gone
         for &mi in self.voids.clone().iter() {
             for b in self.machines[mi].boxes.iter_mut() {
+                if let Some(f) = b.fluid {
+                    *self.voided.entry(f).or_insert(0.0) += b.amount;
+                }
                 b.amount = 0.0;
                 b.fluid = None;
             }
@@ -414,7 +419,7 @@ impl World {
     fn machine_wants(&self, mi: usize, s: Sig) -> i64 {
         let m = &self.machines[mi];
         let mut n = 0;
-        if let Some(r) = m.recipe {
+        if let Some(r) = m.recipe.filter(|_| !self.output_full(m)) {
             for ing in self.recipes[r].ingredients.iter() {
                 if !ing.fluid && ing.sig == s {
                     let lim = self.insert_limit(m, ing.amount);
@@ -747,6 +752,10 @@ impl World {
                 let have = inv_get(&self.containers[c].inv, s);
                 if have < n {
                     inv_add(&mut self.containers[c].inv, s, n - have);
+                    inv_add(&mut self.given, s, n - have);
+                    if self.measuring {
+                        inv_add(&mut self.given_measure, s, n - have);
+                    }
                 }
             }
         }
@@ -1063,5 +1072,171 @@ impl World {
             }
         }
         (want, blocking)
+    }
+
+    // ---- loop starters and the carrier kit (CHECK_SCRIPTS.md 4.4, 4.8, 4.9) ------------------------------------
+
+    fn is_short_status(st: Status) -> bool {
+        st == Status::NoIngredients || st == Status::NoFluid
+    }
+
+    /// seed_tick: every 120 ticks in the warm-up (up to seed_stop), each primed machine standing short gets its loop
+    /// items topped up (prime: items to 1 craft for a carrier, 5 for a seed, 2 for its own products; after its first
+    /// craft its own products to one craft, seeds within their rate; fluids to twice a craft).
+    pub fn step_seeds(&mut self, tick_from: u64, tick_to: u64) {
+        let due: Vec<u64> = (tick_from + 1..=tick_to).filter(|t| t % 120 == 0).collect();
+        if due.is_empty() {
+            return;
+        }
+        let tick = *due.last().unwrap();
+        if tick >= self.warm_end || tick.saturating_sub(self.t0) > self.seed_stop {
+            return;
+        }
+        for pi in 0..self.primes.len() {
+            let mi = self.primes[pi].machine;
+            if !Self::is_short_status(self.machines[mi].status) {
+                continue;
+            }
+            let crafted = self.machines[mi].finished > self.primes[pi].pf0;
+            if !(crafted || self.primes[pi].topups < 10) {
+                continue;
+            }
+            self.primes[pi].topups += 1;
+            let r = match self.machines[mi].recipe {
+                Some(r) => r,
+                None => continue,
+            };
+            let rname = self.recipes[r].name.clone();
+            let ings = self.recipes[r].ingredients.clone();
+            let prods: Vec<String> = self.recipes[r].products.iter().map(|p| self.sig.bare(p.sig).to_string()).collect();
+            for ing in ings.iter() {
+                let name = self.sig.bare(ing.sig).to_string();
+                let in_o = prods.contains(&name);
+                let in_s = self.seeds.contains(&ing.sig);
+                if !(in_o || in_s) {
+                    continue;
+                }
+                let in_c = self.seed_carriers.contains(&ing.sig);
+                if !ing.fluid {
+                    if crafted && in_c {
+                        continue;
+                    }
+                    let k = if in_c { 1.0 } else if in_s { 5.0 } else { 2.0 };
+                    let mut want = (ing.amount * k).ceil() as i64;
+                    if crafted && in_o {
+                        want = ing.amount as i64;
+                    }
+                    let held = inv_get(&self.machines[mi].input, ing.sig);
+                    let mut add = want - held;
+                    if crafted {
+                        if let Some(&rate) = self.seed_rates.get(&(rname.clone(), ing.sig)) {
+                            let given = inv_get(&self.primes[pi].given, ing.sig);
+                            let cap = (rate * 5.0 * (tick - self.t0) as f64 / 60.0 + want as f64 - given as f64).floor() as i64;
+                            add = add.min(cap);
+                        }
+                    }
+                    if add > 0 {
+                        inv_add(&mut self.machines[mi].input, ing.sig, add);
+                        inv_add(&mut self.primes[pi].given, ing.sig, add);
+                        inv_add(&mut self.seeded, ing.sig, add);
+                    }
+                } else {
+                    // (the check's prime: the first candidate within the ingredient's range, of a product of the
+                    // recipe with its name, the seed temperatures, the fluid's default where the recipe does not
+                    // make it; none fits, no fluid)
+                    let prods = &self.recipes[r].products;
+                    let made = prods.iter().find(|p| p.fluid && p.sig == ing.sig);
+                    let mut cands: Vec<f64> = vec![];
+                    if let Some(p) = made {
+                        cands.push(p.temperature.unwrap_or(*self.fluid_default.get(&ing.sig).unwrap_or(&15.0)));
+                    }
+                    cands.extend(self.seed_temps.get(&ing.sig).cloned().unwrap_or_default());
+                    if made.is_none() {
+                        cands.push(*self.fluid_default.get(&ing.sig).unwrap_or(&15.0));
+                    }
+                    let fits = |t: f64| ing.min_temp.map(|m| t >= m - 1e-6).unwrap_or(true) && ing.max_temp.map(|m| t <= m + 1e-6).unwrap_or(true);
+                    let temp = match cands.into_iter().find(|&t| fits(t)) {
+                        Some(t) => t,
+                        None => continue,
+                    };
+                    for b in self.machines[mi].boxes.iter_mut() {
+                        if matches!(b.kind, BoxKind::Input | BoxKind::InputOutput) && b.filter == Some(ing.sig) && (b.amount < ing.amount || b.fluid.is_none()) {
+                            let set = (2.0 * ing.amount).min(b.cap).max(ing.amount.min(b.cap));
+                            inv_add(&mut self.seeded, ing.sig, (set - b.amount).max(0.0) as i64);
+                            b.amount = set;
+                            b.fluid = Some(ing.sig);
+                            b.temp = temp;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The carrier kit, every 60 ticks in the warm-up: a machine short of a base carrier (barrel, cage, brick) for
+    /// two minutes, while no machine making it stands full of it, gets five minutes of its planned use (a craft at
+    /// least).
+    pub fn step_kit(&mut self, tick_from: u64, tick_to: u64) {
+        if self.carrier_base.is_empty() {
+            return;
+        }
+        let due: Vec<u64> = (tick_from + 1..=tick_to).filter(|t| t % 60 == 0).collect();
+        if due.is_empty() {
+            return;
+        }
+        let tick = *due.last().unwrap();
+        if tick >= self.warm_end {
+            return;
+        }
+        // full[x]
+        let mut full: Vec<Sig> = vec![];
+        for m in self.machines.iter() {
+            if m.status == Status::FullOutput {
+                if let Some(r) = m.recipe {
+                    for p in self.recipes[r].products.iter() {
+                        if p.fluid || inv_get(&m.output, p.sig) > 0 {
+                            full.push(p.sig);
+                        }
+                    }
+                }
+            }
+        }
+        for mi in 0..self.machines.len() {
+            let m = &self.machines[mi];
+            let r = match m.recipe {
+                Some(r) => r,
+                None => continue,
+            };
+            // what it is short of now (the check's shortage scan)
+            let mut wanted: Vec<Sig> = vec![];
+            if !m.disabled_by_script && (Self::is_short_status(m.status) || m.status == Status::NoFuel) {
+                for ing in self.recipes[r].ingredients.iter() {
+                    if !ing.fluid && (inv_get(&m.input, ing.sig) as f64) < ing.amount {
+                        wanted.push(ing.sig);
+                    }
+                }
+            }
+            let keys: Vec<(usize, Sig)> = self.cshort.keys().filter(|k| k.0 == mi).cloned().collect();
+            for k in keys {
+                if !wanted.contains(&k.1) {
+                    self.cshort.remove(&k);
+                }
+            }
+            for s in wanted {
+                let since = *self.cshort.entry((mi, s)).or_insert(tick);
+                if !self.carrier_base.contains(&s) {
+                    continue;
+                }
+                if tick - since >= 7200 && !full.contains(&s) {
+                    let rname = self.recipes[r].name.clone();
+                    let a = self.recipes[r].ingredients.iter().find(|i| i.sig == s).map(|i| i.amount).unwrap_or(1.0);
+                    let rate = self.demand_of.get(&(rname, s)).cloned().unwrap_or(0.0);
+                    let n = a.max((rate * 300.0).ceil()) as i64;
+                    inv_add(&mut self.machines[mi].input, s, n);
+                    inv_add(&mut self.bootstrapped, s, n);
+                    self.cshort.insert((mi, s), tick);
+                }
+            }
+        }
     }
 }

@@ -591,6 +591,9 @@ pub fn load(path: &str, lua_dir: &str) -> World {
             for k in arr(sv.get("keep")) {
                 keep.push((sg_item(&mut w.sig, s(&k, "name")), f(&k, "count") as i64));
             }
+            // (the check clears the infinity chest's filters and tops it up to 50 of each kept item every tick: a
+            // plain chest refilled by the script, which is what counts what it gave)
+            w.containers[c].infinite = false;
             w.sources.push(Source { chest: c, keep, rate: fo(&sv, "rate") });
         }
     }
@@ -734,6 +737,75 @@ pub fn load(path: &str, lua_dir: &str) -> World {
             w.void_except.push(id);
         }
     }
+    // Loop starters and the carrier kit.
+    for x in arr(m.get("primes")) {
+        if let Some(mi) = x.get("machine").and_then(|v| v.as_u64()).and_then(|i| machine_of.get(&i).cloned()) {
+            let given = inv(&mut w.sig, x.get("given"));
+            w.primes.push(Prime { machine: mi, pf0: f(&x, "pf0") as u64, topups: f(&x, "topups") as u32, given });
+        }
+    }
+    for x in arr(w.params.get("seeds")) {
+        if let Some(n) = x.as_str() {
+            let id = w.sig.item(n);
+            let fid = w.sig.fluid(n);
+            w.seeds.push(id);
+            w.seeds.push(fid);
+        }
+    }
+    for x in arr(w.params.get("seed_carriers")) {
+        if let Some(n) = x.as_str() {
+            let id = w.sig.item(n);
+            w.seed_carriers.push(id);
+        }
+    }
+    if let Some(Value::Object(o)) = w.params.get("seed_rates").cloned() {
+        for (rn, items) in o.iter() {
+            if let Value::Object(it) = items {
+                for (k, v) in it.iter() {
+                    let id = w.sig.item(k);
+                    w.seed_rates.insert((rn.clone(), id), v.as_f64().unwrap_or(0.0));
+                }
+            }
+        }
+    }
+    if let Some(Value::Object(o)) = w.params.get("seed_temps").cloned() {
+        for (k, v) in o.iter() {
+            let id = w.sig.fluid(k);
+            // (a list: "steam#150" and "steam#250" in the plan give [150, 250])
+            let ts: Vec<f64> = match v {
+                Value::Array(a) => a.iter().filter_map(|x| x.as_f64()).collect(),
+                x => x.as_f64().into_iter().collect(),
+            };
+            w.seed_temps.insert(id, ts);
+        }
+    }
+    for x in arr(m.get("carrier_base")) {
+        if let Some(n) = x.as_str() {
+            let id = w.sig.item(n);
+            w.carrier_base.push(id);
+        }
+    }
+    if let Some(Value::Object(o)) = w.params.get("demand_of").cloned() {
+        for (rn, items) in o.iter() {
+            if let Value::Object(it) = items {
+                for (k, v) in it.iter() {
+                    let id = w.sig.item(k);
+                    w.demand_of.insert((rn.clone(), id), v.as_f64().unwrap_or(0.0));
+                }
+            }
+        }
+    }
+    if let Some(Value::Object(o)) = m.get("fluids") {
+        for (k, v) in o.iter() {
+            if let Some(t) = v.get("default").and_then(|x| x.as_f64()) {
+                let id = w.sig.fluid(k);
+                w.fluid_default.insert(id, t);
+            }
+        }
+    }
+    w.t0 = f(&m, "t0") as u64;
+    w.warm_end = w.t0 + f(&m, "warmup") as u64;
+    w.seed_stop = (fo(&w.params, "seed_stop").unwrap_or(0.0) * 60.0) as u64;
     let _ = HashSet::<u64>::new();
     let _ = lua_dir;
     w

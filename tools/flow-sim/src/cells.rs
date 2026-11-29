@@ -315,6 +315,12 @@ impl Cells {
         for (ls, k) in c.lkeys_count.iter() {
             tc.raw_set(ls.clone(), *c.acc.get(k).unwrap_or(&0.0))?;
         }
+        if self.trace == Some(comb) && tick < w.tick0 + 216000 {
+            let dump = |t: &Table| -> String {
+                t.clone().pairs::<String, f64>().filter_map(|x| x.ok()).map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join(" ")
+            };
+            eprintln!("cell t{} <- red [{}] green [{}] count [{}]", tick - w.tick0, dump(&tr), dump(&tg), dump(&tc));
+        }
         let run: Function = self.lua.globals().get("fs_run")?;
         let out: Table = run.call((ci + 1, tick as f64, (tick - c.ran) as f64))?;
         // the outputs

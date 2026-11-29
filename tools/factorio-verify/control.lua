@@ -6303,7 +6303,16 @@ function flow_sim_export(path)
         max_productivity = try(function() return r.maximum_productivity end) }
     end
   end
+  -- (every fluid of the recipes: the loop starters' temperature falls back to a fluid's default)
+  for _, r in pairs(out.recipes) do
+    for _, x in pairs(r.ingredients) do if x.type == "fluid" then need_item["fluid:" .. x.name] = true end end
+    for _, x in pairs(r.products) do if x.type == "fluid" then need_item["fluid:" .. x.name] = true end end
+  end
   for n in pairs(need_item) do
+    if n:sub(1, 6) == "fluid:" then
+      local fp = prototypes.fluid[n:sub(7)]
+      if fp then out.fluids[n:sub(7)] = { default = fp.default_temperature, max = fp.max_temperature } end
+    end
     if n:sub(1, 6) ~= "fluid:" then
       local it = prototypes.item[n]
       if it then

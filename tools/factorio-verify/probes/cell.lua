@@ -1,6 +1,6 @@
 -- cell.lua: each machine's flow combinator: its ingredients' channels and what the bus carries there, its products'
 -- channels, its decision (edit RECIPE to pick machines; nil for all)
-local RECIPE = nil
+local RECIPE = "yaedols-spore-4"
 local run = storage.run
 local out = {}
 for _, m in pairs(run.machines) do
