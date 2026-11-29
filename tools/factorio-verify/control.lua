@@ -1474,6 +1474,15 @@ local function start(params)
       for _, n in pairs(run.params.targets or {}) do target[n] = true end
       local function recipe_of(m) return m.e.valid and (m.e.get_recipe() or (m.plan_recipe and prototypes.recipe[m.plan_recipe])) end
       local function set_of(l) local t = {}; for _, x in pairs(l or {}) do t[x] = true end; return t end
+      -- A furnace with no recipe in the blueprint (older layouts' barrel fillers): tag.py's candidates; with one, that.
+      for _, m in pairs(run.machines) do
+        if m.flow and m.flow.candidates and not recipe_of(m) then
+          local only, n = nil, 0
+          for rn in pairs(m.flow.candidates) do only = rn; n = n + 1 end
+          if n == 1 and prototypes.recipe[only] then m.plan_recipe = only; m.flow = m.flow.candidates[only]
+          else cs.candidates = (cs.candidates or 0) + 1 end
+        end
+      end
       -- What comes along each belt network: what makers drop onto it ("*": all a maker makes).
       local arrives = {}
       for unit, nets in pairs(run.onto or {}) do
@@ -1754,11 +1763,22 @@ local function start(params)
                 end
               end
             end
-            local cfg = { program = "flow", count = { "red:" .. skey(FIN) }, params = {
+            -- (The signals it reads, so that it reads those alone.)
+            local rr, gr = { skey(WK) }, {}
+            local seen = {}
+            local function g_add(k) if k and not seen[k] then seen[k] = true; gr[#gr + 1] = k end end
+            for _, g in pairs(ings) do rr[#rr + 1] = g.k; g_add(g.agg); for _, c in pairs(g.ch) do g_add(c) end end
+            for _, q in pairs(prods) do
+              rr[#rr + 1] = q.k
+              for _, o in pairs(q.outs) do g_add(o.ch) end
+              for _, c in pairs(q.hands) do g_add(c) end
+            end
+            local cfg = { program = "flow", count = { "red:" .. skey(FIN) }, reads = { red = rr, green = gr }, params = {
               go = skey(GO), W = skey(WK), F = "red:" .. skey(FIN), target = is_target, free = (#all == 0) or nil, none_used = none_used or nil,
               crafts = has_f and fl.crafts or nil, ings = ings, prods = prods,
               stock = S.stock or 1, ahead = S.ahead, rate_cap = S.rate_cap or 2, slack = S.slack or 3, fill = S.fill ~= false,
-              quota_factor = S.quota_factor or 1.5, quota_window = S.quota_window or 1800, loop_window = S.loop_window or 1800 } }
+              quota_factor = S.quota_factor or 1.5, quota_window = S.quota_window or 1800, loop_window = S.loop_window or 1800,
+              loop_keep = S.loop_keep or 2 } }
             if not remote.call("flow-combinator", "adopt", d, cfg) then cfail("adopt", "refused") end
             m.cell = d
           end)

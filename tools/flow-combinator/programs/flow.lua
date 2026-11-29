@@ -67,6 +67,8 @@ return function(ctx)
     if held < need and (was_on or p.free) and not working then short[g.k] = true end
     if p.stock and p.stock > 0 and held < p.stock * need then want[g.k] = true end
     if p.ahead and p.ahead > 1 and working and held < p.ahead * need then want[g.k] = true end
+    -- (Loop keep: a loop's own user asks while it holds less than that many crafts' worth, on or off.)
+    if g.loop_in and p.loop_keep and p.loop_keep > 0 and held < p.loop_keep * need then want[g.k] = true end
     if short[g.k] then want[g.k] = true end
   end
 

@@ -104,7 +104,18 @@ end
 
 local function configure(cell, cfg)
   cfg = cfg or {}
-  cell.cfg = { program = cfg.program, code = cfg.code, params = cfg.params or {}, count = cfg.count or {} }
+  cell.cfg = { program = cfg.program, code = cfg.code, params = cfg.params or {}, count = cfg.count or {}, reads = cfg.reads }
+  -- (reads: { red = { keys }, green = { keys } }: only these signals are read, one by one; without it, all of them.
+  -- A bus of thousands of signals read whole by hundreds of combinators slows the game.)
+  cell.reads, cell.read_set = nil, nil
+  if cfg.reads then
+    cell.reads, cell.read_set = {}, {}
+    for _, colour in pairs({ "red", "green" }) do
+      local l, set = {}, {}
+      for _, k in pairs(cfg.reads[colour] or {}) do l[#l + 1] = { k = k, sig = sig_of(k) }; set[k] = true end
+      cell.reads[colour], cell.read_set[colour] = l, set
+    end
+  end
   cell.mem = {}
   cell.err = nil
   cell.acc = {}
@@ -166,14 +177,27 @@ end
 local function run(cell, tick)
   local e = cell.e
   if not e.valid then remove_cell(cell.unit); return end
-  local red, rid = read(e, W.combinator_input_red)
-  local green, gid = read(e, W.combinator_input_green)
+  local red, rid, green, gid
+  if cell.reads then
+    local function pick(id, list)
+      local t = {}
+      local net = e.get_circuit_network(id)
+      if net then for _, x in pairs(list) do local v = net.get_signal(x.sig); if v ~= 0 then t[x.k] = v end end end
+      return t, net and net.network_id
+    end
+    red, rid = pick(W.combinator_input_red, cell.reads.red)
+    green, gid = pick(W.combinator_input_green, cell.reads.green)
+  else
+    red, rid = read(e, W.combinator_input_red)
+    green, gid = read(e, W.combinator_input_green)
+  end
   -- (Where the input and output wires of a colour are one network, the input holds the combinator's own output too.)
+  local rset, gset = cell.read_set and cell.read_set.red, cell.read_set and cell.read_set.green
   if rid and rid == net_id(e, W.combinator_output_red) then
-    for k, v in pairs(cell.last.red) do red[k] = (red[k] or 0) - v; if red[k] == 0 then red[k] = nil end end
+    for k, v in pairs(cell.last.red) do if not rset or rset[k] then red[k] = (red[k] or 0) - v; if red[k] == 0 then red[k] = nil end end end
   end
   if gid and gid == net_id(e, W.combinator_output_green) then
-    for k, v in pairs(cell.last.green) do green[k] = (green[k] or 0) - v; if green[k] == 0 then green[k] = nil end end
+    for k, v in pairs(cell.last.green) do if not gset or gset[k] then green[k] = (green[k] or 0) - v; if green[k] == 0 then green[k] = nil end end end
   end
   local out_r, out_g = {}, {}
   local f = program_of(cell.cfg)
