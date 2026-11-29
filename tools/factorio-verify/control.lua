@@ -1503,6 +1503,17 @@ local function start(params)
           end
         end
       end
+      -- (And what a source's loader puts on its belt: a raw feed net carries its raw items only, so a user taking
+      -- other things from it does not wait for them there (chem_s1: the nas-battery waited for its pbsb-alloy on the
+      -- sulfur feed, a channel no maker hears).)
+      for _, s in pairs(run.sources or {}) do
+        local b = s.loader and s.loader.valid and ((s.loader.belt_neighbours or {}).outputs or {})[1]
+        local net = b and run.net_of and run.net_of[b.unit_number]
+        if net then
+          local a = arrives[net] or {}; arrives[net] = a
+          for _, k in pairs(s.keep or {}) do a[k.name] = true end
+        end
+      end
       local by_unit = {}
       for _, m in pairs(run.machines) do if m.e.valid then by_unit[m.e.unit_number] = m end end
       -- What a machine's fuel burns to (Py's ash): a product of it too.
@@ -1845,6 +1856,50 @@ local function start(params)
                         if takes_from[o.net] then out.exit = false end
                       end
                     end
+                  end
+                end
+              end
+            end
+            -- (A product the recipe also takes, more of it out than in, and others use (Py's moss farm's coarse, the
+            -- bacteria-1 of oleochemicals from skin, 10 in and 11 out): the gain is what it was planned for, but as its
+            -- own ingredient it was no product and no user's wait reached it (chem_s1: the resilin reactor waited for
+            -- bacteria-1 on a channel no maker heard). It listens: its users' waits on the belts and pipes it reaches
+            -- turn it on; its exits and limits stay as they were (a catalyst entry, outs without inserters).)
+            if run.params.listen_gain ~= false then
+              local own_in = {}
+              for _, ing in pairs(r.ingredients) do own_in[ing.name] = (own_in[ing.name] or 0) + ing.amount end
+              for _, pr in pairs(r.products) do
+                local a = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
+                local others = false
+                for u in pairs(used_by[pr.name] or {}) do if u ~= e.unit_number then others = true end end
+                if own_in[pr.name] and a > own_in[pr.name] and others and (not purpose or purpose[pr.name]) then
+                  local k = (pr.type == "fluid" and "fluid/" or "item/") .. pr.name
+                  local have = false
+                  for _, q in pairs(prods) do if q.k == k and not q.catalyst then have = true end end
+                  if not have then
+                    local q = { k = k, amt = a - own_in[pr.name], limit = 1e9, used = true, main = (not purpose) or purpose[pr.name] or false,
+                      outs = {}, hands = {}, agg = agg_of(pr.name), catalyst = true, listen = true }
+                    if pr.type == "fluid" then
+                      for i = 1, (e.fluids_count or 0) do
+                        local proto = e.get_fluid_box_prototype(i)
+                        if proto and proto.index == nil and proto[1] then proto = proto[1] end
+                        local flt = e.get_fluid_filter(i)
+                        if proto and proto.production_type == "output" and flt and flt.name == pr.name then
+                          for _, seg in pairs(box_segments(e, i)) do
+                            local ch = channel("f:" .. pr.name .. ":" .. seg, false)
+                            if ch then q.outs[#q.outs + 1] = { ch = ch, ins = {} } end
+                          end
+                        end
+                      end
+                    else
+                      for net, its in pairs((run.onto or {})[e.unit_number] or {}) do
+                        local ch = (its[pr.name] or its["*"]) and channel("i:" .. pr.name .. ":" .. net, false)
+                        if ch then q.outs[#q.outs + 1] = { ch = ch, net = net, ins = {} } end
+                      end
+                      local h = channel("h:" .. pr.name .. ":" .. e.unit_number, false)
+                      if h then q.hands[#q.hands + 1] = h end
+                    end
+                    if #q.outs > 0 or #q.hands > 0 then prods[#prods + 1] = q; cs.listen_gain = (cs.listen_gain or 0) + 1 end
                   end
                 end
               end

@@ -405,6 +405,12 @@ impl Diag {
             st.push((q, pi, end, what, ents.first().cloned(), ents.last().cloned()));
         }
         st.sort_by(|a, b| b.0.cmp(&a.0));
+        // (A queue in front of a port's closed gate is the normal case: counted, not listed.)
+        let (ports, n_port): (i64, usize) = st.iter().filter(|x| x.2 == "a port").fold((0, 0), |(a, n), x| (a + x.0 as i64, n + 1));
+        if n_port > 0 {
+            let _ = writeln!(out, "  ({} queues at ports' closed gates hold {} items: normal, not listed)", n_port, ports);
+        }
+        st.retain(|x| x.2 != "a port");
         let mut js_st = vec![];
         for (q, pi, end, what, a, z) in st.iter().take(25) {
             let items: Vec<String> = what.iter().map(|(&s, &n)| format!("{} {}", name(s), n)).collect();

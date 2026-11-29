@@ -121,7 +121,8 @@ return function(ctx)
   end
   if full then
     for _, q in pairs(p.prods) do
-      if (R[q.k] or 0) > 0 then
+      -- (Not a product that only listens: what it holds of it is its own ingredient too.)
+      if (R[q.k] or 0) > 0 and not q.listen then
         for _, o in pairs(q.outs) do if o.ch then put(o.ch, F10 * F10) end end
         for _, c in pairs(q.hands or {}) do put(c, F10 * F10) end
       end
