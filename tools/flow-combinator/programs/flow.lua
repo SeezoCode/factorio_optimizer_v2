@@ -180,6 +180,48 @@ return function(ctx)
     if held_back then for _, s in pairs(g.ins) do hold[s] = true end end
   end
 
+  -- Plan shares: per product put onto belts with a counter each (o.share, o.cnt), a balance per belt: its share of all
+  -- carried since the last look, less what it carried; behind above zero, ahead below minus 16 (a hand), at most 64.
+  -- A belt where a user waits takes it, unless it is ahead while another waiting one is behind; a belt nobody waits on
+  -- is held while another waits, or while it is ahead and another is behind. Free: not held by us and moved in the
+  -- last 5 seconds, or held (it could not move).
+  local share_hold = {}
+  mem.sh = mem.sh or {}
+  for _, q in pairs(p.prods) do
+    local grp = {}
+    for i, o in pairs(q.outs) do if o.share and o.cnt then grp[#grp + 1] = { i = i, o = o } end end
+    if #grp >= 2 then
+      local st = mem.sh[q.k] or {}
+      mem.sh[q.k] = st
+      local d = 0
+      for _, x in pairs(grp) do
+        x.c = R[x.o.cnt] or 0
+        local s = st[x.i]
+        if not s then s = { seen = x.c, bal = 0, moved = tick }; st[x.i] = s end
+        x.s = s
+        d = d + (x.c - s.seen)
+      end
+      local wait_behind_free, behind_free, wait_free = false, false, false
+      for _, x in pairs(grp) do
+        local s = x.s
+        if x.c ~= s.seen then s.moved = tick end
+        s.bal = math.min(s.bal + x.o.share * d - (x.c - s.seen), 64)
+        s.seen = x.c
+        x.free = s.held or (tick - s.moved) < 300
+        x.wait = x.o.ch ~= nil and field(bus(x.o.ch), 0) > 0
+        x.behind, x.ahead = s.bal > 0, s.bal < -16
+        if x.free and x.wait then wait_free = true; if x.behind then wait_behind_free = true end end
+        if x.free and x.behind then behind_free = true end
+      end
+      for _, x in pairs(grp) do
+        local h
+        if x.wait then h = x.ahead and wait_behind_free else h = wait_free or (x.ahead and behind_free) end
+        share_hold[x.o] = h
+        x.s.held = h
+      end
+    end
+  end
+
   -- Inserters putting products out: shares by who waits, a machine's own items first, and the overflow ports.
   for _, q in pairs(p.prods) do
     local held = R[q.k] or 0
@@ -187,7 +229,9 @@ return function(ctx)
     for _, o in pairs(q.outs) do if o.ch and field(bus(o.ch), 0) > 0 then any_wait = true end end
     for _, o in pairs(q.outs) do
       if o.only then
-        if any_wait and o.ch and field(bus(o.ch), 0) == 0 then for _, s in pairs(o.ins) do hold[s] = true end end
+        if share_hold[o] ~= nil then
+          if share_hold[o] then for _, s in pairs(o.ins) do hold[s] = true end end
+        elseif any_wait and o.ch and field(bus(o.ch), 0) == 0 then for _, s in pairs(o.ins) do hold[s] = true end end
         -- (A belt no machine takes the item from (it leads to a port only) gets it only while the machine stands
         -- full of it: logi_c1's water barrel filler put 122 barrels onto its belt to a port, out of the barrel ring.)
         if not o.ch and not q.burnt and held < q.limit and q.used then for _, s in pairs(o.ins) do hold[s] = true end end

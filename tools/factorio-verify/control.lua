@@ -1523,8 +1523,19 @@ local function start(params)
       end
       local hands_to = {}
       for maker, users in pairs(run.hands or {}) do for u in pairs(users) do hands_to[u] = hands_to[u] or {}; hands_to[u][maker] = true end end
-      -- Pass 1: the channels users take from.
+      -- Pass 1: the channels users take from (and the planned use of each item on each belt network, for the shares).
       local user_ch = {}
+      local use_rate = {}
+      for _, m in pairs(run.machines) do
+        if m.e.valid then
+          for name, rate in pairs((m.flow or {}).take or {}) do
+            for net in pairs(run.feeds[m.e.unit_number] or {}) do
+              use_rate[name] = use_rate[name] or {}
+              use_rate[name][net] = (use_rate[name][net] or 0) + rate
+            end
+          end
+        end
+      end
       for _, m in pairs(run.machines) do
         local r = recipe_of(m)
         if r then
@@ -1766,6 +1777,7 @@ local function start(params)
             end
             -- Inserters putting products onto belts (machine to machine ones belong to the user's cell).
             local takes_from = run.feeds[e.unit_number] or {}
+            local out_ents = {}
             for _, o in pairs(run.outs or {}) do
               if o.m.valid and o.m.unit_number == e.unit_number and o.e.valid then
                 local items = filter_items(o.e)
@@ -1805,6 +1817,8 @@ local function start(params)
                     for _, out in pairs(q.outs) do
                       if out.net == o.net and (not items or items[q.k:sub(6)]) then
                         out.ins[#out.ins + 1] = sk
+                        out_ents[out] = out_ents[out] or {}
+                        table.insert(out_ents[out], o.e)
                         -- (Carrying several items, or unfiltered from a machine with several item products: not
                         -- held for one of them.)
                         local n_prod = 0
@@ -1817,6 +1831,81 @@ local function start(params)
                 end
               end
             end
+            -- Plan shares (the mod's share rule): a product put onto two or more belts, each by inserters carrying only
+            -- it, goes by the plan's shares when nobody asks (an inserter shares by turns: logistic's water-barrel
+            -- filler, planned 94% and 6% to two belts, gave half to each). The inserters onto each such belt leave the
+            -- machine's red network for a green wire of their own with a counter beside them (a flow combinator running
+            -- "share"): it counts their hand pulses, sends the total to the machine's network, and passes the hold
+            -- signals the machine's combinator sets there back to them.
+            local function place_share(ents)
+              local p0 = ents[1].position
+              for ring = 1, 6 do
+                for dx = -ring, ring do for dy = -ring, ring do
+                  if math.abs(dx) == ring or math.abs(dy) == ring then
+                    for _, dir in pairs({ defines.direction.north, defines.direction.east }) do
+                      local pos = { math.floor(p0.x) + dx + (dir == defines.direction.east and 1 or 0.5), math.floor(p0.y) + dy + (dir == defines.direction.north and 1 or 0.5) }
+                      if surface.can_place_entity { name = "flow-combinator", position = pos, direction = dir, force = force } then
+                        local c = surface.create_entity { name = "flow-combinator", position = pos, direction = dir, force = force }
+                        if c then
+                          local ok = c.is_connected_to_electric_network()
+                            and c.get_wire_connector(W.combinator_input_red, true).can_wire_reach(mr)
+                            and c.get_wire_connector(W.combinator_output_red, true).can_wire_reach(mr)
+                          for _, ie in pairs(ents) do
+                            if ok and not c.get_wire_connector(W.combinator_input_green, true).can_wire_reach(ie.get_wire_connector(W.circuit_green, true)) then ok = false end
+                          end
+                          if ok then return c end
+                          c.destroy()
+                        end
+                      end
+                    end
+                  end
+                end end
+              end
+            end
+            for _, q in pairs(prods) do
+              if not q.catalyst and not q.burnt and q.k:sub(1, 5) == "item/" then
+                local item = q.k:sub(6)
+                local group, total = {}, 0
+                for _, o in pairs(q.outs) do
+                  if o.only and o.net and out_ents[o] and #out_ents[o] > 0 then
+                    local rate = (use_rate[item] or {})[o.net] or 0
+                    group[#group + 1] = { o = o, rate = rate }
+                    total = total + rate
+                  end
+                end
+                if #group >= 2 and total > 0 then
+                  for _, gi in pairs(group) do
+                    local o = gi.o
+                    local ok, err = pcall(function()
+                      local sc = place_share(out_ents[o])
+                      if not sc then cs.share_no_room = (cs.share_no_room or 0) + 1; return end
+                      next_local = next_local + 1
+                      local csig = LOCAL[next_local]
+                      if not csig then sc.destroy(); return end
+                      for _, ie in pairs(out_ents[o]) do
+                        local ic = ie.get_wire_connector(W.circuit_red, true)
+                        ic.disconnect_from(mr)
+                        ic.disconnect_from(d.get_wire_connector(W.combinator_output_red, true))
+                        local gcon = ie.get_wire_connector(W.circuit_green, true)
+                        gcon.connect_to(sc.get_wire_connector(W.combinator_input_green, true), false)
+                        gcon.connect_to(sc.get_wire_connector(W.combinator_output_green, true), false)
+                        local cb = ie.get_or_create_control_behavior()
+                        cb.circuit_read_hand_contents = true
+                        cb.circuit_hand_read_mode = defines.control_behavior.inserter.hand_read_mode.pulse
+                      end
+                      sc.get_wire_connector(W.combinator_input_red, true).connect_to(mr, false)
+                      sc.get_wire_connector(W.combinator_output_red, true).connect_to(mr, false)
+                      o.share = gi.rate / total
+                      o.cnt = skey(csig)
+                      remote.call("flow-combinator", "adopt", sc, { program = "share", count = { "green:" .. q.k },
+                        reads = { red = o.ins, green = { q.k } }, params = { holds = o.ins, item = q.k, count_out = o.cnt } })
+                      cs.share_cells = (cs.share_cells or 0) + 1
+                    end)
+                    if not ok then cfail("share", err) end
+                  end
+                end
+              end
+            end
             -- (The signals it reads, so that it reads those alone.)
             local rr, gr = { skey(WK) }, {}
             local seen = {}
@@ -1824,7 +1913,7 @@ local function start(params)
             for _, g in pairs(ings) do rr[#rr + 1] = g.k; g_add(g.agg); for _, c in pairs(g.ch) do g_add(c) end end
             for _, q in pairs(prods) do
               rr[#rr + 1] = q.k
-              for _, o in pairs(q.outs) do g_add(o.ch) end
+              for _, o in pairs(q.outs) do g_add(o.ch); if o.cnt then rr[#rr + 1] = o.cnt end end
               for _, c in pairs(q.hands) do g_add(c) end
             end
             local cfg = { program = "flow", count = { "red:" .. skey(FIN) }, reads = { red = rr, green = gr }, params = {

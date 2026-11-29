@@ -595,3 +595,14 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   farms' coarse loop: Moss-4 held, Moss-5 short of coarse, the soil separator held with 35 sand stuck in it);
   py2_L2g from hour 7 (42 of 34 by 8.3; its bacteria-1 loop for the oleochemicals, as py2_L2 at hour 6). Logistic
   and py-2 stay at L2s. Their slots go to the L1c runs (py2_circ running; chem_circ, py3_circ queued).
+- 14:45 UTC: logi_c1 at hour 1.0: 5 packs, the mukmoux calf holding 1 water barrel of the 15 a craft takes; of 142
+  water barrels on belts 31 on the calves' belt, the rest on the simik's and arqad's: a filler puts its barrels onto
+  three belts by turns, each with a user waiting. **Plan shares in L1c** (the mod's rule, its own comment: the
+  filler planned 94% and 6% to two belts gave half to each): a product put onto two or more belts by inserters
+  carrying only it gets a counter per belt, a flow combinator running "share" beside those inserters (they leave the
+  machine's red network for a green wire of their own, read their hand in pulse mode; the counter adds up the pulses
+  every tick, sends the total to the machine's network, and passes the hold signals back to them). The machine's
+  combinator keeps the mod's balance per belt (share of all carried less what it carried, behind above 0, ahead
+  below -16, at most 64) and holds as the mod does (a waiting belt only when ahead while a waiting one is behind; a
+  belt nobody waits on while one waits, or when ahead while one is behind; free: moved in the last 5 s or held).
+  logi_c1 restarted.
