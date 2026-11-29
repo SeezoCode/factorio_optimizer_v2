@@ -128,13 +128,29 @@ What stands in their way below L5, as traced (details and dates in CAMPAIGN_LOG.
 - **L1 (built parts only)**: three faults fixed (the outlet-gas heat ring had no pull, the carrier kit never acted,
   machines that place results on their own tile spilled onto the ground and stopped); what remains on logistic is
   one cycle of some 15 recipes through tin, coke, filtration media, xyhiphoe and blood back to the mukmoux, and the
-  water barrels, which the fillers spread over four belts by turns where the mod would share them by plan.
+  water barrels, which the fillers spread over four belts by turns where the mod would share them by plan. Every L1
+  and L1s run of logistic stood within its first two hours (6 runs).
+- **The throttle found on the 28th**: Py machines that place their results on a tile of their own (wood processing
+  units, sand and limestone extractors, classifiers, casting units) had nothing there and were held to about one item
+  a second; the check now sets a chest on each such tile and empties it into the machine's output every ten ticks.
+  With that, logistic at plain L2 (no starters, logi_L2k) made 8 to 12 packs an hour to hour 7 and then stood on its
+  battery chain (the filtration-media / xyhiphoe / fish loop): it delivered 100% of plan over the measured window but
+  made none in the last three hours, a fail. Py-2 at plain L2 (py2_L2f) stood at hour 6 on sand for its fish.
+- **Chemical** fell short at every level below L5: its best runs (L2s with the kit through the run and a rate cap of
+  1.5) reached 86% of plan (chem_L2se) and about 85 to 91% in later samples; its packs wait in turn on nuclear samples
+  (a long fluid chain through teos, ethanol and arqad honey), rubber (saps), plastic (taken by users far above their
+  plan) and small parts.
+- **Py-3** reached about half its plan at L2s (py3_L2sb, py3_L2sc) and less at L3s: its packs wait on moss, limestone,
+  acrylic and copper plate the mod holds off.
 
 ### Production, Py science 4, utility, space
 
-The big four. On belts only (no robot links, the user's rule) their stitch is the hard part: production has 1,020
+The big four. On belts only (no robot links, the user's rule) their stitch is the hard part: production has 880
 machines in 24 blocks with about 600 belts between blocks. The default corridor router did not converge in 7 hours
-of attempts (with sinks at 0.1 or 1000, corridors of 20 or 40); global routing (corridors sized on a coarse grid
-first) did: one floorplan fitted at 1257 x 1069 after 15 rounds (2026-11-27 14:05) and is in fine routing. Py
-science 4 needed blocks of at most 16 (51 blocks) to lay out every block; its stitch waits for global routing after
-production. Utility: 170 blocks of up to 16, laying out. Space after utility.
+of attempts (sinks at 0.1 or 1000, corridors of 20 or 40). Global routing (corridors sized on a coarse grid first)
+fitted a floorplan within half an hour (2026-11-27), but fine routing then ran for about 24 hours of solver time
+(paused a day for the user's priority, resumed on the 28th) without a stitched factory: its conflicts swung between
+about 800 and 2,500 across three floorplans. It was left stopped after the container restart of 2026-11-28 12:05;
+its blocks are kept (solves/production-science-pack_s3/resume) and the resume command is in CAMPAIGN_CONTEXT.md. Py
+science 4: 51 blocks of at most 16 laid out; its stitch never ran (it waited for production's). Utility (170 blocks)
+and space were stopped on the 27th: beyond this machine's four cores on belts.
