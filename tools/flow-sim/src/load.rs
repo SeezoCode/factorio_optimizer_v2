@@ -265,6 +265,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     in_craft,
                     bonus: f(e, "bonus_progress"),
                     finished: f(e, "finished") as u64,
+                    last_craft: 0,
                     pulses: 0,
                     enable: if b(&c, "enable") { cond(sg, c.get("condition")) } else { None },
                     disabled_by_script: b(e, "disabled_by_script"),

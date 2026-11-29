@@ -169,6 +169,50 @@ impl Diag {
         }
         js.insert("idle".into(), serde_json::Value::Array(jidle));
 
+        // 1b. stalls: machines planned to craft that stopped more than an hour before the end, earliest first (the
+        // first link of a chain or loop to fail is at the top)
+        let _ = writeln!(out, "== stalled: last craft over an hour before the end, earliest first");
+        let now = w.tick;
+        let mut stalls = vec![];
+        for (mi, m) in w.machines.iter().enumerate() {
+            if m.plan_crafts.unwrap_or(0.0) <= 0.0 {
+                continue;
+            }
+            if now.saturating_sub(m.last_craft) > 216000 {
+                stalls.push((m.last_craft, mi));
+            }
+        }
+        stalls.sort();
+        let mut jstall = vec![];
+        for &(lc, mi) in stalls.iter().take(40) {
+            let m = &w.machines[mi];
+            let why: String = match cell_of.get(&mi) {
+                Some(&ci) => {
+                    let c = &cells.rt[ci];
+                    let n: u32 = c.why.values().sum::<u32>().max(1);
+                    let mut v: Vec<(&String, &u32)> = c.why.iter().collect();
+                    v.sort_by(|a, b| b.1.cmp(a.1));
+                    v.iter().take(3).map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64)).collect::<Vec<_>>().join(", ")
+                }
+                None => "no cell".into(),
+            };
+            let short: Vec<String> = match m.recipe {
+                Some(r) => w.recipes[r]
+                    .ingredients
+                    .iter()
+                    .filter(|i| {
+                        let have = if i.fluid { m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, i.sig) as f64 };
+                        have + 1e-6 < i.amount
+                    })
+                    .map(|i| name(i.sig))
+                    .collect(),
+                None => vec![],
+            };
+            let last = if lc == 0 { "never".to_string() } else { format!("h {:.2}", (lc.saturating_sub(w.t0)) as f64 / 216000.0) };
+            let _ = writeln!(out, "  last {} #{} [{}] crafts {} now {:?} short {:?} | cell: {}", last, m.id, rname(m), m.finished, m.status, short, why);
+            jstall.push(serde_json::json!({"id": m.id, "recipe": rname(m), "last_h": if lc == 0 { serde_json::Value::Null } else { serde_json::json!((lc.saturating_sub(w.t0)) as f64 / 216000.0) }, "crafts": m.finished, "short": short, "cell": why}));
+        }
+        js.insert("stalled".into(), serde_json::Value::Array(jstall));
         // 2. temperature
         let _ = writeln!(out, "== fluid at the wrong temperature (machine holds enough, too cold or hot)");
         let mut jt = vec![];

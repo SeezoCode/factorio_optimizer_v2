@@ -211,6 +211,7 @@ impl World {
         m.progress = 0.0;
         m.in_craft.clear();
         m.finished += 1;
+        m.last_craft = self.tick.max(1);
         m.pulses += 1;
         if self.measuring {
             m.measured_crafts += 1;

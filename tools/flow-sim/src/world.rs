@@ -309,6 +309,8 @@ pub struct Machine {
     pub in_craft: Vec<(Sig, i64)>,
     pub bonus: f64,
     pub finished: u64,
+    /// The tick of its last finished craft (0: none yet).
+    pub last_craft: u64,
     pub pulses: i64,
     pub enable: Option<Cond>,
     pub disabled_by_script: bool,
