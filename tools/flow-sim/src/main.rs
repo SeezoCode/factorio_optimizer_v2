@@ -182,7 +182,7 @@ fn main() {
     while w.tick < end {
         if w.tick >= next_chain {
             println!("-- chain at game hour {:.2}", (w.tick - t0) as f64 / 216000.0);
-            print!("{}", diag::chain(&w, 7));
+            print!("{}", diag::chain(&w, &cells, 7));
             next_chain += chain_every;
         }
         if w.tick >= next_diag {
@@ -290,7 +290,7 @@ fn main() {
         eprintln!("time: nets {:.1}s, count+conditions {:.1}s, cells {:.1}s, deciders+ports+relief+fluids+machines {:.1}s, inserters {:.1}s, belts {:.1}s", prof[0], prof[1], prof[2], prof[3], prof[4], prof[5]);
     }
     if args.iter().any(|a| a == "--chain") {
-        print!("{}", diag::chain(&w, 9));
+        print!("{}", diag::chain(&w, &cells, 9));
     }
     if let Some(i) = args.iter().position(|a| a == "--where") {
         // where an item is at the end: machines, belts (by path, with the belt entity at each path's end), chests,

@@ -366,34 +366,44 @@ impl Diag {
             if picked_here {
                 continue;
             }
-            // downstream users or a port
-            let mut cur = p.exit.clone();
+            // downstream users or a port (through splitters: users past either side count)
+            let mut todo = vec![p.exit.clone()];
             let mut seen = HashSet::new();
-            let mut end = "dead end".to_string();
-            loop {
+            let mut ends: HashSet<&'static str> = HashSet::new();
+            while let Some(cur) = todo.pop() {
                 match cur {
                     crate::belts::Exit::Path(n, _) => {
                         if !seen.insert(n) {
-                            end = "loop".into();
-                            break;
+                            ends.insert("loop");
+                            continue;
                         }
                         if pick_paths.contains_key(&n) {
-                            end = "users downstream".into();
-                            break;
+                            ends.insert("users downstream");
+                            continue;
                         }
-                        cur = w.belts.paths[n].exit.clone();
+                        todo.push(w.belts.paths[n].exit.clone());
                     }
                     crate::belts::Exit::Sink(_) => {
-                        end = "a port".into();
-                        break;
+                        ends.insert("a port");
                     }
-                    crate::belts::Exit::Split(_, _) => {
-                        end = "a splitter".into();
-                        break;
+                    crate::belts::Exit::Split(si, _) => {
+                        let mut any = false;
+                        for side in w.belts.splitters[si].outs.iter() {
+                            for o in side.iter().flatten() {
+                                any = true;
+                                todo.push(crate::belts::Exit::Path(*o, 0.0));
+                            }
+                        }
+                        if !any {
+                            ends.insert("a splitter");
+                        }
                     }
-                    crate::belts::Exit::None => break,
+                    crate::belts::Exit::None => {
+                        ends.insert("dead end");
+                    }
                 }
             }
+            let end = ["users downstream", "a port", "a splitter", "loop", "dead end"].iter().find(|e| ends.contains(**e)).unwrap_or(&"dead end").to_string();
             if end == "users downstream" {
                 continue;
             }
@@ -507,8 +517,17 @@ impl Diag {
 }
 
 /// From the target makers down: what each machine stands short of now, and that item's makers (depth-limited).
-pub fn chain(w: &World, max_depth: usize) -> String {
+pub fn chain(w: &World, cells: &Cells, max_depth: usize) -> String {
     let mut out = String::new();
+    // (each machine's flow cell: its current decision is printed beside the status)
+    let cell_of: HashMap<usize, usize> = w
+        .machines
+        .iter()
+        .enumerate()
+        .filter_map(|(mi, m)| {
+            cells.rt.iter().position(|c| m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow")).map(|ci| (mi, ci))
+        })
+        .collect();
     let mut makers: HashMap<Sig, Vec<usize>> = HashMap::new();
     for (mi, m) in w.machines.iter().enumerate() {
         if let Some(r) = m.recipe {
@@ -537,13 +556,15 @@ pub fn chain(w: &World, max_depth: usize) -> String {
             }
         }
         let fuel = m.burner.as_ref().map(|b| if b.fuel.is_empty() && b.remaining <= 0.0 { " NO FUEL" } else { "" }).unwrap_or("");
+        let why = cell_of.get(&mi).and_then(|&ci| cells.mem_str(ci, "why")).map(|x| format!(" ({})", x)).unwrap_or_default();
         let _ = writeln!(
             out,
-            "{}#{} [{}] {:?}{} crafts {} short {:?}",
+            "{}#{} [{}] {:?}{}{} crafts {} short {:?}",
             "  ".repeat(d),
             m.id,
             w.recipes[r].name,
             m.status,
+            why,
             fuel,
             m.finished,
             short.iter().map(|(s, h)| format!("{}={:.0}", w.sig.bare(*s), h)).collect::<Vec<_>>()
