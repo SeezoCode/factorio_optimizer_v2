@@ -435,6 +435,9 @@ impl Cells {
             }
         }
         let n = (*self.rt[ci].acc.get(&key).unwrap_or(&0.0) + 0.5).floor() as i64;
+        if std::env::var("FLOW_SIM_DEBUG_COMB").ok().and_then(|x| x.parse::<u64>().ok()) == Some(w.combinators[comb].id) {
+            eprintln!("share #{} t{} count {} holds in {:?} green net {:?} pulse {:?}", w.combinators[comb].id, tick - w.tick0, n, outg, conn.in_green, conn.in_green.map(|g| w.nets[g].pulse.clone()));
+        }
         let mut outr = HashMap::new();
         let mut rmap = HashMap::new();
         if n != 0 {

@@ -606,7 +606,15 @@ impl World {
     }
 
     pub fn step_inserters(&mut self, dt: f64) {
-        for ii in 0..self.inserters.len() {
+        // (In a shuffled order each step: inserters waiting on one machine's output take its items in turn as their
+        // swings fall, not the first of the list every time; with a fixed order one of a barrel maker's three
+        // outputs took all, where the game split 22/68/42.)
+        let mut order: Vec<usize> = (0..self.inserters.len()).collect();
+        for i in (1..order.len()).rev() {
+            let j = ((self.rand() * (i as f64 + 1.0)) as usize).min(i);
+            order.swap(i, j);
+        }
+        for &ii in order.iter() {
             self.inserters[ii].pulse_now = None;
             if self.inserters[ii].disabled_cb || self.inserters[ii].disabled_by_script {
                 continue;
@@ -747,6 +755,9 @@ impl World {
                 self.inserters[ii].hand = Some((s, n));
                 self.inserters[ii].pulse_now = Some((s, n));
                 self.inserters[ii].picked += n;
+                if std::env::var("FLOW_SIM_DEBUG_INS").ok().and_then(|x| x.parse::<u64>().ok()) == Some(self.inserters[ii].id) {
+                    eprintln!("ins #{} t{} picked {} of {} (total {})", self.inserters[ii].id, self.tick - self.tick0, n, self.sig.bare(s), self.inserters[ii].picked);
+                }
                 true
             }
             _ => false,
