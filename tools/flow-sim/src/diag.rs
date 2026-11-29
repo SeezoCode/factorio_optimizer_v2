@@ -22,6 +22,12 @@ pub struct Diag {
     /// (machine, fluid) -> snapshots where it stood blocked by the fluid's temperature.
     pub temp_blocked: HashMap<(usize, Sig), (u32, f64, f64)>,
     pub loop_items: Vec<Sig>,
+    /// (user cell, channel) -> (snapshots asking unheard, the item, what the makers' cells decided last)
+    pub unheard: HashMap<(usize, String), (u32, String, String)>,
+    /// channel -> the cells that put that product onto it (cell index, product key)
+    pub makers_of: Option<HashMap<String, Vec<(usize, String)>>>,
+    /// channel -> the item an ingredient's channel is for (users' side)
+    pub user_item: HashMap<String, String>,
 }
 
 impl Diag {
@@ -35,7 +41,7 @@ impl Diag {
                 }
             }
         }
-        Diag { loop_stock: vec![], temp_blocked: HashMap::new(), loop_items: li }
+        Diag { loop_stock: vec![], temp_blocked: HashMap::new(), loop_items: li, unheard: HashMap::new(), makers_of: None, user_item: HashMap::new() }
     }
 
     /// Everything of one item in the factory: machines (in, out), belts, chests, hands.
@@ -62,7 +68,70 @@ impl Diag {
         n
     }
 
-    pub fn snapshot(&mut self, w: &World, hour: f64) {
+    pub fn snapshot(&mut self, w: &World, cells: &Cells, hour: f64) {
+        // unheard waits: a cell posting "waiting" on a channel no maker answers
+        if self.makers_of.is_none() {
+            let mut mk: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+            for (ci, c) in w.cells.iter().enumerate() {
+                let p = match c.cfg.get("params") {
+                    Some(p) => p,
+                    None => continue,
+                };
+                for q in crate::load::arr(p.get("prods")) {
+                    let k = q.get("k").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                    for o in crate::load::arr(q.get("outs")) {
+                        if let Some(ch) = o.get("ch").and_then(|x| x.as_str()) {
+                            mk.entry(ch.to_string()).or_default().push((ci, k.clone()));
+                        }
+                    }
+                    for h in crate::load::arr(q.get("hands")) {
+                        if let Some(ch) = h.as_str() {
+                            mk.entry(ch.to_string()).or_default().push((ci, k.clone()));
+                        }
+                    }
+                }
+                for g in crate::load::arr(p.get("ings")) {
+                    let k = g.get("k").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                    for ch in crate::load::arr(g.get("ch")) {
+                        if let Some(ch) = ch.as_str() {
+                            self.user_item.insert(ch.to_string(), k.clone());
+                        }
+                    }
+                }
+            }
+            self.makers_of = Some(mk);
+        }
+        let mk = self.makers_of.as_ref().unwrap();
+        for (ci, rt) in cells.rt.iter().enumerate() {
+            if rt.program.as_deref() != Some("flow") {
+                continue;
+            }
+            for (ch, &v) in rt.last_green.iter() {
+                if v <= 0 || v % 1024 == 0 {
+                    continue; // (field 0, users waiting, is the low 10 bits)
+                }
+                let item = match self.user_item.get(ch) {
+                    Some(i) => i.clone(),
+                    None => continue, // (an aggregate or a product's own channel)
+                };
+                let makers = mk.get(ch).cloned().unwrap_or_default();
+                let mut heard = false;
+                let mut whys = vec![];
+                for (mci, _) in makers.iter() {
+                    if cells.mem_bool(*mci, "on").unwrap_or(false) {
+                        heard = true;
+                        break;
+                    }
+                    whys.push(cells.mem_str(*mci, "why").unwrap_or_else(|| "?".into()));
+                }
+                if !heard {
+                    let why = if makers.is_empty() { "no maker on this channel".to_string() } else { whys.join(", ") };
+                    let e = self.unheard.entry((ci, ch.clone())).or_insert((0, item, String::new()));
+                    e.0 += 1;
+                    e.2 = why;
+                }
+            }
+        }
         let row: Vec<(Sig, i64)> = self.loop_items.iter().map(|&s| (s, Self::total(w, s))).collect();
         self.loop_stock.push((hour, row));
         // temperature: a machine short of a fluid it holds enough of, at the wrong temperature
@@ -213,6 +282,22 @@ impl Diag {
             jstall.push(serde_json::json!({"id": m.id, "recipe": rname(m), "last_h": if lc == 0 { serde_json::Value::Null } else { serde_json::json!((lc.saturating_sub(w.t0)) as f64 / 216000.0) }, "crafts": m.finished, "short": short, "cell": why}));
         }
         js.insert("stalled".into(), serde_json::Value::Array(jstall));
+        // 1c. unheard waits
+        let _ = writeln!(out, "== waits no maker answers (a user asks on a channel; every maker's cell stays off)");
+        let mut uh: Vec<(&(usize, String), &(u32, String, String))> = self.unheard.iter().collect();
+        uh.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+        let mut juh = vec![];
+        let mach_of_cell = |ci: usize| -> Option<&Machine> {
+            let red = w.combinators[cells.rt[ci].comb].conn.in_red?;
+            w.machines.iter().find(|m| m.conn.red == Some(red))
+        };
+        for ((ci, ch), (n, item, why)) in uh.iter().take(30) {
+            let m = mach_of_cell(*ci);
+            let (mid, mr) = m.map(|m| (m.id, rname(m))).unwrap_or((0, "-".into()));
+            let _ = writeln!(out, "  #{} [{}] asks {} ({}) in {} of {} snapshots; makers: {}", mid, mr, item, ch, n, self.loop_stock.len(), why);
+            juh.push(serde_json::json!({"id": mid, "recipe": mr, "item": item, "channel": ch, "snapshots": n, "makers": why}));
+        }
+        js.insert("unheard".into(), serde_json::Value::Array(juh));
         // 2. temperature
         let _ = writeln!(out, "== fluid at the wrong temperature (machine holds enough, too cold or hot)");
         let mut jt = vec![];

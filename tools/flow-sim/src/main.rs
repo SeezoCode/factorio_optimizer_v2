@@ -187,7 +187,7 @@ fn main() {
         }
         if w.tick >= next_diag {
             if let Some(d) = dg.as_mut() {
-                d.snapshot(&w, (w.tick - t0) as f64 / 216000.0);
+                d.snapshot(&w, &cells, (w.tick - t0) as f64 / 216000.0);
             }
             next_diag += diag_every;
         }
@@ -368,7 +368,7 @@ fn main() {
     out.insert("timeline".into(), serde_json::Value::Array(timeline));
     out.insert("series".into(), serde_json::Value::Array(series));
     if let Some(d) = dg.as_mut() {
-        d.snapshot(&w, (w.tick - t0) as f64 / 216000.0);
+        d.snapshot(&w, &cells, (w.tick - t0) as f64 / 216000.0);
         let (text, j) = d.report(&w, &cells, (w.tick - t0) as f64);
         println!("{}", text);
         out.insert("diagnose".into(), j);

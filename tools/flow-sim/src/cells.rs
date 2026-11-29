@@ -431,6 +431,12 @@ impl Cells {
         Ok(())
     }
 
+    /// A cell's memory field as a string (for reports), e.g. "why".
+    pub fn mem_str(&self, ci: usize, key: &str) -> Option<String> {
+        let t: Table = self.lua.registry_value(&self.rt[ci].mem).ok()?;
+        t.get::<Option<String>>(key).ok().flatten()
+    }
+
     /// A cell's memory field as a number (for reports), e.g. "on".
     pub fn mem_bool(&self, ci: usize, key: &str) -> Option<bool> {
         let t: Table = self.lua.registry_value(&self.rt[ci].mem).ok()?;
