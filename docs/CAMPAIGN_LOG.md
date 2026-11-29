@@ -518,3 +518,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 07:00 UTC: final report drafted (PY_SCIENCE_PROGRESS.md), CAMPAIGN_CONTEXT's current state rewritten. Chemical
   samples: chem_L2sf 55 of 62 by hour 10.1 (failing), chem_L2si 26 of 29 by 4.8, chem_L2sj 8 of 8 and chem_L2sk 6
   of 8 by 1.4.
+- 07:20 UTC: chem_L2si stopped (26 of 29 by hour 4.8, 63% over the last 1.8 h: copper cable held by the rate cap
+  while small parts wait, nuclear samples short down a long fluid chain). With twelve hours left, one more round fits
+  (a 12-game-hour run takes about 8.6 h): **py2_L2g** (py-2 at L2, py2_L2f's settings, a second sample) now, and
+  **logi_L2m** (logistic at L2, logi_L2k's settings: its port was at 100%, it failed only the end rule) when
+  chem_L2sf ends. chem_L2sj and chem_L2sk go on.
