@@ -1,0 +1,9 @@
+{
+  "name": "flow-combinator",
+  "version": "0.1.0",
+  "title": "Flow combinator",
+  "author": "Filip Hostinský",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.0"],
+  "description": "A Lua combinator: a program reads the signals on the combinator's input wires (red and green apart) and sets the signals on its output wires (red and green apart); it keeps a memory of its own and nothing else. Programs come from a small library (the flow programs that run a factory laid out by factorio_optimizer) or as Lua text in the combinator's settings."
+}

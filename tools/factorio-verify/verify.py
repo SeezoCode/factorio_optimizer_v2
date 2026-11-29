@@ -184,7 +184,10 @@ def mods_for(args, job):
 FLOW_MOD = os.path.join(REPO, "tools", "factory-flow")
 
 
-def prepare(work, enabled, have, flow_mod=False):
+FLOW_COMBINATOR = os.path.join(REPO, "tools", "flow-combinator")
+
+
+def prepare(work, enabled, have, flow_mod=False, circuit=False):
     mods_dir = os.path.join(work, "mods")
     os.makedirs(mods_dir)
     for m in enabled:
@@ -205,6 +208,11 @@ def prepare(work, enabled, have, flow_mod=False):
         shutil.copytree(FLOW_MOD, os.path.join(mods_dir, f"{fi['name']}_{fi['version']}"),
                         ignore=shutil.ignore_patterns("*.py", "__pycache__", "*.md"))
         mod_list.append({"name": fi["name"], "enabled": True})
+    if circuit:
+        ci = mod_info(FLOW_COMBINATOR)
+        shutil.copytree(FLOW_COMBINATOR, os.path.join(mods_dir, f"{ci['name']}_{ci['version']}"),
+                        ignore=shutil.ignore_patterns("*.py", "__pycache__", "*.md", "test"))
+        mod_list.append({"name": ci["name"], "enabled": True})
     with open(os.path.join(mods_dir, "mod-list.json"), "w") as f:
         json.dump({"mods": mod_list}, f, indent=1)
     user = os.path.join(work, "user")
@@ -227,7 +235,7 @@ def log_tail(log, n=3000):
 
 def run_game(args, bp, params, enabled, have):
     work = tempfile.mkdtemp(prefix="factorio-verify-")
-    base, user, settings = prepare(work, enabled, have, flow_mod=getattr(args, "flow_mod", False))
+    base, user, settings = prepare(work, enabled, have, flow_mod=getattr(args, "flow_mod", False), circuit=getattr(args, "circuit", False))
     save = os.path.join(work, "verify.zip")
     log = os.path.join(work, "factorio.log")
     created = subprocess.run(base + ["--create", save], capture_output=True, text=True)
@@ -917,6 +925,13 @@ def main():
                     help="with --relief: the items are let out by real parts at the machine, a filter inserter into a "
                          "chest of its own with its filters set by deciders on a wire from the machine; fluids and "
                          "machines without room for them stay with the script")
+    ap.add_argument("--circuit", action="store_true",
+                    help="the factory run by flow combinators (tools/flow-combinator), one beside each machine running "
+                         "the flow program on what its wires carry: its machine and inserters on a red wire of their own, "
+                         "the bus over the poles on green (level L1c; tags the blueprint with tag.py for the plan)")
+    ap.add_argument("--circuit-set", default="", metavar="K=V,...",
+                    help="with --circuit: the flow program's settings (stock, ahead, rate_cap, slack, fill, quota_factor, "
+                         "quota_window, loop_window), e.g. rate_cap=1.5,stock=2")
     ap.add_argument("--pull-built", action="store_true",
                     help="pull from real parts: a decider at each machine per ingredient puts a demand signal on a wire "
                          "over the poles while the machine holds less than a craft's worth, and each maker has an "
@@ -1343,6 +1358,25 @@ def main():
             if carriers:
                 params["seed_carriers"] = carriers
             print(f"seeding production loops with {', '.join(raw)}")
+    if getattr(args, "circuit", False):
+        if args.flow_mod or args.pull_built:
+            sys.exit("--circuit runs the factory by flow combinators: leave out --flow-mod and --pull-built")
+        if not out or not os.path.exists(os.path.join(out, "plan.json")):
+            sys.exit("--circuit needs a run's out folder (plan.json, ports.json) to tag the blueprint from")
+        sys.path.insert(0, FLOW_MOD)
+        import tag as flow_tag
+        data_file = find_file((job or {}).get("data") or "data/recipes.json")
+        recipes = json.load(open(data_file))["recipes"] if data_file else {}
+        bp_obj = flow_tag.decode(bp)
+        tagged, ends = flow_tag.tag(bp_obj, json.load(open(built_plan_path(out))), ports or {},
+                                    {t["name"] for t in (job or {}).get("targets", [])}, recipes, args.loop_deep)
+        bp = flow_tag.encode(bp_obj)
+        cset = {}
+        for kv in filter(None, args.circuit_set.split(",")):
+            k, v = kv.split("=", 1)
+            cset[k.strip()] = (v.strip().lower() == "true") if v.strip().lower() in ("true", "false") else float(v)
+        params["circuit"] = {"settings": cset}
+        print(f"circuit: {tagged} machines tagged with the plan; flow combinators run them ({cset or 'default settings'})")
     if args.flow_mod:
         if args.flow or args.pull:
             sys.exit("--flow-mod runs the factory-flow mod instead of the check's own --flow/--pull: pass one or the other")

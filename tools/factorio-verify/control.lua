@@ -641,8 +641,10 @@ local function start(params)
 
   -- Furnace-type machines' planned recipes (blueprint tags; the game sets theirs only once something arrives).
   local planned = {}
+  local planned_flow = {}  -- (tools/factory-flow/tag.py's tags: the plan per machine, for params.circuit)
   for _, be in pairs(bp_entities) do
     if be.tags and be.tags.recipe then planned[be.position.x .. "," .. be.position.y] = be.tags.recipe end
+    if be.tags and be.tags.flow then planned_flow[be.position.x .. "," .. be.position.y] = be.tags.flow end
   end
   run.machines, run.inserters, run.belts, run.sources, run.sinks, run.drains = {}, {}, {}, {}, {}, {}
   run.primes = {}
@@ -655,7 +657,8 @@ local function start(params)
       local pos = bp_pos(run, e.position)
       local plan_recipe = planned[pos.x .. "," .. pos.y]
       if not r and plan_recipe then r = prototypes.recipe[plan_recipe] end
-      run.machines[#run.machines + 1] = { e = e, name = e.name, recipe = r and r.name, plan_recipe = plan_recipe, pos = pos, statuses = {} }
+      run.machines[#run.machines + 1] = { e = e, name = e.name, recipe = r and r.name, plan_recipe = plan_recipe, pos = pos, statuses = {},
+        flow = planned_flow[pos.x .. "," .. pos.y] }
       -- Catalysts (an item or fluid the recipe takes and gives back): a new build starts with none in its loop, so
       -- each such machine gets a few crafts' worth (plan.Port.priming; a real game fills the loop once by hand).
       if r and prime(run, e, r) then run.primes[#run.primes + 1] = { e = e, r = r, pf0 = e.products_finished } end
@@ -1078,7 +1081,7 @@ local function start(params)
   --  * A fluid port has such deciders too; the test copy's port is an infinity pipe, so the script stands in for the
   --    pump: it reads the port's signal off the poles and lets a little out while it is on (relief_fluid_gates).
   -- Limits as in relief_scan.
-  if run.params.relief_built or run.params.pull_built then
+  if run.params.relief_built or run.params.pull_built or run.params.circuit then
     local W = defines.wire_connector_id
     local rb = { poles = 0, pole_wires = 0, ports = 0, gates_wired = 0, gates_unwired = 0, deciders = 0, demand_deciders = 0, no_room = 0, dead_ends = 0,
       fluid_ports = 0, fluid_deciders = 0, signals = {}, errors = {} }
@@ -1117,8 +1120,9 @@ local function start(params)
     end
     -- A port's belt at the factory's edge is often out of a pole's reach (a belt's wire spans 9 tiles): medium poles
     -- are set toward the nearest pole until one reaches (a planner would place them with the port).
-    local function wire_to_network(e, connector)
-      if to_pole(e, connector, W.circuit_red) then return true end
+    local function wire_to_network(e, connector, colour)
+      colour = colour or W.circuit_red
+      if to_pole(e, connector, colour) then return true end
       local target, td
       for _, p in pairs(poles) do
         if p.valid then
@@ -1139,20 +1143,31 @@ local function start(params)
         rb.helper_poles = (rb.helper_poles or 0) + 1
         chain[#chain + 1] = np
         rb.loose[np.unit_number] = true
-        if not prev.get_wire_connector(prev_conn, true).connect_to(np.get_wire_connector(W.circuit_red, true), false) then break end
-        if to_pole(np, W.circuit_red, W.circuit_red) then
+        if not prev.get_wire_connector(prev_conn, true).connect_to(np.get_wire_connector(colour, true), false) then break end
+        if to_pole(np, colour, colour) then
           for _, q in pairs(chain) do rb.loose[q.unit_number] = nil end
           return true
         end
-        prev, prev_conn, px, py = np, W.circuit_red, np.position.x, np.position.y
+        prev, prev_conn, px, py = np, colour, np.position.x, np.position.y
       end
       return false
     end
     local names = {}
     for n, it in pairs(prototypes.item) do if not it.hidden then names[#names + 1] = n end end
     table.sort(names)
+    -- (params.circuit needs more signals than there are items: then fluids, virtual signals and recipes.)
+    local pool = {}
+    for _, n in pairs(names) do pool[#pool + 1] = { type = "item", name = n } end
+    if run.params.circuit then
+      local more = {}
+      for n, f in pairs(prototypes.fluid) do if not f.hidden then more[#more + 1] = { type = "fluid", name = n } end end
+      for n, v in pairs(prototypes.virtual_signal) do if not v.special and not v.hidden then more[#more + 1] = { type = "virtual", name = n } end end
+      for n, rp in pairs(prototypes.recipe) do if not rp.hidden then more[#more + 1] = { type = "recipe", name = n } end end
+      table.sort(more, function(a, b) return a.type .. a.name < b.type .. b.name end)
+      for _, x in pairs(more) do pool[#pool + 1] = x end
+    end
     local next_name = 0
-    local function new_signal() next_name = next_name + 1; return { type = "item", name = names[next_name] } end
+    local function new_signal() next_name = next_name + 1; return pool[next_name] end
     local used_by = {}
     for _, o in pairs(run.machines) do
       local ro = o.e.valid and (o.e.get_recipe() or (o.plan_recipe and prototypes.recipe[o.plan_recipe]))
@@ -1432,6 +1447,325 @@ local function start(params)
         end
       end
     end
+    -- params.circuit (level L1c): the factory run by flow combinators (tools/flow-combinator), one beside each machine
+    -- running the "flow" program on what its wires carry. Red: the machine's own network (the machine reads its
+    -- contents with the craft in hand, its working signal and its recipe-finished pulse onto it; it and its inserters
+    -- read their enable signals from it). Green: the bus over the poles, a channel signal per (item, belt network),
+    -- (fluid, pipe network) and (item, machine handing it over), one per item, one per overflow port (see
+    -- programs/flow.lua). The plan per machine comes from tag.py's tags (take, crafts, target, purpose, loop_in, loop_out).
+    if run.params.circuit then
+      local C = run.params.circuit
+      local cs = { cells = 0, no_room = 0, free = 0, inserters = 0, ins_unwired = 0, channels = 0, ports = 0, ports_unwired = 0, no_plan = 0, errors = {} }
+      run.cs = cs
+      local function cfail(what, err) cs.errors[what .. ": " .. tostring(err)] = (cs.errors[what .. ": " .. tostring(err)] or 0) + 1 end
+      local function skey(sig) return (sig.type or "item") .. "/" .. sig.name end
+      local chan, aggs = {}, {}
+      local function channel(key, make)
+        if not chan[key] and make then chan[key] = skey(new_signal()); cs.channels = cs.channels + 1 end
+        return chan[key]
+      end
+      local function agg_of(name) if not aggs[name] then aggs[name] = skey(new_signal()) end return aggs[name] end
+      local GO, WK, FIN = { type = "virtual", name = "signal-R" }, { type = "virtual", name = "signal-W" }, { type = "virtual", name = "signal-F" }
+      local LOCAL = {}
+      for _, c in pairs({ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "G", "H", "I", "J", "K", "L", "M",
+          "N", "O", "P", "Q", "S", "T", "U", "V", "X", "Y", "Z", "red", "green", "blue", "yellow", "pink", "cyan", "white", "grey", "black",
+          "check", "info", "dot" }) do LOCAL[#LOCAL + 1] = { type = "virtual", name = "signal-" .. c } end
+      local target = {}
+      for _, n in pairs(run.params.targets or {}) do target[n] = true end
+      local function recipe_of(m) return m.e.valid and (m.e.get_recipe() or (m.plan_recipe and prototypes.recipe[m.plan_recipe])) end
+      local function set_of(l) local t = {}; for _, x in pairs(l or {}) do t[x] = true end; return t end
+      -- What comes along each belt network: what makers drop onto it ("*": all a maker makes).
+      local arrives = {}
+      for unit, nets in pairs(run.onto or {}) do
+        for net, its in pairs(nets) do
+          local a = arrives[net] or {}; arrives[net] = a
+          for it in pairs(its) do a[it] = true end
+          if its["*"] then
+            for _, m in pairs(run.machines) do
+              if m.e.valid and m.e.unit_number == unit then
+                local r = recipe_of(m)
+                for _, pr in pairs(r and r.products or {}) do a[pr.name] = true end
+              end
+            end
+          end
+        end
+      end
+      local by_unit = {}
+      for _, m in pairs(run.machines) do if m.e.valid then by_unit[m.e.unit_number] = m end end
+      -- What a machine's fuel burns to (Py's ash): a product of it too.
+      local function burnt_of(m, r)
+        local out, inr = {}, {}
+        for _, ing in pairs(r.ingredients) do inr[ing.name] = true end
+        for name in pairs((m.flow or {}).take or {}) do
+          local it = not inr[name] and prototypes.item[name]
+          local b = it and it.burnt_result
+          if b then out[b.name] = true end
+        end
+        return out
+      end
+      for unit, nets in pairs(run.onto or {}) do
+        local m = by_unit[unit]
+        local r = m and recipe_of(m)
+        if r then
+          for b in pairs(burnt_of(m, r)) do
+            for net, its in pairs(nets) do if its["*"] or its[b] then arrives[net] = arrives[net] or {}; arrives[net][b] = true end end
+          end
+        end
+      end
+      local hands_to = {}
+      for maker, users in pairs(run.hands or {}) do for u in pairs(users) do hands_to[u] = hands_to[u] or {}; hands_to[u][maker] = true end end
+      -- Pass 1: the channels users take from.
+      local user_ch = {}
+      for _, m in pairs(run.machines) do
+        local r = recipe_of(m)
+        if r then
+          local e = m.e
+          local list = {}
+          local ings = {}
+          for _, ing in pairs(r.ingredients) do ings[#ings + 1] = { name = ing.name, type = ing.type, amount = ing.amount } end
+          -- (Fuel: what the plan has it take besides the recipe.)
+          local inr = {}
+          for _, ing in pairs(r.ingredients) do inr[ing.name] = true end
+          for name in pairs((m.flow or {}).take or {}) do
+            if not inr[name] and prototypes.item[name] then ings[#ings + 1] = { name = name, type = "item", amount = 1, fuel = true } end
+          end
+          for _, ing in pairs(ings) do
+            local keys = {}
+            local ok, err = pcall(function()
+              if ing.type == "fluid" then
+                for i = 1, (e.fluids_count or 0) do
+                  local flt = e.get_fluid_filter(i)
+                  local proto = e.get_fluid_box_prototype(i)
+                  if proto and proto.index == nil and proto[1] then proto = proto[1] end
+                  if flt and flt.name == ing.name and proto and proto.production_type ~= "output" then
+                    for _, seg in pairs(box_segments(e, i)) do keys[#keys + 1] = channel("f:" .. ing.name .. ":" .. seg, true) end
+                  end
+                end
+              else
+                for net in pairs(run.feeds[e.unit_number] or {}) do
+                  if not arrives[net] or arrives[net][ing.name] or next(arrives[net]) == nil then keys[#keys + 1] = channel("i:" .. ing.name .. ":" .. net, true) end
+                end
+                for maker in pairs(hands_to[e.unit_number] or {}) do keys[#keys + 1] = channel("h:" .. ing.name .. ":" .. maker, true) end
+              end
+            end)
+            if not ok then cfail("channels", err) end
+            ing.ch = keys
+            list[#list + 1] = ing
+          end
+          user_ch[e.unit_number] = list
+        end
+      end
+      -- The overflow ports: a signal each; the gate belt stands unless it is on.
+      local port_of = {}  -- net -> { item -> port key }
+      for _, sk in pairs(run.sinks or {}) do
+        local b = sk.overflow and not sk.mixed and sk.gate.valid and sink_belt(sk)
+        local net = b and b.valid and run.net_of[b.unit_number]
+        if net and b.type == "transport-belt" then
+          local sig = new_signal()
+          local ok = pcall(function()
+            assert(wire_to_network(b, W.circuit_green, W.circuit_green))
+            local cb = b.get_or_create_control_behavior()
+            cb.circuit_condition = { first_signal = sig, comparator = ">", constant = 0 }
+            cb.circuit_enable_disable = true
+          end)
+          if ok then
+            cs.ports = cs.ports + 1
+            port_of[net] = port_of[net] or {}
+            port_of[net][sk.overflow] = skey(sig)
+          else cs.ports_unwired = cs.ports_unwired + 1 end
+        end
+      end
+      -- A flow combinator beside machine [e], wired red to the machine and green to the poles.
+      local function place_cell(e)
+        local bb = e.bounding_box
+        for ring = 1, 12 do
+          local x0, y0, x1, y1 = math.floor(bb.left_top.x) - ring, math.floor(bb.left_top.y) - ring, math.ceil(bb.right_bottom.x) + ring - 1, math.ceil(bb.right_bottom.y) + ring - 1
+          for x = x0, x1 do for y = y0, y1 do
+            if x == x0 or x == x1 or y == y0 or y == y1 then
+              for _, dir in pairs({ defines.direction.north, defines.direction.east }) do
+                local pos = dir == defines.direction.north and { x + 0.5, y + 1 } or { x + 1, y + 0.5 }
+                if surface.can_place_entity { name = "flow-combinator", position = pos, direction = dir, force = force } then
+                  local d = surface.create_entity { name = "flow-combinator", position = pos, direction = dir, force = force }
+                  if d then
+                    local mr = e.get_wire_connector(W.circuit_red, true)
+                    if d.is_connected_to_electric_network() and d.get_wire_connector(W.combinator_input_red, true).can_wire_reach(mr)
+                        and d.get_wire_connector(W.combinator_output_red, true).can_wire_reach(mr)
+                        and to_pole(d, W.combinator_input_green, W.circuit_green, false) and to_pole(d, W.combinator_output_green, W.circuit_green, false) then
+                      d.get_wire_connector(W.combinator_input_red, true).connect_to(mr, false)
+                      d.get_wire_connector(W.combinator_output_red, true).connect_to(mr, false)
+                      to_pole(d, W.combinator_input_green, W.circuit_green)
+                      to_pole(d, W.combinator_output_green, W.circuit_green)
+                      return d
+                    end
+                    d.destroy()
+                  end
+                end
+              end
+            end
+          end end
+        end
+      end
+      local S = C.settings or {}
+      -- Pass 2: a cell per machine.
+      for _, m in pairs(run.machines) do
+        local r = recipe_of(m)
+        if r then
+          local e = m.e
+          local ok, err = pcall(function()
+            local fl = m.flow
+            if not fl then cs.no_plan = cs.no_plan + 1 end
+            fl = fl or {}
+            local is_target = fl.target or false
+            for _, pr in pairs(r.products) do if target[pr.name] then is_target = true end end
+            local d = place_cell(e)
+            if not d then cs.no_room = cs.no_room + 1; return end
+            cs.cells = cs.cells + 1
+            local cbm = e.get_or_create_control_behavior()
+            cbm.circuit_read_contents = true
+            pcall(function() cbm.include_in_crafting = true end)
+            local has_w = pcall(function() cbm.circuit_read_working = true; cbm.circuit_working_signal = WK end)
+            local has_f = pcall(function() cbm.circuit_read_recipe_finished = true; cbm.circuit_recipe_finished_signal = FIN end)
+            cbm.circuit_enable_disable = true
+            cbm.circuit_condition = { first_signal = GO, comparator = ">", constant = 0 }
+            local mr = e.get_wire_connector(W.circuit_red, true)
+            -- The machine's inserters, each with a local signal.
+            local next_local = 0
+            local function wire_ins(ie)
+              next_local = next_local + 1
+              local sig = LOCAL[next_local]
+              if not sig then cs.ins_unwired = cs.ins_unwired + 1; return nil end
+              local ic = ie.get_wire_connector(W.circuit_red, true)
+              local wired = (ic.can_wire_reach(mr) and ic.connect_to(mr, false))
+                or (ic.can_wire_reach(d.get_wire_connector(W.combinator_output_red, true)) and ic.connect_to(d.get_wire_connector(W.combinator_output_red, true), false))
+              if not wired then cs.ins_unwired = cs.ins_unwired + 1; return nil end
+              local cb = ie.get_or_create_control_behavior()
+              cb.circuit_enable_disable = true
+              cb.circuit_condition = { first_signal = sig, comparator = "=", constant = 0 }
+              cs.inserters = cs.inserters + 1
+              return skey(sig)
+            end
+            local function filter_items(ie)
+              local t, any = {}, false
+              pcall(function()
+                if ie.use_filters then for k = 1, ie.filter_slot_count do
+                  local f = ie.get_filter(k)
+                  if f then any = true; t[type(f) == "table" and f.name or f] = true end
+                end end
+              end)
+              return any and t or nil
+            end
+            local ings = {}
+            local take = fl.take or {}
+            local loop_in, loop_out = set_of(fl.loop_in), set_of(fl.loop_out)
+            for _, ing in pairs(user_ch[e.unit_number] or {}) do
+              ings[#ings + 1] = { k = (ing.type == "fluid" and "fluid/" or "item/") .. ing.name, amt = ing.amount, take = take[ing.name], fuel = ing.fuel,
+                ch = ing.ch, agg = agg_of(ing.name), loop_in = loop_in[ing.name] or nil, loop_out = loop_out[ing.name] or nil, ins = {} }
+            end
+            local ing_by = {}
+            for _, g in pairs(ings) do ing_by[g.k] = g end
+            -- Inserters bringing items in.
+            for _, ie in pairs((run.into or {})[e.unit_number] or {}) do
+              if ie.valid then
+                local items = filter_items(ie)
+                if not items then
+                  local net = (run.ins_net or {})[ie.unit_number]
+                  local pk = ie.pickup_target
+                  if net and arrives[net] and next(arrives[net]) then items = arrives[net]
+                  elseif pk and CRAFTERS[pk.type] then
+                    items = {}
+                    local pr = pk.get_recipe()
+                    for _, x in pairs(pr and pr.products or {}) do items[x.name] = true end
+                  end
+                end
+                local sk = wire_ins(ie)
+                if sk then
+                  local hit = false
+                  for _, g in pairs(ings) do
+                    if g.k:sub(1, 5) == "item/" and (not items or items[g.k:sub(6)]) then g.ins[#g.ins + 1] = sk; hit = true end
+                  end
+                end
+              end
+            end
+            -- Products.
+            local prods = {}
+            local all = products_of(m, r, true)
+            local none_used = true
+            for _, c in pairs(all) do if c.any_used then none_used = false end end
+            local purpose = fl.purpose and set_of(fl.purpose) or nil
+            local back = {}
+            for _, ing in pairs(r.ingredients) do if ing.type == "item" then for _, pr in pairs(r.products) do if pr.name == ing.name then back[ing.name] = ing.amount end end end end
+            for _, c in pairs(all) do
+              local q = { k = (c.fluid and "fluid/" or "item/") .. c.name, amt = c.amount, limit = c.limit, used = c.any_used, main = (not purpose) or purpose[c.name] or false,
+                back = back[c.name], outs = {}, hands = {}, agg = agg_of(c.name) }
+              if c.fluid then
+                for seg in pairs(c.segs or {}) do
+                  local ch = channel("f:" .. c.name .. ":" .. seg, false)
+                  if ch then q.outs[#q.outs + 1] = { ch = ch, ins = {} } end
+                end
+              else
+                for net, its in pairs((run.onto or {})[e.unit_number] or {}) do
+                  if its[c.name] or its["*"] then
+                    q.outs[#q.outs + 1] = { ch = channel("i:" .. c.name .. ":" .. net, false), net = net, ins = {}, only = true,
+                      exit = true, port = (port_of[net] or {})[c.name] }
+                  end
+                end
+                local h = channel("h:" .. c.name .. ":" .. e.unit_number, false)
+                if h then q.hands[#q.hands + 1] = h end
+              end
+              prods[#prods + 1] = q
+            end
+            for b in pairs(burnt_of(m, r)) do
+              local have = false
+              for _, q in pairs(prods) do if q.k == "item/" .. b then have = true end end
+              if not have then
+                local q = { k = "item/" .. b, amt = 1, limit = prototypes.item[b].stack_size, used = true, main = true, outs = {}, hands = {}, agg = agg_of(b), burnt = true }
+                for net, its in pairs((run.onto or {})[e.unit_number] or {}) do
+                  if its["*"] or its[b] then
+                    q.outs[#q.outs + 1] = { ch = channel("i:" .. b .. ":" .. net, false), net = net, ins = {}, only = true, exit = true, port = (port_of[net] or {})[b] }
+                  end
+                end
+                local h = channel("h:" .. b .. ":" .. e.unit_number, false)
+                if h then q.hands[#q.hands + 1] = h end
+                prods[#prods + 1] = q
+              end
+            end
+            -- Inserters putting products onto belts (machine to machine ones belong to the user's cell).
+            local takes_from = run.feeds[e.unit_number] or {}
+            for _, o in pairs(run.outs or {}) do
+              if o.m.valid and o.m.unit_number == e.unit_number and o.e.valid then
+                local items = filter_items(o.e)
+                local n_items = 0
+                for _ in pairs(items or {}) do n_items = n_items + 1 end
+                local sk = wire_ins(o.e)
+                if sk then
+                  for _, q in pairs(prods) do
+                    for _, out in pairs(q.outs) do
+                      if out.net == o.net and (not items or items[q.k:sub(6)]) then
+                        out.ins[#out.ins + 1] = sk
+                        -- (Carrying several items, or unfiltered from a machine with several item products: not
+                        -- held for one of them.)
+                        local n_prod = 0
+                        for _, q2 in pairs(prods) do if q2.k:sub(1, 5) == "item/" then n_prod = n_prod + 1 end end
+                        if (items and n_items > 1) or (not items and n_prod > 1) then out.only = false end
+                        if takes_from[o.net] then out.exit = false end
+                      end
+                    end
+                  end
+                end
+              end
+            end
+            local cfg = { program = "flow", count = { "red:" .. skey(FIN) }, params = {
+              go = skey(GO), W = skey(WK), F = "red:" .. skey(FIN), target = is_target, free = (#all == 0) or nil, none_used = none_used or nil,
+              crafts = has_f and fl.crafts or nil, ings = ings, prods = prods,
+              stock = S.stock or 1, ahead = S.ahead, rate_cap = S.rate_cap or 2, slack = S.slack or 3, fill = S.fill ~= false,
+              quota_factor = S.quota_factor or 1.5, quota_window = S.quota_window or 1800, loop_window = S.loop_window or 1800 } }
+            if not remote.call("flow-combinator", "adopt", d, cfg) then cfail("adopt", "refused") end
+            m.cell = d
+          end)
+          if not ok then cfail("cell", err) end
+        end
+      end
+    end
     rb.signals_used = next_name
   end
 
@@ -1699,7 +2033,7 @@ local function start(params)
           icb.circuit_set_filters = true
           local cbm = e.get_or_create_control_behavior()
           cbm.circuit_read_contents = true
-          pcall(function() cbm.include_in_crafting = (run.params.pull_built or run.params.relief_demand) and true or false end)
+          pcall(function() cbm.include_in_crafting = (run.params.pull_built or run.params.relief_demand or run.params.circuit) and true or false end)
           local placed = 0
           for _, j in pairs(jobs) do
             local d

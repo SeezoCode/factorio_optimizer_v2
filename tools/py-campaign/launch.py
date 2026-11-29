@@ -50,6 +50,9 @@ LEVELS = {
     # --self-exit-built: an exit carrying an item a machine gives back works only while it holds two crafts' worth
     # (py-1's moss farm lost half its coarse to the port belt until that backed up).
     "L1": ("built", FAIR + ["--pull-built", "--self-exit-built", "--reserve-built", "--reserve-self"], 7200, 22 * 3600),
+    # L1c (phase 2, from 2026-11-29): real parts, the factory run by flow combinators (tools/flow-combinator): one
+    # beside each machine runs the flow program on its wires (the machine's own red network, the bus over the poles).
+    "L1c": ("circuit", FAIR + ["--circuit"], 7200, 10 * 3600),
     # Built parts with starters all along (from 2026-11-28 00:00): logistic at L1 (logi_L1f, with every fix of the
     # 27th) stood by hour 1 for good: its mukmoux food takes tin only from the hot-air casters, whose molten tin waits
     # on sintered tin, lime, coke, filtration media, nanofibrils, xyhiphoe cubs, blood meal and the blood of the

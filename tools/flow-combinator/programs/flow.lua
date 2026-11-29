@@ -1,0 +1,174 @@
+-- The flow program: one combinator beside each machine runs the machine by the factory's plan, from what is on its
+-- wires. (The rules of the factory-flow mod, tools/factory-flow, with a wire for every reading and every action.)
+--
+-- Wires. Red, in and out: the machine's own network (the machine reading its contents, with what is in the craft,
+-- its "working" signal and its "recipe finished" pulse; the machine and its inserters reading their enable signals
+-- from the combinator). Green, in and out: the factory's bus over the poles. The combinator takes its own output out
+-- of what it reads, so on the bus it sees the other combinators' sums.
+--
+-- The bus. A channel per (item, belt network), (fluid, pipe network) and (item, machine handing it over), each one
+-- signal packing three counts of 10 bits: users there waiting for the item (bits 0-9), of them those behind their own
+-- plan (10-19), makers there standing full with the item stuck in them (20-29). And per item one signal packing the
+-- loop's users short of it (0-9) and users anywhere behind their plan waiting for it (10-19). An overflow port's
+-- signal is above 0 while a maker onto its belt asks for it to open.
+--
+-- params (set by the check from the plan, see tools/factorio-verify/control.lua, params.circuit):
+--   go: the machine's enable signal (it works while go > 0); W: its working signal; F: the counted key of its
+--   recipe-finished pulse; target, free (it makes a target, or nothing here can steer it: it always works);
+--   crafts: planned crafts a second; rule settings: stock, ahead, rate_cap, slack, quota_factor, quota_window,
+--   loop_window, fill (the rate cap gives way to a user behind its plan);
+--   ings: { k = signal key, amt, take (planned intake a second), fuel, ch = { channel keys it takes from },
+--           agg = per-item key, loop_in, loop_out, ins = { inserter signal keys bringing it } }
+--   prods: { k, amt, limit (held this many it stands full), used, main (what it was planned for), back (it also
+--           takes this many back: its own exits wait for twice that), agg,
+--           outs = { { ch = channel key or nil, ins = { inserter keys }, only = this inserter carries only this item,
+--                      exit = it leads away from the machine's own return, port = overflow port signal or nil } },
+--           hands = { channel keys of machines it hands to } }
+-- mem: the machine's history (crafts, intake) and its last decision.
+
+local F10 = 1024
+local function field(v, i) return math.floor(v / F10 ^ i) % F10 end
+
+return function(ctx)
+  local p, mem, R, G = ctx.p, ctx.mem, ctx.red, ctx.green
+  local tick = ctx.tick
+  local red, green = {}, {}
+  local function bus(k) return G[k] or 0 end
+  local function put(k, v) if k and v ~= 0 then green[k] = (green[k] or 0) + v end end
+
+  local crafts = ctx.count[p.F] or 0
+  local working = (R[p.W] or 0) > 0
+  local was_on = mem.on ~= false
+  if not mem.t0 then mem.t0, mem.c0, mem.hist, mem.lhist = tick, crafts, {}, {} end
+
+  -- History: crafts every 10 seconds, kept for the longest window.
+  local h = mem.hist
+  if #h == 0 or tick - h[#h].t >= 600 then h[#h + 1] = { t = tick, c = crafts } end
+  local keep = math.max(p.quota_window or 1800, p.loop_window or 1800, 600) * 60
+  while #h > 2 and tick - h[2].t > keep do table.remove(h, 1) end
+  local function made_since(sec)
+    local from = h[1]
+    for i = #h, 1, -1 do if tick - h[i].t >= sec * 60 then from = h[i]; break end end
+    return crafts - from.c, (tick - from.t) / 60
+  end
+
+  local behind = false
+  if p.crafts and p.crafts > 0 then
+    local made, span = made_since(600)
+    behind = span < 60 or made < p.crafts * span
+  end
+
+  -- What it is short of. A machine we switched off waits for nothing (its ingredients' makers should not run for it),
+  -- unless it keeps a stock (rule: stock crafts' worth, switched off or not).
+  local short, want = {}, {}
+  for _, g in pairs(p.ings) do
+    local held = R[g.k] or 0
+    local need = g.fuel and 1 or g.amt
+    if held < need and (was_on or p.free) and not working then short[g.k] = true end
+    if p.stock and p.stock > 0 and held < p.stock * need then want[g.k] = true end
+    if p.ahead and p.ahead > 1 and working and held < p.ahead * need then want[g.k] = true end
+    if short[g.k] then want[g.k] = true end
+  end
+
+  -- Full: not working with a product at its limit.
+  local full = false
+  if not working then
+    for _, q in pairs(p.prods) do if (R[q.k] or 0) >= q.limit then full = true end end
+  end
+
+  -- On the bus: waiting, behind and pushing.
+  for _, g in pairs(p.ings) do
+    if want[g.k] then
+      for _, c in pairs(g.ch) do put(c, 1 + ((short[g.k] and behind) and F10 or 0)) end
+      if short[g.k] and behind then put(g.agg, F10) end
+    end
+    -- (A loop's own user short of its item, and below its plan over the loop window: the loop comes first.)
+    if g.loop_in and short[g.k] and g.take and g.take > 0 then
+      local made, span = made_since(p.loop_window or 1800)
+      if made * g.amt < g.take * span then put(g.agg, 1) end
+    end
+  end
+  if full then
+    for _, q in pairs(p.prods) do
+      if (R[q.k] or 0) > 0 then
+        for _, o in pairs(q.outs) do if o.ch then put(o.ch, F10 * F10) end end
+        for _, c in pairs(q.hands or {}) do put(c, F10 * F10) end
+      end
+    end
+  end
+
+  -- Pull: on while a user it serves waits, or a full maker upstream pushes what it takes.
+  local wanted = p.target or p.free or false
+  local for_behind = false
+  for _, q in pairs(p.prods) do
+    for _, o in pairs(q.outs) do
+      if o.ch then
+        local v = bus(o.ch)
+        if field(v, 0) > 0 and q.used then wanted = true end
+        if field(v, 1) > 0 then for_behind = true end
+      end
+    end
+    for _, c in pairs(q.hands or {}) do
+      local v = bus(c)
+      if field(v, 0) > 0 then wanted = true end
+      if field(v, 1) > 0 then for_behind = true end
+    end
+  end
+  if not wanted then
+    for _, g in pairs(p.ings) do
+      for _, c in pairs(g.ch) do if field(bus(c), 2) > 0 then wanted = true end end
+    end
+  end
+  -- Rate cap: no faster than rate_cap times its plan over ten minutes (plus slack crafts), unless a user behind its
+  -- own plan waits for it (fill).
+  if wanted and not p.target and p.rate_cap and p.rate_cap > 0 and p.crafts and p.crafts > 0 then
+    local made, span = made_since(600)
+    if made > p.crafts * span * p.rate_cap + (p.slack or 3) and not (p.fill and for_behind) then wanted = false end
+  end
+  local on = wanted
+  mem.on = on
+  if on then red[p.go] = 1 end
+
+  -- Inserters bringing items: quotas and loop first hold them.
+  local hold = {}
+  for _, g in pairs(p.ings) do
+    local held_back = false
+    local a = bus(g.agg)
+    if g.loop_out and field(a, 0) > 0 then held_back = true end
+    if not held_back and g.take and g.take > 0 and p.quota_factor and field(a, 1) > 0 then
+      local made, span = made_since(p.quota_window or 1800)
+      if made * g.amt > g.take * span * p.quota_factor + 2 * g.amt then held_back = true end
+    end
+    if held_back then for _, s in pairs(g.ins) do hold[s] = true end end
+  end
+
+  -- Inserters putting products out: shares by who waits, a machine's own items first, and the overflow ports.
+  for _, q in pairs(p.prods) do
+    local held = R[q.k] or 0
+    local any_wait = false
+    for _, o in pairs(q.outs) do if o.ch and field(bus(o.ch), 0) > 0 then any_wait = true end end
+    for _, o in pairs(q.outs) do
+      if o.only then
+        if any_wait and o.ch and field(bus(o.ch), 0) == 0 then for _, s in pairs(o.ins) do hold[s] = true end end
+        if q.back and o.exit and held < 2 * q.back then for _, s in pairs(o.ins) do hold[s] = true end end
+      end
+      -- (Relief: this product at its limit stops the machine while another product it is used for is short and
+      -- asked for: the port past this belt's users opens.)
+      if o.port and held >= q.limit then
+        for _, q2 in pairs(p.prods) do
+          if q2 ~= q and q2.used and (R[q2.k] or 0) < q2.limit then
+            local asked = false
+            for _, o2 in pairs(q2.outs) do if o2.ch and field(bus(o2.ch), 0) > 0 then asked = true end end
+            for _, c in pairs(q2.hands or {}) do if field(bus(c), 0) > 0 then asked = true end end
+            if asked then green[o.port] = 1 end
+          end
+        end
+        if p.none_used then green[o.port] = 1 end
+      end
+    end
+  end
+  for s in pairs(hold) do red[s] = 1 end
+  mem.held = 0
+  for _ in pairs(hold) do mem.held = mem.held + 1 end
+  return red, green
+end

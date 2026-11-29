@@ -530,3 +530,27 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   silicate fluid chain, every machine of it working: the pattern of every chemical sample). Its slot goes to
   **logi_L2n** (logistic at L2, a third sample of logi_L2k's settings; done about 17:30). Running: chem_L2sk 21 of 22
   by 3.5, py2_L2g 16 of 11 by 2.7, logi_L2m 3 of 3 by 0.5.
+
+## 2026-11-29 (phase 2: L1 through circuit control)
+
+- 10:10 UTC: **the user extended the deadline to 2026-12-06 19:00 UTC** and asked for phase 2: make the sciences
+  pass at L1 (real parts), e.g. a factory run by circuits through a Lua combinator mod, loop fixes, structure changes.
+- **tools/flow-combinator** (our own mod): a combinator whose program reads only its input wires (red and green
+  apart; its own output taken out where in and out share a network), counts pulses every tick (a machine's recipe
+  finished), keeps a memory, and sets its output wires (two hidden constant combinators). Sandbox
+  (`tools/flow-combinator/test/sandbox.py`, base game only) checked: echo and Lua-text programs, red/green apart;
+  a belt's "entire belt" read covers one belt line with its undergrounds and turns, a splitter ends it, a side-load
+  is a line of its own; an assembler's read contents holds ingredients (with the craft in hand), products and
+  fluids, its working signal, and the recipe-finished pulse counted by the combinator; enable conditions act.
+- **Level L1c (circuit)**: FAIR + `--circuit`. The check tags the blueprint (tag.py, the plan per machine) and puts
+  a flow combinator beside each machine: red in/out on the machine's own network (the machine and its inserters
+  read their enable signals there), green in/out on the bus over the poles. The flow program
+  (`programs/flow.lua`): channels per (item, belt network), (fluid, pipe network), (item, hand-over) pack users
+  waiting, of them behind plan, and makers standing full (10 bits each); per item, the loop's users short and
+  users behind plan anywhere. Rules: pull (on while a user it serves waits or a full maker pushes), stock (one
+  craft's worth asked for, on or off), rate cap 2 with fill, quotas (1.5 x plan over 30 min while one behind
+  waits), loop first (loop-out users held while a loop user is short and below plan), shares (an output belt
+  nobody waits on held while another waits), a machine's own items first (self exit), relief (an overflow port
+  opens while its item stops a maker another product of which is short and asked for).
+- First test (auto_c1, automation, 40 min): ash had no channel (what a burner's fuel burns to is a product too):
+  fixed; then 20 packs by second 767 of 15 due.
