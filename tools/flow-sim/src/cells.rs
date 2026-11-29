@@ -11,6 +11,41 @@ use std::collections::HashMap;
 
 pub const PERIOD: u64 = 30;
 
+const DRIVER: &str = r#"
+local cells, keyidx, keys, out = {}, {}, {}, {}
+function fs_register(i, prog, p, mem, red, green, count)
+  cells[i] = { prog = prog, ctx = { red = red, green = green, count = count, p = p, mem = mem, tick = 0, dt = 0 } }
+end
+function fs_key(i) return keys[i] end
+local function put(t, j)
+  local base, n = j, 0
+  j = j + 1
+  if type(t) == "table" then
+    for k, v in pairs(t) do
+      if type(v) == "number" then
+        local x = math.floor(v + 0.5)
+        if x ~= 0 then
+          local id = keyidx[k]
+          if not id then id = #keys + 1; keys[id] = k; keyidx[k] = id end
+          out[j] = id; out[j + 1] = x; j = j + 2; n = n + 1
+        end
+      end
+    end
+  end
+  out[base] = n
+  return j
+end
+function fs_run(i, tick, dt)
+  local c = cells[i]
+  local ctx = c.ctx
+  ctx.tick = tick; ctx.dt = dt
+  local r, g = c.prog(ctx)
+  local j = put(r, 1)
+  put(g, j)
+  return out
+end
+"#;
+
 pub struct CellRt {
     pub comb: usize,
     pub slot: u64,
@@ -25,9 +60,21 @@ pub struct CellRt {
     pub last_green: HashMap<String, i64>,
     pub errors: u64,
     pub last_error: Option<String>,
+    /// (the share program natively: holds, counted key, count signal key, its signal)
+    pub share: Option<(Vec<(String, Sig)>, String, String, Sig)>,
+    /// The Lua tables it reads from (reused) and the keys it reads, as Lua strings.
+    pub t_red: Option<RegistryKey>,
+    pub t_green: Option<RegistryKey>,
+    pub t_count: Option<RegistryKey>,
+    pub lkeys_red: Vec<(mlua::String, Sig, String)>,
+    pub lkeys_green: Vec<(mlua::String, Sig, String)>,
+    pub lkeys_count: Vec<(mlua::String, String)>,
+    pub registered: bool,
 }
 
 pub struct Cells {
+    /// Lua key index -> signal (the driver's interned output keys).
+    pub key_sig: Vec<Option<(Sig, String)>>,
     /// Trace this combinator (index into World::combinators): its inputs and outputs at each run.
     pub trace: Option<usize>,
     pub lua: Lua,
@@ -71,6 +118,9 @@ fn colour_net(c: &Conn, red: bool) -> Option<usize> {
 impl Cells {
     pub fn new(w: &mut World, programs_dir: &str) -> Cells {
         let lua = Lua::new();
+        // A driver: each cell's ctx and input tables live in Lua and are reused; outputs come back as numbers
+        // (key index, value) in one buffer, the keys interned on the Lua side.
+        lua.load(DRIVER).exec().expect("the driver");
         let mut programs = HashMap::new();
         for name in ["flow", "share"] {
             let path = format!("{}/{}.lua", programs_dir, name);
@@ -148,9 +198,17 @@ impl Cells {
                 last_green,
                 errors: 0,
                 last_error: None,
+                share: None,
+                t_red: None,
+                t_green: None,
+                t_count: None,
+                lkeys_red: vec![],
+                lkeys_green: vec![],
+                lkeys_count: vec![],
+                registered: false,
             });
         }
-        Cells { trace: None, lua, programs, rt, runs: 0 }
+        Cells { key_sig: vec![None], trace: None, lua, programs, rt, runs: 0 }
     }
 
     /// Counted signals over the last `dt` ticks (held values every tick, pulses as they came).
@@ -188,104 +246,113 @@ impl Cells {
     }
 
     fn run_one(&mut self, w: &mut World, ci: usize, tick: u64) -> mlua::Result<()> {
-        let lua = &self.lua;
-        let c = &self.rt[ci];
-        let comb = c.comb;
-        let conn = w.combinators[comb].conn;
-        let prog_name = match &c.program {
+        if self.rt[ci].program.as_deref() == Some("share") {
+            return self.run_share(w, ci, tick);
+        }
+        let prog_name = match &self.rt[ci].program {
             Some(p) => p.clone(),
             None => return Ok(()),
         };
-        let prog: Function = match self.programs.get(&prog_name) {
-            Some(k) => lua.registry_value(k)?,
-            None => return Ok(()),
-        };
-        // inputs
-        let read_side = |red: bool| -> mlua::Result<Table> {
-            let t = lua.create_table()?;
+        if !self.rt[ci].registered {
+            // its tables, its keys, registered with the driver
+            let prog: Function = match self.programs.get(&prog_name) {
+                Some(k) => self.lua.registry_value(k)?,
+                None => return Ok(()),
+            };
+            let red = self.lua.create_table()?;
+            let green = self.lua.create_table()?;
+            let count = self.lua.create_table()?;
+            let p: Table = self.lua.registry_value(&self.rt[ci].params)?;
+            let mem: Table = self.lua.registry_value(&self.rt[ci].mem)?;
+            let reg: Function = self.lua.globals().get("fs_register")?;
+            reg.call::<()>((ci + 1, prog, p, mem, red.clone(), green.clone(), count.clone()))?;
+            let c = &mut self.rt[ci];
+            let (rr, gg) = c.reads.clone().unwrap_or((vec![], vec![]));
+            for (k, sg) in rr.iter() {
+                c.lkeys_red.push((self.lua.create_string(k)?, *sg, k.clone()));
+            }
+            for (k, sg) in gg.iter() {
+                c.lkeys_green.push((self.lua.create_string(k)?, *sg, k.clone()));
+            }
+            for (k, _, _) in c.counts.iter() {
+                c.lkeys_count.push((self.lua.create_string(k)?, k.clone()));
+            }
+            c.t_red = Some(self.lua.create_registry_value(red)?);
+            c.t_green = Some(self.lua.create_registry_value(green)?);
+            c.t_count = Some(self.lua.create_registry_value(count)?);
+            c.registered = true;
+        }
+        let c = &self.rt[ci];
+        let comb = c.comb;
+        let conn = w.combinators[comb].conn;
+        if c.reads.is_none() {
+            // (a combinator that reads everything: not used by the check's cells)
+            return Ok(());
+        }
+        let fill = |t: &Table, keys: &Vec<(mlua::String, Sig, String)>, red: bool| -> mlua::Result<()> {
             let n_in = colour_net(&conn, red);
             let n_out = if red { conn.out_red } else { conn.out_green };
             let last = if red { &c.last_red } else { &c.last_green };
             let same = n_in.is_some() && n_in == n_out;
-            if let Some(n) = n_in {
-                match &c.reads {
-                    Some((rr, gg)) => {
-                        let list = if red { rr } else { gg };
-                        for (k, s) in list.iter() {
-                            let mut v = w.nets[n].get(*s);
-                            if same {
-                                v -= *last.get(k).unwrap_or(&0);
-                            }
-                            if v != 0 {
-                                t.raw_set(k.as_str(), v as f64)?;
-                            }
-                        }
-                    }
-                    None => {
-                        for (s, v) in w.nets[n].held.iter() {
-                            let k = w.sig.name(*s);
-                            let mut v = *v;
-                            if same {
-                                v -= *last.get(k).unwrap_or(&0);
-                            }
-                            if v != 0 {
-                                t.raw_set(k, v as f64)?;
-                            }
-                        }
-                    }
+            for (ls, sg, k) in keys.iter() {
+                let mut v = n_in.map(|n| w.nets[n].get(*sg)).unwrap_or(0);
+                if same {
+                    v -= *last.get(k).unwrap_or(&0);
+                }
+                if v != 0 {
+                    t.raw_set(ls.clone(), v as f64)?;
+                } else {
+                    t.raw_set(ls.clone(), mlua::Nil)?;
                 }
             }
-            Ok(t)
+            Ok(())
         };
-        let red = read_side(true)?;
-        let green = read_side(false)?;
-        let ctx_tables = (red.clone(), green.clone());
-        let count = lua.create_table()?;
-        for (k, v) in c.acc.iter() {
-            count.raw_set(k.as_str(), *v)?;
+        let tr: Table = self.lua.registry_value(c.t_red.as_ref().unwrap())?;
+        let tg: Table = self.lua.registry_value(c.t_green.as_ref().unwrap())?;
+        let tc: Table = self.lua.registry_value(c.t_count.as_ref().unwrap())?;
+        fill(&tr, &c.lkeys_red, true)?;
+        fill(&tg, &c.lkeys_green, false)?;
+        for (ls, k) in c.lkeys_count.iter() {
+            tc.raw_set(ls.clone(), *c.acc.get(k).unwrap_or(&0.0))?;
         }
-        let ctx = lua.create_table()?;
-        ctx.raw_set("red", red)?;
-        ctx.raw_set("green", green)?;
-        ctx.raw_set("p", lua.registry_value::<Table>(&c.params)?)?;
-        ctx.raw_set("mem", lua.registry_value::<Table>(&c.mem)?)?;
-        ctx.raw_set("count", count)?;
-        ctx.raw_set("tick", tick as f64)?;
-        ctx.raw_set("dt", (tick - c.ran) as f64)?;
-        let (ro, go): (LV, LV) = prog.call(ctx)?;
-        let to_map = |v: LV| -> mlua::Result<HashMap<String, i64>> {
-            let mut m = HashMap::new();
-            if let LV::Table(t) = v {
-                for pair in t.pairs::<String, f64>() {
-                    let (k, x) = pair?;
-                    let x = (x + 0.5).floor() as i64;
-                    if x != 0 {
-                        m.insert(k, x);
-                    }
-                }
-            }
-            Ok(m)
-        };
-        let rmap = to_map(ro)?;
-        let gmap = to_map(go)?;
-        if self.trace == Some(comb) && tick < w.tick0 + 216000 {
-            let tr = |t: &Table| -> String {
-                let mut v: Vec<String> = t.clone().pairs::<String, f64>().filter_map(|p| p.ok()).map(|(k, x)| format!("{}={}", k, x)).collect();
-                v.sort();
-                v.join(" ")
-            };
-            let ctxr: Table = ctx_tables.0.clone();
-            let ctxg: Table = ctx_tables.1.clone();
-            let raw: Vec<String> = conn.in_red.map(|n| w.nets[n].held.iter().map(|(k, v)| format!("{}={}", w.sig.name(*k), v)).collect()).unwrap_or_default();
-            eprintln!("cell t{} red[{}] green[{}] -> red {:?} green {:?} | raw red net {:?} reads {:?}", tick - w.tick0, tr(&ctxr), tr(&ctxg), rmap, gmap, raw, c.reads.as_ref().map(|r| r.0.len()));
-        }
+        let run: Function = self.lua.globals().get("fs_run")?;
+        let out: Table = run.call((ci + 1, tick as f64, (tick - c.ran) as f64))?;
+        // the outputs
+        let mut rmap = HashMap::new();
+        let mut gmap = HashMap::new();
         let mut outr = HashMap::new();
         let mut outg = HashMap::new();
-        for (k, v) in rmap.iter() {
-            outr.insert(w.sig.id(k), *v);
+        let mut j: i64 = 1;
+        for side in 0..2 {
+            let n: i64 = out.raw_get(j)?;
+            j += 1;
+            for _ in 0..n {
+                let id: i64 = out.raw_get(j)?;
+                let v: f64 = out.raw_get(j + 1)?;
+                j += 2;
+                let idu = id as usize;
+                while self.key_sig.len() <= idu {
+                    self.key_sig.push(None);
+                }
+                if self.key_sig[idu].is_none() {
+                    let f: Function = self.lua.globals().get("fs_key")?;
+                    let k: String = f.call(id)?;
+                    let sg = w.sig.id(&k);
+                    self.key_sig[idu] = Some((sg, k));
+                }
+                let (sg, k) = self.key_sig[idu].clone().unwrap();
+                let v = v as i64;
+                if side == 0 {
+                    outr.insert(sg, v);
+                    rmap.insert(k, v);
+                } else {
+                    outg.insert(sg, v);
+                    gmap.insert(k, v);
+                }
+            }
         }
-        for (k, v) in gmap.iter() {
-            outg.insert(w.sig.id(k), *v);
+        if self.trace == Some(comb) && tick < w.tick0 + 216000 {
+            eprintln!("cell t{} -> red {:?} green {:?}", tick - w.tick0, rmap, gmap);
         }
         w.combinators[comb].out_red = outr;
         w.combinators[comb].out_green = outg;
@@ -300,5 +367,48 @@ impl Cells {
     pub fn mem_bool(&self, ci: usize, key: &str) -> Option<bool> {
         let t: Table = self.lua.registry_value(&self.rt[ci].mem).ok()?;
         t.get::<Option<bool>>(key).ok().flatten()
+    }
+
+    /// The share program (programs/share.lua) natively: the hold signals read on red go out on green; the count of
+    /// the item's hand pulses on green goes out on red.
+    fn run_share(&mut self, w: &mut World, ci: usize, tick: u64) -> mlua::Result<()> {
+        let comb = self.rt[ci].comb;
+        let conn = w.combinators[comb].conn;
+        if self.rt[ci].share.is_none() {
+            let p: Table = self.lua.registry_value(&self.rt[ci].params)?;
+            let holds: Vec<String> = p.get::<Table>("holds")?.sequence_values::<String>().filter_map(|x| x.ok()).collect();
+            let item: String = p.get("item")?;
+            let count_out: String = p.get("count_out")?;
+            let hs: Vec<(String, Sig)> = holds.iter().map(|h| (h.clone(), w.sig.id(h))).collect();
+            self.rt[ci].share = Some((hs, format!("green:{}", item), count_out.clone(), w.sig.id(&count_out)));
+        }
+        let (holds, key, cout, csig) = self.rt[ci].share.clone().unwrap();
+        let mut outg = HashMap::new();
+        let mut gmap = HashMap::new();
+        let same = conn.in_red.is_some() && conn.in_red == conn.out_red;
+        for (h, hs) in holds.iter() {
+            let mut v = conn.in_red.map(|n| w.nets[n].get(*hs)).unwrap_or(0);
+            if same {
+                v -= *self.rt[ci].last_red.get(h).unwrap_or(&0);
+            }
+            if v > 0 {
+                outg.insert(*hs, 1);
+                gmap.insert(h.clone(), 1);
+            }
+        }
+        let n = (*self.rt[ci].acc.get(&key).unwrap_or(&0.0) + 0.5).floor() as i64;
+        let mut outr = HashMap::new();
+        let mut rmap = HashMap::new();
+        if n != 0 {
+            outr.insert(csig, n);
+            rmap.insert(cout.clone(), n);
+        }
+        w.combinators[comb].out_red = outr;
+        w.combinators[comb].out_green = outg;
+        let c = &mut self.rt[ci];
+        c.last_red = rmap;
+        c.last_green = gmap;
+        c.ran = tick;
+        Ok(())
     }
 }

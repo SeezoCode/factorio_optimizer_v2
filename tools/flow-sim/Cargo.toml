@@ -5,7 +5,7 @@ edition = "2021"
 description = "A fast model of a Factorio factory's item flow, from the in-game check's export (tools/factorio-verify)"
 
 [dependencies]
-mlua = { version = "0.10", features = ["lua52", "vendored"] }
+mlua = { version = "0.10", features = ["luajit52", "vendored"] }
 serde_json = "1"
 
 [profile.release]

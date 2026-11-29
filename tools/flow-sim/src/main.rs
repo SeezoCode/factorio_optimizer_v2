@@ -147,6 +147,7 @@ fn main() {
     let mut last_report = Instant::now();
     let dtf = dt as f64;
     let mut measured_start_crafts: Option<Vec<u64>> = None;
+    let mut prof = [0f64; 6];
     let mut timeline: Vec<serde_json::Value> = vec![];
     let mut next_hour = t0 + ((w.tick.saturating_sub(t0)) / 216000 + 1) * 216000;
     while w.tick < end {
@@ -168,10 +169,17 @@ fn main() {
                 k.taken_measure.clear();
             }
         }
+        let t_a = Instant::now();
         w.compute_nets(dtf);
+        prof[0] += t_a.elapsed().as_secs_f64();
+        let t_a = Instant::now();
         cells.count(&w, dtf);
         w.apply_conditions();
+        prof[1] += t_a.elapsed().as_secs_f64();
+        let t_a = Instant::now();
         cells.run(&mut w, dt);
+        prof[2] += t_a.elapsed().as_secs_f64();
+        let t_a = Instant::now();
         w.run_deciders();
         w.step_ports(dtf);
         if w.params.get("relief").and_then(|x| x.as_bool()).unwrap_or(false) {
@@ -198,8 +206,13 @@ fn main() {
             by_hour.push(0);
         }
         by_hour[h] += made;
+        prof[3] += t_a.elapsed().as_secs_f64();
+        let t_a = Instant::now();
         w.step_inserters(dtf);
+        prof[4] += t_a.elapsed().as_secs_f64();
+        let t_a = Instant::now();
         w.step_belts(dtf);
+        prof[5] += t_a.elapsed().as_secs_f64();
         w.tick += dt;
         if !quiet && last_report.elapsed().as_secs_f64() > 10.0 {
             last_report = Instant::now();
@@ -208,6 +221,9 @@ fn main() {
         }
     }
     let secs = t_run.elapsed().as_secs_f64();
+    if !quiet {
+        eprintln!("time: nets {:.1}s, count+conditions {:.1}s, cells {:.1}s, deciders+ports+relief+fluids+machines {:.1}s, inserters {:.1}s, belts {:.1}s", prof[0], prof[1], prof[2], prof[3], prof[4], prof[5]);
+    }
     if args.iter().any(|a| a == "--chain") {
         // from the target makers down: what each stands short of, and that item's makers
         let mut makers: HashMap<Sig, Vec<usize>> = HashMap::new();
