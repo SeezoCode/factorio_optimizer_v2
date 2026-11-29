@@ -57,6 +57,8 @@ end
 "#;
 
 pub struct CellRt {
+    /// What decided its runs (the flow program's mem.why), counted: diagnostics.
+    pub why: HashMap<String, u32>,
     pub comb: usize,
     pub slot: u64,
     pub ran: u64,
@@ -89,6 +91,8 @@ pub struct Cells {
     pub trace: Option<usize>,
     /// --trace-signal: report every cell that puts this signal out (first 3000 ticks).
     pub trace_sig: Option<String>,
+    /// How long traces print, in ticks from the start (--trace-until H, default 1 h).
+    pub trace_until: u64,
     pub lua: Lua,
     pub programs: HashMap<String, RegistryKey>,
     pub rt: Vec<CellRt>,
@@ -197,6 +201,7 @@ impl Cells {
                 w.combinators[comb].out_green.insert(s, *v);
             }
             rt.push(CellRt {
+                why: HashMap::new(),
                 comb,
                 slot: c.unit % PERIOD,
                 ran: w.tick,
@@ -220,7 +225,7 @@ impl Cells {
                 registered: false,
             });
         }
-        Cells { key_sig: vec![None], trace: None, trace_sig: None, lua, programs, rt, runs: 0 }
+        Cells { key_sig: vec![None], trace: None, trace_sig: None, trace_until: 216000, lua, programs, rt, runs: 0 }
     }
 
     /// Counted signals over the last `dt` ticks (held values every tick, pulses as they came).
@@ -357,7 +362,7 @@ impl Cells {
                 tc.raw_set(k.as_str(), *c.acc.get(k).unwrap_or(&0.0))?;
             }
         }
-        if self.trace == Some(comb) && tick < w.tick0 + 216000 {
+        if self.trace == Some(comb) && tick < w.tick0 + self.trace_until {
             let dump = |t: &Table| -> String {
                 t.clone().pairs::<String, f64>().filter_map(|x| x.ok()).map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join(" ")
             };
@@ -365,6 +370,14 @@ impl Cells {
         }
         let run: Function = self.lua.globals().get("fs_run")?;
         let out: Table = run.call((ci + 1, tick as f64, (tick - c.ran) as f64))?;
+        {
+            // (what decided: the program's mem.why, for --diagnose)
+            let mem: Table = self.lua.registry_value(&self.rt[ci].mem)?;
+            if let Ok(Some(why)) = mem.raw_get::<Option<String>>("why") {
+                *self.rt[ci].why.entry(why).or_insert(0) += 1;
+            }
+        }
+        let c = &self.rt[ci];
         // the outputs
         let mut rmap = HashMap::new();
         let mut gmap = HashMap::new();
@@ -399,11 +412,11 @@ impl Cells {
                 }
             }
         }
-        if self.trace == Some(comb) && tick < w.tick0 + 216000 {
+        if self.trace == Some(comb) && tick < w.tick0 + self.trace_until {
             eprintln!("cell t{} -> red {:?} green {:?}", tick - w.tick0, rmap, gmap);
         }
         if let Some(ts) = &self.trace_sig {
-            if tick < w.tick0 + 3000 {
+            if tick < w.tick0 + self.trace_until.min(3000).max(if self.trace_until != 216000 { self.trace_until } else { 3000 }) {
                 if let Some(v) = gmap.get(ts).or(rmap.get(ts)) {
                     eprintln!("sig t{} {}={} from combinator #{}", tick - w.tick0, ts, v, w.combinators[comb].id);
                 }

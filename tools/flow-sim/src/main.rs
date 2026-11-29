@@ -9,6 +9,7 @@
 
 mod belts;
 mod cells;
+mod diag;
 mod load;
 mod sim;
 mod step;
@@ -112,6 +113,9 @@ fn main() {
     }
     w.target_items = targets.clone();
     let mut cells = cells::Cells::new(&mut w, &programs);
+    if let Some(i) = args.iter().position(|a| a == "--trace-until") {
+        cells.trace_until = (args.get(i + 1).and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0) * 216000.0) as u64;
+    }
     if let Some(i) = args.iter().position(|a| a == "--trace-signal") {
         cells.trace_sig = args.get(i + 1).cloned();
     }
@@ -155,6 +159,11 @@ fn main() {
     let mut prof = [0f64; 6];
     let mut timeline: Vec<serde_json::Value> = vec![];
     let mut next_hour = t0 + ((w.tick.saturating_sub(t0)) / 216000 + 1) * 216000;
+    // (--diagnose: hourly snapshots and a report at the end; --diagnose-every H for denser snapshots)
+    let diagnose = args.iter().any(|a| a == "--diagnose");
+    let mut dg = if diagnose { Some(diag::Diag::new(&w)) } else { None };
+    let diag_every: u64 = args.iter().position(|a| a == "--diagnose-every").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<f64>().ok()).map(|h| (h * 216000.0) as u64).unwrap_or(216000).max(600);
+    let mut next_diag = t0 + diag_every;
     // (--series N: crafts by recipe every N game seconds, for series.py against a sampled game)
     let series_every: Option<u64> = args.iter().position(|a| a == "--series").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<u64>().ok()).map(|x| x * 60);
     let mut series: Vec<serde_json::Value> = vec![];
@@ -168,6 +177,12 @@ fn main() {
         cells.rt.iter().position(|c| m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow"))
     }).collect();
     while w.tick < end {
+        if w.tick >= next_diag {
+            if let Some(d) = dg.as_mut() {
+                d.snapshot(&w, (w.tick - t0) as f64 / 216000.0);
+            }
+            next_diag += diag_every;
+        }
         if w.tick >= next_ms && w.tick <= t0 + 6000 {
             let mut row = vec![format!("{}", w.tick - t0)];
             for (mi, m) in w.machines.iter().enumerate() {
@@ -376,6 +391,12 @@ fn main() {
     out.insert("by_hour".into(), serde_json::json!(by_hour));
     out.insert("timeline".into(), serde_json::Value::Array(timeline));
     out.insert("series".into(), serde_json::Value::Array(series));
+    if let Some(d) = dg.as_mut() {
+        d.snapshot(&w, (w.tick - t0) as f64 / 216000.0);
+        let (text, j) = d.report(&w, &cells, (w.tick - t0) as f64);
+        println!("{}", text);
+        out.insert("diagnose".into(), j);
+    }
     out.insert("mseries".into(), serde_json::json!(mseries));
     {
         // (crafts by recipe at the end of the run, from the start: to set beside a live game at any hour)

@@ -10,17 +10,17 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 |---|---:|---|---|---|---|---|---|---|---|---|---|---|
 | Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
 | pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | fail |
-| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | running, 4.8 h | · | stopped | stopped |
+| Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 3.6 h | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | running, 7.2 h | · | fail | · |
-| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | running, 7.2 h | · | fail | stopped | · | fail | · |
-| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | · | · | · |
+| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | stopped | stopped | fail | · |
+| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | fail, 86% | · | fail | stopped | stopped | fail | · |
+| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | stopped | · | · |
 | Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · | · |
 | pY science pack 4 | 51 blocks laid out; stitch not run (after production) | | · | · | · | · | · | · | · | · | · | · |
 | Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 | Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-11-29 13:25 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-11-29 22:43 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
 ## Phase 2: L1 through circuit control (to 2026-12-06 19:00 UTC)
@@ -40,8 +40,8 @@ blocked maker.
 |---|---|
 | Automation | short test: **98%** (pass) |
 | Py science 1 | **pass** (py1_circ, 2026-11-29 13:25 UTC): 99.9% of plan at the port over 10 measured hours, 73 of 73.5 packs in the last 3 hours, no starters after the warm-up |
-| Logistic | short test (3 h) running |
-| Py science 2, chemical, Py science 3 | to come |
+| Logistic | **pass** (logi_x1, 2026-11-29 22:40 UTC): 100% of plan at the port over 2 measured hours (a 4 h run: 2 h warm-up, 2 h measured; the full 12 h run is next). Before: L2s (the factory-flow mod with loop starters all along) |
+| Py science 2, chemical, Py science 3 | the flow simulator first (tools/flow-sim): Py-2 fails at 48.7% (the moondrop seed loop dies from hour 5), chemical at 0% (the stainless steel chain: steam for the oil refinery); a game check of chemical running |
 
 ## Final report (deadline 2026-11-29 19:00 UTC)
 

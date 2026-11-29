@@ -130,24 +130,27 @@ return function(ctx)
 
   -- Pull: on while a user it serves waits, or a full maker upstream pushes what it takes.
   local wanted = p.target or p.free or false
+  -- (mem.why: what decided, for diagnostics only: target, free, wait <product>, hand <product>, push <ingredient>,
+  -- cap, idle)
+  local why = p.target and "target" or (p.free and "free" or nil)
   local for_behind = false
   for _, q in pairs(p.prods) do
     for _, o in pairs(q.outs) do
       if o.ch then
         local v = bus(o.ch)
-        if field(v, 0) > 0 and q.used then wanted = true end
+        if field(v, 0) > 0 and q.used then wanted = true; why = why or ("wait " .. q.k) end
         if field(v, 1) > 0 then for_behind = true end
       end
     end
     for _, c in pairs(q.hands or {}) do
       local v = bus(c)
-      if field(v, 0) > 0 then wanted = true end
+      if field(v, 0) > 0 then wanted = true; why = why or ("hand " .. q.k) end
       if field(v, 1) > 0 then for_behind = true end
     end
   end
   if not wanted then
     for _, g in pairs(p.ings) do
-      for _, c in pairs(g.ch) do if field(bus(c), 2) > 0 then wanted = true end end
+      for _, c in pairs(g.ch) do if field(bus(c), 2) > 0 then wanted = true; why = why or ("push " .. g.k) end end
     end
   end
   -- Rate cap: no faster than rate_cap times its plan over ten minutes (plus slack crafts), unless a user behind its
@@ -159,10 +162,11 @@ return function(ctx)
     local win, slack = 600, p.slack or 3
     if p.cap_slow ~= false and p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
     local made, span = made_since(win)
-    if made > p.crafts * span * p.rate_cap + slack and not (p.fill and for_behind) then wanted = false end
+    if made > p.crafts * span * p.rate_cap + slack and not (p.fill and for_behind) then wanted = false; why = "cap" end
   end
   local on = wanted
   mem.on = on
+  mem.why = why or "idle"
   if on then red[p.go] = 1 end
 
   -- Inserters bringing items: quotas and loop first hold them.

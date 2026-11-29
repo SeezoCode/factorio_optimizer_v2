@@ -675,3 +675,16 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
     so the share rule never holds the output that is ahead. Harmless in the game here (the game's inserters take
     turns), but a rule fault.
   - py2_circ (old 14:43 code, 3.6 of 12 h) and logi_x2 (1 h) stopped to give the machine to this.
+- 22:40 UTC: **logi_x1 PASSED: logistic science at L1c** (circuit control through our flow combinators, real parts
+  only; the 18:15 code), 100% of plan over 2 measured hours of a 4 h run. The fairest logistic pass so far (was L2s).
+  The full 12 h run follows.
+- The model on current code, L1c, 12 h: py2_s1 FAIL 48.7% (pack crafts 7, 7, 6, 5, 3, then 0: the moondrop seed loop
+  runs only when its seed maker asks, the breeder ran 3 crafts of 102 planned, decalin 2 of 106); chem_s1 FAIL 0%
+  (3 crafts, then the stainless steel chain: graphite <- coke <- residual mixture <- oil refining short of steam
+  while the steam makers stand off); py3_s1 crashed on mlua's reference stack (fixed: key lists live in Lua), rerun.
+- The user (22:40): overnight on my own; build many diagnostic tools in the Rust model; keep at least one game
+  running as a check; the other 3 threads for the model, layout fixes and the layout designer; then the sciences.
+- Diagnostics: `flow-sim --diagnose` (src/diag.rs): machines under 20% working with their cell's reasons (the flow
+  program now writes mem.why: target, free, wait <product>, hand, push, cap, idle), fluids at the wrong temperature,
+  stranded belt queues, machines standing full and their takers, loop stocks by hour, item balance.
+- chem_g1 (chemical L1c, current code, 3 h) started in the game to check the model's chemical failure.
