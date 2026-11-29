@@ -591,3 +591,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   barrels onto a belt that leads only to a port (no machine takes from it), stranded out of the barrel ring; the
   share rule held only belts with users on them. Now an output belt with no users gets a used product only while
   the machine stands full of it (not what its fuel burns to, not a catalyst's exit). logi_c1 restarted.
+- 14:30 UTC: **logi_L2m and py2_L2g stopped**, both stood: logi_L2m from hour 6 (47 packs of 44 due by 7.2; the moss
+  farms' coarse loop: Moss-4 held, Moss-5 short of coarse, the soil separator held with 35 sand stuck in it);
+  py2_L2g from hour 7 (42 of 34 by 8.3; its bacteria-1 loop for the oleochemicals, as py2_L2 at hour 6). Logistic
+  and py-2 stay at L2s. Their slots go to the L1c runs (py2_circ running; chem_circ, py3_circ queued).
