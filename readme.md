@@ -1413,6 +1413,42 @@ game: after an hour, chemical science comes out at 1.6/s, production at 1.9/s an
 machines idle, some furnaces' output full, and output inserters stuck holding plates over full belts. Why is not
 known yet.
 
+#### The flow simulator: a check's hours in minutes
+
+`tools/flow-sim` (Rust) runs a factory as the check builds it, without the game: belts with item positions
+(transport lines, undergrounds, splitters, side-loads, loaders, gates), inserters, machines (speed, modules,
+productivity, burners, the output limit), fluid segments and machine boxes, overflow valves and Py's voids, circuit
+networks with deciders, and the flow combinators' own Lua programs (`tools/flow-combinator/programs`, run
+unchanged in LuaJIT). The check's scripts that act at L1c are reimplemented from their spec
+(`tools/flow-sim/CHECK_SCRIPTS.md`): sources and sinks with the target budget and overflow gating, loop starters,
+the carrier kit, the relief script and exit chests. Py science 1 runs at about 750 times real time, logistic
+science (34,729 entities) at about 35: a 12-hour check in 15 to 20 minutes.
+
+The model comes from the game, not from the plan: the check exports the factory right after building it, every
+part it adds included, so the simulator and the game start from the same thing.
+
+```bash
+cd tools/flow-sim && cargo build --release && cd ../..
+python3 tools/factorio-verify/verify.py solves/<run> <flags> --export-only    # build, export solves/<run>/flow_sim_model.json, stop
+tools/flow-sim/target/release/flow-sim solves/<run>/flow_sim_model.json --hours 12 --chain --report out.json
+python3 tools/flow-sim/compare.py <run> [--hours H]                           # against the game's report or a live run
+python3 tools/flow-sim/replay.py <run> [--hours H]                            # a past run, rebuilt with the code of its day
+```
+
+`--chain` prints what each stopped machine down the target's chain lacks at the end; `--where ITEM` where an item
+sits (machines, belts, chests); `--trace-machine ID` what a machine's flow combinator read and decided each period;
+`--trace-seg ID` a fluid segment; `--dump` every machine, segment and inserter. The report has crafts by game hour,
+each recipe against plan, what ports took and sources gave, what was voided, relieved, seeded and handed in.
+
+How close it is (2026-11-29): on Py science 1 at L1c the model's pack crafts by hour are 55, 49, 26, 24, 25 against
+the game's 59, 46, 25, 24, 25, and the raw inputs taken are within 5 to 10%; some farm loops run about twice as
+often as in the game. Logistic science at L1c diverges after the first hour (its cells' decisions differ, and a big
+looped factory amplifies them), so a model's fail there is a lead to check in the game, not a verdict. Machine
+behaviour was measured in a sandbox game where it mattered (tools/flow-combinator/test/sandbox.py): an assembler
+stops taking input once its output holds the insertion limit's crafts (3 gears at 0.667 s a craft, 2 crafts for slow
+recipes), a machine's fluid box fills before its pipes, "read entire belt" covers one transport line. What is known
+and open is in `docs/FLOW_SIM_CONTEXT.md`.
+
 ## More layouts
 
 Cryogenic science at 0.5/s (Space Age, Aquilo), heated: five cryogenic plants in two blocks fed ice, lithium plates

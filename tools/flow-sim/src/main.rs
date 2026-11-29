@@ -152,7 +152,22 @@ fn main() {
     let mut prof = [0f64; 6];
     let mut timeline: Vec<serde_json::Value> = vec![];
     let mut next_hour = t0 + ((w.tick.saturating_sub(t0)) / 216000 + 1) * 216000;
+    // (--series N: crafts by recipe every N game seconds, for series.py against a sampled game)
+    let series_every: Option<u64> = args.iter().position(|a| a == "--series").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<u64>().ok()).map(|x| x * 60);
+    let mut series: Vec<serde_json::Value> = vec![];
+    let mut next_series = series_every.map(|e| t0 + e).unwrap_or(u64::MAX);
     while w.tick < end {
+        if w.tick >= next_series {
+            let mut pf = serde_json::Map::new();
+            for m in w.machines.iter() {
+                if let Some(r) = m.recipe {
+                    let e = pf.entry(w.recipes[r].name.clone()).or_insert(serde_json::json!(0));
+                    *e = serde_json::json!(e.as_u64().unwrap_or(0) + m.finished);
+                }
+            }
+            series.push(serde_json::json!({"t": w.tick - t0, "pf": pf}));
+            next_series += series_every.unwrap();
+        }
         if w.tick >= next_hour {
             let mut pf = serde_json::Map::new();
             for m in w.machines.iter() {
@@ -263,6 +278,40 @@ fn main() {
             }
         }
     }
+    if let Some(i) = args.iter().position(|a| a == "--where") {
+        // where an item is at the end: machines, belts (by path, with the belt entity at each path's end), chests,
+        // inserter hands
+        let name = args.get(i + 1).cloned().unwrap_or_default();
+        let sig = w.sig.item(&name);
+        let mut rows: Vec<(i64, String)> = vec![];
+        for (mi, m) in w.machines.iter().enumerate() {
+            let n = inv_get(&m.input, sig) + inv_get(&m.output, sig);
+            if n > 0 {
+                rows.push((n, format!("machine M{} #{} {} [{}] in {} out {}", mi, m.id, m.name, m.recipe.map(|r| w.recipes[r].name.clone()).unwrap_or_default(), inv_get(&m.input, sig), inv_get(&m.output, sig))));
+            }
+        }
+        for (pi, p) in w.belts.paths.iter().enumerate() {
+            let n = p.items.iter().filter(|x| x.0 == sig).count() as i64;
+            if n > 0 {
+                let ents: Vec<u64> = w.belts.ents.iter().filter(|b| b.lanes.iter().any(|l| l.map(|x| x.0 == pi).unwrap_or(false))).map(|b| b.id).collect();
+                let others = p.items.len() as i64 - n;
+                rows.push((n, format!("belt path P{} len {:.1} ({} items of others) belts {:?}..{:?} exit {:?}", pi, p.len, others, ents.first(), ents.last(), p.exit)));
+            }
+        }
+        for (ci, c) in w.containers.iter().enumerate() {
+            let n = inv_get(&c.inv, sig);
+            if n > 0 {
+                rows.push((n, format!("chest C{} #{} {}", ci, c.id, c.name)));
+            }
+        }
+        let hands: i64 = w.inserters.iter().filter_map(|x| x.hand).filter(|h| h.0 == sig).map(|h| h.1).sum();
+        rows.sort_by(|a, b| b.0.cmp(&a.0));
+        let total: i64 = rows.iter().map(|r| r.0).sum::<i64>() + hands;
+        println!("where {}: {} in all ({} in hands)", name, total, hands);
+        for (n, r) in rows.iter().take(30) {
+            println!("  {:6} {}", n, r);
+        }
+    }
     if args.iter().any(|a| a == "--dump") {
         for (mi, m) in w.machines.iter().enumerate() {
             let rn = m.recipe.map(|r| w.recipes[r].name.clone()).unwrap_or_default();
@@ -281,8 +330,8 @@ fn main() {
             }
         }
         for (ii, ins) in w.inserters.iter().enumerate() {
-            if ins.disabled_cb || ins.hand.is_some() {
-                println!("I{} {:?} -> {:?} phase {:?} hand {:?} off_cb={} picked {}", ii, ins.pickup, ins.drop, ins.phase, ins.hand.map(|h| (w.sig.bare(h.0).to_string(), h.1)), ins.disabled_cb, ins.picked);
+            if ins.disabled_cb || ins.hand.is_some() || args.iter().any(|a| a == "--dump-all") {
+                println!("I{} #{} {:?} -> {:?} phase {:?} hand {:?} off_cb={} picked {}", ii, ins.id, ins.pickup, ins.drop, ins.phase, ins.hand.map(|h| (w.sig.bare(h.0).to_string(), h.1)), ins.disabled_cb, ins.picked);
             }
         }
     }
@@ -290,6 +339,7 @@ fn main() {
     let mut out = serde_json::Map::new();
     out.insert("by_hour".into(), serde_json::json!(by_hour));
     out.insert("timeline".into(), serde_json::Value::Array(timeline));
+    out.insert("series".into(), serde_json::Value::Array(series));
     {
         // (crafts by recipe at the end of the run, from the start: to set beside a live game at any hour)
         let mut pf = serde_json::Map::new();
@@ -312,6 +362,7 @@ fn main() {
             }
         }
         out.insert("taken".into(), serde_json::Value::Object(named(&taken)));
+        out.insert("relieved".into(), serde_json::Value::Object(named(&w.relieved)));
         out.insert("given".into(), serde_json::Value::Object(named(&w.given)));
         out.insert("given_measure".into(), serde_json::Value::Object(named(&w.given_measure)));
         let mut tm = Inv::new();

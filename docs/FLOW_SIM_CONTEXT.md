@@ -44,6 +44,26 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   logistic ~50x (12 game hours in ~15 min).
 - Runs: logi_x1 (logistic L1c 4 h, exported at the build) and py1_x1 (12 h) in the game as calibration targets;
   py2_circ (L1c, older code, no export) as campaign progress. The scheduler is stopped.
+- 19:00-20:30 UTC: **the assembler output limit** (sandbox, tools/flow-combinator/test/sandbox.py with
+  limits.lua/gate.lua kept in the scratchpad): an assembler stands `full_output`, and inserters put nothing more into
+  it, once an item product holds the insertion limit's crafts of it (`max(2, ceil(1.166 / craft s) + 1)` crafts: 3
+  gears at 0.667 s or 1 s a craft, 4 at 0.4 s, 2 for slow recipes; Py-1's research center stood full with 6 packs =
+  2 crafts of 3). The machine still crafts what it holds, up to a stack (100 plates put in made 50 gears). Furnaces
+  fill their result slot (a furnace stood working with 81 plates). With it **py1_x1 matches the game by hour**: 55,
+  49, 26, 24, 25 vs 59, 46, 25, 24, 25 (the drop from ~57 to ~25 is the pack port's budget, the plan rate 24.5
+  crafts/h, reached when the buffer behind the port is full: no fault). Raw inputs within 5-10% (quartz ore 28049
+  vs 26880, coal 12490 vs 11907). Open: the farms cluster (yaedols spores, seaweed, cadaveric, hydrogen) runs about
+  2x in the model; each step follows the flow program's rules (the urea maker, on in the model and off in the game,
+  posts "behind" and the spore maker's cap gives way); the game's seaweed farm barely ran in hours 1-2 (2, 1 crafts)
+  where the model's ran at the cap.
+- **Old exports lack fields** the model reads (primes, carrier_base before 18:30; fluids before 20:20): use
+  `replay.py <run> --no-sim` to export again with the run's own code and today's exporter (logi_x1 done:
+  solves/logi_x1/flow_sim_replay_model.json; py1_x1's old export works as the farms need no kit).
+- Fixed in the model 20:20: seed temperatures are lists (`steam: [150]`) and the check takes the first candidate in
+  the ingredient's range (a product's temperature, the seed temperatures, the fluid's default) or seeds nothing; the
+  model had seeded steam at 15 where an oil refinery needs 250 (logistic's oil chain stood still). Logistic at 1.08
+  h: 189 of 385 recipes within 30% (139 before). Open: sodium bisulfate/sulfate 950 vs 65 crafts, nexelit ore 2165
+  vs 362; the pack chain stops at animal samples.
 - The spec of the check's scripts: tools/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
   verify.py at commit 24f8fca). It found two faults of the check, both fixed: L1c's overflow ports keyed by a
   boolean (they never opened), and target ports turning into overflow ports for good.
@@ -73,8 +93,10 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 - The check's scripts: sources (50 of each kept item), sinks (target budget per item shared by its sinks, the
   20-item gate, overflow sinks opening only when backed up and a maker stands full; target sinks never overflow
   since the fix), relief (exit chests emptied every 60 ticks; script relief of full machines by relief_scan).
-  **Not yet**: seed_tick (loop starters in the warm-up), the carrier kit, the furnace recipe learning, place chests
+  Loop starters (seed_tick) and the carrier kit since 19:00. **Not yet**: the furnace recipe learning, place chests
   (the model's place-result machines put into their output directly), the verdict's kept-to-the-end rule.
+- Assemblers: full_output at the insertion limit's crafts of an item product (inserters stop feeding; it still crafts
+  what it holds); furnaces up to a stack.
 
 ## How to use
 
@@ -83,7 +105,16 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   (games started with the exporter only).
 - Run: `tools/flow-sim/target/release/flow-sim <model.json> [--hours H] [--report out.json] [--chain] [--dump]
   [--trace-machine N] [--trace-seg ID]`; build with `cd tools/flow-sim && cargo build --release`.
-- Compare with the game: `python3 tools/flow-sim/compare.py <run> [--hours H]` (pack crafts by hour, recipes).
+- Compare with the game: `python3 tools/flow-sim/compare.py <run> [model] [--hours H] [--programs DIR]` (pack crafts
+  by hour, recipes).
+- Replay a past run with its own code: `FLOW_SIM_SCRATCH=<dir> python3 tools/flow-sim/replay.py <run> [--hours H]
+  [--no-sim]` (a git worktree at the last commit before the run's start, today's exporter patched in, `--export-only`
+  with the run's flags, then compare.py with that day's combinator programs). L0, L1, L1c only.
+- The report (`--report`) also holds `end` (crafts by recipe at the end, for a live game at any hour),
+  `bootstrapped`, `seeded`, `carrier_base`, `taken`/`taken_measure` (sinks), `given`/`given_measure` (sources),
+  `voided` (Py's voids, by fluid), `relieved`. Probes to set beside them: probes/taken.lua, given.lua, sinks.lua,
+  tl.lua (`now.voided` is the relief), rstat.lua and feed.lua (machines of a recipe), cell.lua.
+- `--trace-machine` takes a machine index or its entity id; the trace shows what the cell read and wrote.
 
 ## Plan
 

@@ -1,5 +1,5 @@
 -- Machines of some recipes: status, cell on/off, inputs and outputs (edit RECIPES).
-local RECIPES = { ["yaedols-spore-4"] = true, ["seaweed-3-dry"] = true, ["cadaveric-processing-03"] = true, ["hydrogen"] = true }
+local RECIPES = { ["reduction-nickel"] = true, ["reduction-tin"] = true }
 local ok, err = pcall(function()
   local run = storage.run
   local st = {}
