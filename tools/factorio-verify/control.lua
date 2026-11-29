@@ -6064,7 +6064,9 @@ function flow_sim_export(path)
   for _, e in pairs(surface.find_entities_filtered {}) do
     if e.valid and e.unit_number and e.type ~= "character" then
       local t = e.type
-      local x = { id = e.unit_number, name = e.name, type = t, pos = { e.position.x, e.position.y }, dir = e.direction, nets = nets(e) }
+      local bb = e.bounding_box
+      local x = { id = e.unit_number, name = e.name, type = t, pos = { e.position.x, e.position.y }, dir = e.direction, nets = nets(e),
+        bbox = { bb.left_top.x, bb.left_top.y, bb.right_bottom.x, bb.right_bottom.y } }
       local cb = try(function() return e.get_control_behavior() end)
       if cb then
         local c = {}
@@ -6154,7 +6156,21 @@ function flow_sim_export(path)
           local f = try(function() return e.get_fluid(i) end)
           local flt = try(function() return e.get_fluid_filter(i) end)
           if f then need_item["fluid:" .. f.name] = true end
-          boxes[#boxes + 1] = { i = i, segment = try(function() return e.has_fluid_segment(i) and e.get_fluid_segment_id(i) or nil end),
+          -- (What the box connects to: a machine's own box is no part of its pipes' segment in 2.1; the segments and
+          -- the other boxes its connections reach.)
+          local links = try(function()
+            local l = {}
+            for _, c in pairs(e.get_fluid_box_pipe_connections(i) or {}) do
+              local tg = c.target
+              if tg and tg.valid then
+                local j = c.target_fluidbox_index or 1
+                local seg = try(function() return tg.has_fluid_segment(j) and tg.get_fluid_segment_id(j) or nil end)
+                l[#l + 1] = { entity = tg.unit_number, box = j, segment = seg, flow = c.flow_direction }
+              end
+            end
+            return l
+          end)
+          boxes[#boxes + 1] = { i = i, links = links, segment = try(function() return e.has_fluid_segment(i) and e.get_fluid_segment_id(i) or nil end),
             capacity = try(function() return e.get_fluid_capacity(i) end), kind = proto and proto.production_type or nil,
             filter = flt and flt.name or nil, fluid = f and { name = f.name, amount = f.amount, temperature = f.temperature } or nil }
         end
@@ -6165,8 +6181,14 @@ function flow_sim_export(path)
       if t == "inserter" then
         x.pickup_pos = { e.pickup_position.x, e.pickup_position.y }
         x.drop_pos = { e.drop_position.x, e.drop_position.y }
-        x.pickup = try(function() return e.pickup_target and e.pickup_target.unit_number end)
-        x.drop = try(function() return e.drop_target and e.drop_target.unit_number end)
+        -- (Right after the build an inserter's targets are not set yet: what stands at its pickup and drop positions.)
+        local function at(p)
+          for _, y in pairs(surface.find_entities_filtered { area = { { p.x - 0.05, p.y - 0.05 }, { p.x + 0.05, p.y + 0.05 } } }) do
+            if y.unit_number and y.type ~= "inserter" and y.type ~= "electric-pole" and y.name ~= "flow-combinator-output" then return y.unit_number end
+          end
+        end
+        x.pickup = try(function() return e.pickup_target and e.pickup_target.unit_number end) or at(e.pickup_position)
+        x.drop = try(function() return e.drop_target and e.drop_target.unit_number end) or at(e.drop_position)
         x.stack = try(function() return e.inserter_target_pickup_count end)
         x.rotation = try(function() return e.prototype.get_inserter_rotation_speed(e.quality) end) or try(function() return e.prototype.inserter_rotation_speed end)
         x.extension = try(function() return e.prototype.get_inserter_extension_speed(e.quality) end) or try(function() return e.prototype.inserter_extension_speed end)
@@ -6225,7 +6247,7 @@ function flow_sim_export(path)
     if r then
       local ings, prods = {}, {}
       for _, i in pairs(r.ingredients) do
-        ings[#ings + 1] = { type = i.type, name = i.name, amount = i.amount, min_temp = i.minimum_temperature, max_temp = i.maximum_temperature }
+        ings[#ings + 1] = { type = i.type, name = i.name, amount = i.amount, min_temp = try(function() return i.minimum_temperature end), max_temp = try(function() return i.maximum_temperature end) }
         if i.type == "item" then need_item[i.name] = true end
       end
       for _, p in pairs(r.products) do
@@ -6234,7 +6256,7 @@ function flow_sim_export(path)
           ignored_by_productivity = p.ignored_by_productivity }
         if p.type == "item" then need_item[p.name] = true end
       end
-      out.recipes[rn] = { energy = r.energy, category = r.category, ingredients = ings, products = prods,
+      out.recipes[rn] = { energy = r.energy, category = try(function() return r.category end), ingredients = ings, products = prods,
         max_productivity = try(function() return r.maximum_productivity end) }
     end
   end
@@ -6242,7 +6264,8 @@ function flow_sim_export(path)
     if n:sub(1, 6) ~= "fluid:" then
       local it = prototypes.item[n]
       if it then
-        out.items[n] = { stack = it.stack_size, fuel = it.fuel_value or 0, burnt = it.burnt_result and it.burnt_result.name or nil, category = it.fuel_category }
+        out.items[n] = { stack = it.stack_size, fuel = try(function() return it.fuel_value end) or 0, burnt = try(function() return it.burnt_result and it.burnt_result.name end),
+          category = try(function() return it.fuel_category end) }
       end
     end
   end
