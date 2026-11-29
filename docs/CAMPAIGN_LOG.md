@@ -502,3 +502,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   crafts by hour 11.6, 17 in the last 3 hours of 18.4 planned; L2s + loop-deep + kit through the run + rate cap 1.5
   + place chests). Its slot goes to py3_L2sc (L2s + loop-deep + kit through the run). chem_L2sf (the same settings
   again) running.
+- 00:10 UTC (29th): py2_L2f (L2, no starters) slowing (30 of 26 by hour 6.4; 2, 4, 0): zipir eggs, fish, the fish
+  breeder short of filtration media, pure sand, sand; the sand comes as a by-product of nickel and copper ore
+  crushing, and the mod holds grade-1 nickel off. logi_L2l (L2 + kit through the run) 25 of 16 by 2.6; chem_L2sf 13 of
+  12 by 2.0; py3_L2sc 9 of 32 by 1.3.
