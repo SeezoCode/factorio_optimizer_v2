@@ -606,3 +606,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   below -16, at most 64) and holds as the mod does (a waiting belt only when ahead while a waiting one is behind; a
   belt nobody waits on while one waits, or when ahead while one is behind; free: moved in the last 5 s or held).
   logi_c1 restarted.
+- 14:50 UTC: the scheduler had started chem_circ and py3_circ (14:28, 14:32) beside py2_circ (13:29), all before
+  the plan shares; py2_circ stood at hour 1 on lead plate for the solder (the lead plate makers' belts shared by
+  turns). The shares work in logi_c1 (the second water filler planned 2.0%, 2.4% and 95.7% to the simik's, the
+  arqad's and the calves' belts; the two small ones ahead after 19 each and held). **py2_circ, chem_circ, py3_circ
+  restarted** with the current program.
