@@ -110,10 +110,11 @@ As of 2026-11-29 06:55 UTC (the campaign ends 19:00 UTC):
 - **Results** (fairest pass): automation L0, military L0, py-1 L1, logistic L2s, py-2 L2s, chemical L5, py-3 L5.
   Production and py-4 laid out in blocks, not stitched; utility and space stopped. Details and the final report:
   [PY_SCIENCE_PROGRESS.md](PY_SCIENCE_PROGRESS.md).
-- **Running** (the last round: a 12-game-hour run takes about 8.6 h): chem_L2sf (failing, 55 of 62 by hour 10),
-  chem_L2sj, chem_L2sk (chemical's best setting below L5: L2s + `--loop-deep 7 --carrier-kit run`, rate cap 1.5,
-  place chests; done about 15:00 UTC), py2_L2g (py-2 at L2, a second sample of py2_L2f). Queued: logi_L2m (logistic
-  at L2, a second sample of logi_L2k) for chem_L2sf's slot. Scheduler `launch.py sched --max 4`.
+- **Running** (the last round: a 12-game-hour run takes about 8.6 h): chem_L2sk (chemical's best setting below L5:
+  L2s + `--loop-deep 7 --carrier-kit run`, rate cap 1.5, place chests; done about 14:40 UTC), py2_L2g (py-2 at L2, a
+  second sample of py2_L2f; about 15:30), logi_L2m and logi_L2n (logistic at L2, samples of logi_L2k; about 17:10
+  and 17:30). chem_L2sf failed at 86.7%; chem_L2si and chem_L2sj stopped behind plan. Scheduler `launch.py sched
+  --max 4`; queue empty.
 - **Laid out** (solves/): automation_m2 (13 machines), py-science-pack-1_m2 (50), military_m2 (13), logistic_m2
   (386), py-science-pack-2_m2b (411), chemical_m2 (487), py-science-pack-3_m2 (569). Production's 24 blocks in
   solves/production-science-pack_s3/resume (resume with `resume.sh production-science-pack_s3

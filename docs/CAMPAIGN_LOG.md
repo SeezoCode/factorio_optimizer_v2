@@ -526,3 +526,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 08:35 UTC: **chem_L2sf FAIL at 86.7%** of plan (66 pack crafts by hour 12, 16 in the last 3 hours of 18.4
   planned): chem_L2se's settings again, the same result (86.0% there). **logi_L2m** takes its slot (done about 17:10).
   chem_L2sj 16 of 20 and chem_L2sk 18 of 20 by hour 3.3; py2_L2g 14 of 9 by 2.2.
+- 08:50 UTC: chem_L2sj stopped (16 of 22 by hour 3.7, none in hour 3: nuclear samples short down the teos /
+  silicate fluid chain, every machine of it working: the pattern of every chemical sample). Its slot goes to
+  **logi_L2n** (logistic at L2, a third sample of logi_L2k's settings; done about 17:30). Running: chem_L2sk 21 of 22
+  by 3.5, py2_L2g 16 of 11 by 2.7, logi_L2m 3 of 3 by 0.5.
