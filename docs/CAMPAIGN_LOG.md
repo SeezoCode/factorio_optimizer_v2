@@ -641,3 +641,23 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   surplus; the packs stood in their maker. Fixed in the check (target_at always set, a target's sink is never an
   overflow sink) and in the model.
 - 18:40 UTC: logi_c1 (logistic L1c, 3 h test, before the port and target fixes) PASSED in the game.
+- 19:00-21:20 UTC, calibration:
+  - The 18:40 entry's "decline" was no fault: 24.5 crafts/h is Py-1's plan rate, and the pack port takes only that;
+    the model reached it later because it buffered more. **Measured in a sandbox: an assembler stands full_output,
+    and inserters stop feeding it, once its output holds the insertion limit's crafts** (3 gears at 0.667 s or 1 s a
+    craft, 4 at 0.4 s, 2 for slow recipes; Py-1's research center stood full with 6 packs = 2 crafts). It still
+    crafts what it holds, up to a stack; furnaces fill a stack. With it, py1_x1 in the model: 55, 49, 26, 24, 25 by
+    hour; in the game 59, 46, 25, 24, 25. Raw inputs taken within 5-10%. py1_x1 PASSED in the game (as the model said).
+  - The 18:15 exports lacked the loop starters' and carrier kit's data (exported before the exporter wrote them):
+    re-exported with replay.py (the run's code, today's exporter). A model bug found on the way: seed temperatures
+    are lists and the check takes the first in the recipe's range (or seeds nothing); the model had seeded steam at
+    15 degrees where an oil refinery needs 250, and logistic's oil chain stood still.
+  - Logistic in the model (1.08 h): 189-206 of 385 recipes within 30% of the game; the model agrees with itself at
+    half and a fifth of the step (335 of 385), so the gap is systematic. Its sodium sulfate runs 15x: starch makers
+    over their quota are held while nickel/tin reduction (another belt, another maker) stands short within its quota,
+    so the starch makers stay short and behind, the cap gives way (fill) and one maker takes all the bisulfate. In
+    the game the reduction machines never ran short (the nickel one never crafted). Hunting the first difference with
+    logi_x2: the same build in the game (the run's code), all recipes' crafts sampled every 2 minutes
+    (probes/pf.lua), set beside the model by tools/flow-sim/series.py.
+  - Replays queued (export only, then compare): auto_L1, auto_c1, auto_c2, mil_L0, mil_L1, py1_L1d, py1_c1,
+    py1_circ, logi_c1.
