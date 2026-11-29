@@ -7,7 +7,8 @@ tools/factorio-verify/probes/tl.lua): crafts of the target by game hour, and eac
 model, the largest differences first. Run from the repository root."""
 import json, os, subprocess, sys
 run = sys.argv[1]
-args = [a for a in sys.argv[2:] if not a.startswith('--')]
+rest = sys.argv[2:]
+args = [a for i, a in enumerate(rest) if not a.startswith('--') and not (i > 0 and rest[i - 1] == '--hours')]
 model = args[0] if args else f"solves/{run}/flow_sim_model.json"
 extra = []
 if '--hours' in sys.argv:

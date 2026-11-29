@@ -46,9 +46,10 @@ impl World {
                 let need = craft * (1.0 - self.machines[mi].progress);
                 let mut run = left.min(need);
                 if self.machines[mi].burner.is_some() {
-                    run = self.burn(mi, run);
+                    let (r2, burnt_full) = self.burn(mi, run);
+                    run = r2;
                     if run <= 1e-9 {
-                        status = Status::NoFuel;
+                        status = if burnt_full { Status::FullBurnt } else { Status::NoFuel };
                         break;
                     }
                 }
@@ -215,12 +216,14 @@ impl World {
         true
     }
 
-    /// Burns fuel for up to `ticks` of work; returns the ticks covered.
-    fn burn(&mut self, mi: usize, ticks: f64) -> f64 {
+    /// Burns fuel for up to `ticks` of work; returns the ticks covered, and whether it stopped for a full burnt
+    /// result slot.
+    fn burn(&mut self, mi: usize, ticks: f64) -> (f64, bool) {
         let usage = self.machines[mi].burner.as_ref().map(|b| b.usage / b.effectivity.max(0.01)).unwrap_or(0.0);
         if usage <= 0.0 {
-            return ticks;
+            return (ticks, false);
         }
+        let mut burnt_full = false;
         let mut done = 0.0;
         let mut guard = 0;
         while done < ticks - 1e-9 && guard < 16 {
@@ -234,10 +237,12 @@ impl World {
                     Some(s) => {
                         let fv = self.fuel_value[&s];
                         let burnt = self.burnt_result.get(&s).cloned();
+                        let bstack = burnt.map(|br| self.stack_of(br)).unwrap_or(50);
                         let b = self.machines[mi].burner.as_mut().unwrap();
                         if let Some(br) = burnt {
                             // (no room for what it burns to: it stops)
-                            if inv_get(&b.burnt, br) >= 50 {
+                            if inv_get(&b.burnt, br) >= bstack {
+                                burnt_full = true;
                                 break;
                             }
                             inv_add(&mut b.burnt, br, 1);
@@ -254,7 +259,7 @@ impl World {
             b.remaining -= can * usage;
             done += can;
         }
-        done
+        (done, burnt_full)
     }
 
     // ---- fluids -----------------------------------------------------------------------------------------------
@@ -270,6 +275,13 @@ impl World {
         }
         for &si in self.drain_segments.clone().iter() {
             self.segments[si].amount = 0.0;
+        }
+        for s in self.segments.iter_mut() {
+            if let Some(p) = s.at_most {
+                if s.amount > s.cap * p {
+                    s.amount = s.cap * p;
+                }
+            }
         }
         // machine boxes: inputs fill from their segments, outputs empty into them (2.1: a box fills at once)
         for mi in 0..self.machines.len() {
@@ -401,14 +413,21 @@ impl World {
     /// What a machine would take of an item now (an ingredient or fuel below the insertion limit).
     fn machine_wants(&self, mi: usize, s: Sig) -> i64 {
         let m = &self.machines[mi];
+        let mut n = 0;
         if let Some(r) = m.recipe {
             for ing in self.recipes[r].ingredients.iter() {
                 if !ing.fluid && ing.sig == s {
                     let lim = self.insert_limit(m, ing.amount);
-                    return (lim - inv_get(&m.input, s)).max(0);
+                    n += (lim - inv_get(&m.input, s)).max(0);
                 }
             }
         }
+        n + self.fuel_room(mi, s)
+    }
+
+    /// How much of a fuel a burner machine's fuel slot takes from an inserter (it fills that first).
+    fn fuel_room(&self, mi: usize, s: Sig) -> i64 {
+        let m = &self.machines[mi];
         if let Some(b) = &m.burner {
             if self.fuel_value.get(&s).cloned().unwrap_or(0.0) > 0.0 {
                 let have: i64 = b.fuel.values().sum();
@@ -612,12 +631,13 @@ impl World {
         };
         let left = match self.inserters[ii].drop.clone() {
             Target::Machine(m) => {
-                let is_fuel = self.fuel_value.get(&s).cloned().unwrap_or(0.0) > 0.0 && self.machines[m].burner.is_some()
-                    && !self.machines[m].recipe.map(|r| self.recipes[r].ingredients.iter().any(|i| i.sig == s)).unwrap_or(false);
-                if is_fuel {
-                    inv_add(&mut self.machines[m].burner.as_mut().unwrap().fuel, s, n);
-                } else {
-                    inv_add(&mut self.machines[m].input, s, n);
+                // (fuel into the fuel slot first, the rest into the input)
+                let f = self.fuel_room(m, s).min(n);
+                if f > 0 {
+                    inv_add(&mut self.machines[m].burner.as_mut().unwrap().fuel, s, f);
+                }
+                if n - f > 0 {
+                    inv_add(&mut self.machines[m].input, s, n - f);
                 }
                 0
             }
@@ -711,17 +731,16 @@ impl World {
         }
         for (c, s) in accepted {
             inv_add(&mut self.containers[c].inv, s, 1);
-            if let Some(sk) = self.sinks.iter_mut().find(|k| k.chest == c) {
-                inv_add(&mut sk.taken, s, 1);
-                if self.measuring {
-                    inv_add(&mut sk.taken_measure, s, 1);
-                }
-            }
         }
     }
 
-    /// The check's sources keep their chests stocked; sinks count and empty theirs.
-    pub fn step_ports(&mut self) {
+    /// The check's sources keep their chests stocked (50 of each kept item, every tick).
+    /// The check's sinks (control.lua flows, CHECK_SCRIPTS.md 4.1): a target sink takes at most its planned rate
+    /// (a budget per item, shared by its sinks, carried over at most max(5, rate)), its gate shut while 20 or more
+    /// wait in the chest; any other item is taken whole. A sink whose last belt ever carries an overflow item is an
+    /// overflow sink for good, and opens only while that belt is backed up (a lane of 3 or more, and 8 belts up with
+    /// a lane of 2 or more each) and a maker of one of its items stands full.
+    pub fn step_ports(&mut self, dt: f64) {
         for si in 0..self.sources.len() {
             let c = self.sources[si].chest;
             for &(s, n) in self.sources[si].keep.clone().iter() {
@@ -731,11 +750,318 @@ impl World {
                 }
             }
         }
+        if self.makers_of.is_none() {
+            self.build_makers();
+        }
         for k in 0..self.sinks.len() {
             let c = self.sinks[k].chest;
-            if self.containers[c].infinite {
-                self.containers[c].inv.clear();
+            // emptying
+            if !self.containers[c].inv.is_empty() {
+                let items: Vec<(Sig, i64)> = self.containers[c].inv.iter().map(|(&a, &b)| (a, b)).collect();
+                for (s, n) in items {
+                    let mut take = n;
+                    if let Some(b) = self.budget.get_mut(&s) {
+                        take = take.min(b.floor().max(0.0) as i64);
+                        *b -= take as f64;
+                    }
+                    if take > 0 {
+                        inv_add(&mut self.containers[c].inv, s, -take);
+                        inv_add(&mut self.sinks[k].taken, s, take);
+                        if self.measuring {
+                            inv_add(&mut self.sinks[k].taken_measure, s, take);
+                        }
+                    }
+                }
+                let left: i64 = self.containers[c].inv.values().sum();
+                self.set_gate(k, left >= 20);
+            }
+            // overflow gating
+            if self.overflow.is_empty() || self.sinks[k].mixed {
+                continue;
+            }
+            let b = match self.sinks[k].belt {
+                Some(b) => b,
+                None => continue,
+            };
+            let mut mine = false;
+            let mut extra = false;
+            let mut full = false;
+            let net = self.belts.ents[b].net;
+            for lane in 0..2 {
+                let (cnt, items) = self.lane_items(b, lane);
+                if cnt >= 3 {
+                    full = true;
+                }
+                for s in items {
+                    if self.overflow.contains(&s) {
+                        mine = true;
+                        if self.surplus(s, net) {
+                            extra = true;
+                        }
+                    }
+                }
+            }
+            if mine || self.sinks[k].overflow {
+                self.sinks[k].overflow = true;
+                let left: i64 = self.containers[c].inv.values().sum();
+                if !(full && extra && self.backed_up(b)) {
+                    self.set_gate(k, true);
+                } else if left < 20 {
+                    self.set_gate(k, false);
+                }
             }
         }
+        // the budget
+        let rates: Vec<(Sig, f64)> = self.sink_rates.iter().map(|(&a, &b)| (a, b)).collect();
+        for (s, r) in rates {
+            let b = self.budget.entry(s).or_insert(0.0);
+            *b = (*b + r * dt / 60.0).min(r.max(5.0));
+        }
+    }
+
+    fn set_gate(&mut self, k: usize, shut: bool) {
+        if let Some(l) = self.sinks[k].loader {
+            self.belts.loaders[l].disabled_by_script = shut;
+        }
+        if let Some(i) = self.sinks[k].gate_inserter {
+            self.inserters[i].disabled_by_script = shut;
+        }
+    }
+
+    /// Items on one lane of a belt entity: (count, the items).
+    fn lane_items(&self, b: usize, lane: usize) -> (usize, Vec<Sig>) {
+        let mut n = 0;
+        let mut v = vec![];
+        if let Some((p, a, z)) = self.belts.lane_range(b, lane) {
+            for &(s, q) in self.belts.paths[p].items.iter() {
+                if q >= a && q < z {
+                    n += 1;
+                    if !v.contains(&s) {
+                        v.push(s);
+                    }
+                }
+            }
+        }
+        (n, v)
+    }
+
+    fn backed_up(&self, b: usize) -> bool {
+        let mut cur = Some(b);
+        let mut n = 0;
+        while let Some(c) = cur {
+            if n >= 8 {
+                break;
+            }
+            let lane_full = (0..2).any(|l| self.lane_items(c, l).0 >= 2);
+            if !lane_full {
+                return false;
+            }
+            n += 1;
+            cur = self.belts.ents[c].up;
+        }
+        true
+    }
+
+    /// The makers of each overflow item: the machines whose recipe makes it, and burners whose fuel burns to it.
+    fn build_makers(&mut self) {
+        let mut mk: std::collections::HashMap<Sig, Vec<usize>> = std::collections::HashMap::new();
+        for (mi, m) in self.machines.iter().enumerate() {
+            if let Some(r) = m.recipe {
+                for p in self.recipes[r].products.iter() {
+                    if self.overflow.contains(&p.sig) {
+                        mk.entry(p.sig).or_default().push(mi);
+                    }
+                }
+            }
+            if let Some(b) = &m.burner {
+                for (f, _) in b.fuel.iter() {
+                    if let Some(br) = self.burnt_result.get(f) {
+                        if self.overflow.contains(br) {
+                            let v = mk.entry(*br).or_default();
+                            if !v.contains(&mi) {
+                                v.push(mi);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.makers_of = Some(mk);
+    }
+
+    fn full_of(&self, mi: usize, s: Sig) -> bool {
+        let m = &self.machines[mi];
+        if m.disabled_by_script || !(m.status == Status::FullOutput || m.status == Status::FullBurnt) {
+            return false;
+        }
+        match m.recipe {
+            None => true,
+            Some(r) => {
+                let ps = &self.recipes[r].products;
+                ps.len() > 1 || !ps.iter().any(|p| p.sig == s)
+            }
+        }
+    }
+
+    fn surplus(&self, s: Sig, net: usize) -> bool {
+        let ms = match self.makers_of.as_ref().and_then(|m| m.get(&s)) {
+            Some(v) if !v.is_empty() => v,
+            _ => return true,
+        };
+        let mut on = false;
+        for &mi in ms.iter() {
+            if self.drops.get(&mi).map(|d| d.contains(&net)).unwrap_or(false) {
+                on = true;
+                if self.full_of(mi, s) {
+                    return true;
+                }
+            }
+        }
+        if on {
+            return false;
+        }
+        ms.iter().any(|&mi| self.full_of(mi, s))
+    }
+
+    // ---- relief (control.lua relief, relief_scan; CHECK_SCRIPTS.md 4.5) ----------------------------------------
+
+    /// Every 60 ticks (at 30): the relief exits' chests emptied; a machine standing full gets the products that stop
+    /// it taken out by the script (down to `keep`), unless its exit does that, while one of its other used products
+    /// can still leave.
+    pub fn step_relief(&mut self, tick_from: u64, tick_to: u64) {
+        let due = (tick_from + 1..=tick_to).any(|t| t % 60 == 30);
+        if !due {
+            return;
+        }
+        for &c in self.rx_chests.clone().iter() {
+            let items: Vec<(Sig, i64)> = self.containers[c].inv.drain().collect();
+            for (s, n) in items {
+                inv_add(&mut self.relieved, s, n);
+            }
+        }
+        if self.used_by.is_none() {
+            let mut u: std::collections::HashMap<Sig, usize> = std::collections::HashMap::new();
+            for m in self.machines.iter() {
+                if let Some(r) = m.recipe {
+                    for ing in self.recipes[r].ingredients.iter() {
+                        *u.entry(ing.sig).or_insert(0) += 1;
+                    }
+                }
+            }
+            self.used_by = Some(u);
+        }
+        for mi in 0..self.machines.len() {
+            let st = self.machines[mi].status;
+            if self.machines[mi].disabled_by_script || !(st == Status::FullOutput || st == Status::FullBurnt) {
+                continue;
+            }
+            let r = match self.machines[mi].recipe {
+                Some(r) => r,
+                None => continue,
+            };
+            let (want, blocking) = self.relief_scan(mi, r);
+            if want {
+                for (sig, fluid_box, keep) in blocking {
+                    if self.void_except.contains(&sig) || self.target_items.contains(&sig) {
+                        continue;
+                    }
+                    match fluid_box {
+                        Some(bi) => {
+                            let b = &mut self.machines[mi].boxes[bi];
+                            if b.amount > keep {
+                                b.amount = keep;
+                            }
+                        }
+                        None => {
+                            if self.rx_done.contains(&mi) {
+                                continue;
+                            }
+                            let n = inv_get(&self.machines[mi].output, sig);
+                            let k = keep.max(0.0) as i64;
+                            if n > k {
+                                inv_add(&mut self.machines[mi].output, sig, -(n - k));
+                                inv_add(&mut self.relieved, sig, n - k);
+                            }
+                        }
+                    }
+                }
+            }
+            if st == Status::FullBurnt {
+                if let Some(b) = self.machines[mi].burner.as_mut() {
+                    b.burnt.clear();
+                }
+            }
+        }
+    }
+
+    /// (want, blocking: (product, Some(output box) for a fluid, keep)).
+    fn relief_scan(&self, mi: usize, r: usize) -> (bool, Vec<(Sig, Option<usize>, f64)>) {
+        let m = &self.machines[mi];
+        let rec = &self.recipes[r];
+        let own: Vec<Sig> = rec.ingredients.iter().map(|i| i.sig).collect();
+        let used = |s: Sig| -> bool {
+            let n = self.used_by.as_ref().and_then(|u| u.get(&s)).cloned().unwrap_or(0);
+            let mine = if own.contains(&s) { 1 } else { 0 };
+            n > mine
+        };
+        let mult = if m.place_result { 1.0 } else { ((m.speed / rec.energy).ceil() + 1.0).max(2.0) };
+        let mut want = false;
+        let mut any_used = false;
+        let mut blocking: Vec<(Sig, Option<usize>, f64)> = vec![];
+        let mut most: Option<(Sig, f64, f64, f64)> = None; // item, ratio, n, amount
+        for p in rec.products.iter() {
+            if own.contains(&p.sig) {
+                continue;
+            }
+            let amount = if p.amount > 0.0 { p.amount } else { (p.amount_min + p.amount_max) / 2.0 };
+            let is_used = used(p.sig);
+            if is_used {
+                any_used = true;
+            }
+            if !p.fluid {
+                let n = inv_get(&m.output, p.sig) as f64;
+                let stack = self.stack_of(p.sig) as f64;
+                let expected = amount * p.probability;
+                let limit = mult * expected;
+                let mut keep = (limit.ceil().min(stack) - amount.ceil().max(1.0)).max(0.0);
+                if n > 0.0 && (n >= limit || n + amount > stack) {
+                    keep = keep.min((stack - 2.0 * amount.ceil()).max(0.0));
+                    blocking.push((p.sig, None, keep));
+                } else if is_used {
+                    want = true;
+                }
+                if expected > 0.0 {
+                    let ratio = n / expected;
+                    if most.map(|x| ratio > x.1).unwrap_or(true) {
+                        most = Some((p.sig, ratio, n, amount));
+                    }
+                }
+            } else {
+                for (bi, b) in m.boxes.iter().enumerate() {
+                    if !matches!(b.kind, BoxKind::Output | BoxKind::InputOutput) {
+                        continue;
+                    }
+                    if b.fluid != Some(p.sig) && b.filter != Some(p.sig) {
+                        continue;
+                    }
+                    if b.cap - b.amount < amount {
+                        blocking.push((p.sig, Some(bi), (b.cap - 2.0 * amount).max(0.0)));
+                    } else if is_used {
+                        want = true;
+                    }
+                }
+            }
+        }
+        if !any_used {
+            want = true;
+        }
+        if blocking.is_empty() {
+            if let Some((s, ratio, n, amount)) = most {
+                if ratio >= 1.0 && m.status == Status::FullOutput {
+                    blocking.push((s, None, (n - amount).ceil().max(0.0)));
+                }
+            }
+        }
+        (want, blocking)
     }
 }

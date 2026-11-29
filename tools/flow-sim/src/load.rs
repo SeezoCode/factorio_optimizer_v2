@@ -276,7 +276,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     working_sig: if b(&c, "read_working") { c.get("working_signal").and_then(|x| sig_key(x)).map(|k| sg.id(&k)) } else { None },
                     finished_sig: if b(&c, "read_finished") { c.get("finished_signal").and_then(|x| sig_key(x)).map(|k| sg.id(&k)) } else { None },
                     status: Status::Working,
-                    status_ticks: [0.0; 7],
+                    status_ticks: [0.0; 8],
                     is_furnace: t == "furnace",
                     bbox: {
                         let a = arr(e.get("bbox"));
@@ -287,6 +287,10 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     measured_crafts: 0,
                     plan_crafts: flow.and_then(|x| fo(x, "crafts")),
                     target,
+                    place_result: {
+                        let v = arr(e.get("place_result"));
+                        v.iter().any(|x| x.as_f64().map(|y| y != 0.0).unwrap_or(false))
+                    },
                 });
                 w.machine_box_links.push(boxes.into_iter().map(|x| (x.1, x.2)).collect());
                 w.plan_recipe.push(e.get("plan_recipe").and_then(|x| x.as_str()).map(|x| x.to_string()));
@@ -342,6 +346,8 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     read: if b(&c, "read_contents") { c.get("read_mode").and_then(|x| x.as_u64()).map(|x| x as u32) } else { None },
                     line: 0,
                     disabled_by_script: b(e, "disabled_by_script"),
+                    net: 0,
+                    up: None,
                 });
             }
             "splitter" => {
@@ -469,6 +475,8 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                         let pct = fo(inf, "percentage").unwrap_or(1.0);
                         if mode == "at-least" || (mode == "exactly" && pct > 0.0) {
                             w.seg_sources.push((seg, fid, pct, fo(inf, "temperature").unwrap_or(15.0)));
+                        } else if mode == "at-most" && pct > 0.0 {
+                            w.seg_at_most.push((seg, pct));
                         } else {
                             w.seg_drains.push(seg);
                         }
@@ -486,11 +494,16 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     for sid in segs {
         seg_ix.insert(sid, w.segments.len());
         let (fl, am, tp) = seg_amount.get(&sid).cloned().unwrap_or((None, 0.0, 15.0));
-        w.segments.push(Segment { id: sid, fluid: fl, amount: am, cap: seg_cap[&sid], temp: tp, source: None });
+        w.segments.push(Segment { id: sid, fluid: fl, amount: am, cap: seg_cap[&sid], temp: tp, source: None, at_most: None });
     }
     for (seg, fid, pct, tp) in w.seg_sources.clone() {
         if let Some(&i) = seg_ix.get(&seg) {
             w.segments[i].source = Some((fid, pct, tp));
+        }
+    }
+    for (seg, pct) in w.seg_at_most.clone() {
+        if let Some(&i) = seg_ix.get(&seg) {
+            w.segments[i].at_most = Some(pct);
         }
     }
     let drains: Vec<usize> = w.seg_drains.iter().filter_map(|s| seg_ix.get(s).cloned()).collect();
@@ -506,6 +519,12 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 }
             }
             for l in ls {
+                // (a box connected through a valve or a pump gets what the valve passes, not the segment behind it:
+                // Py's vents behind overflow valves drained their segments whole)
+                let via = l.get("entity").and_then(|x| x.as_u64()).and_then(|eid| by_id.get(&eid)).map(|e| s(e, "type").to_string()).unwrap_or_default();
+                if via == "valve" || via == "pump" {
+                    continue;
+                }
                 if let Some(sid) = l.get("segment").and_then(|x| x.as_i64()) {
                     if let Some(&si) = seg_ix.get(&sid) {
                         if !out.iter().any(|x| matches!(x, FLink::Segment(y) if *y == si)) {
@@ -589,6 +608,129 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 taken_measure: Inv::new(),
                 belt: sv.get("belt").and_then(|x| x.as_u64()).and_then(|i| belt_of.get(&i).cloned()),
             });
+        }
+    }
+    // The check's belt networks: belts joined through their outputs, undergrounds and splitters.
+    {
+        let mut parent: HashMap<u64, u64> = HashMap::new();
+        fn find(p: &mut HashMap<u64, u64>, x: u64) -> u64 {
+            let mut r = x;
+            while let Some(&q) = p.get(&r) {
+                if q == r {
+                    break;
+                }
+                r = q;
+            }
+            let mut y = x;
+            while let Some(&q) = p.get(&y) {
+                if q == r {
+                    break;
+                }
+                p.insert(y, r);
+                y = q;
+            }
+            r
+        }
+        for e in ents.iter() {
+            let t = s(e, "type");
+            if matches!(t, "transport-belt" | "underground-belt" | "splitter" | "loader" | "loader-1x1" | "linked-belt") {
+                let id = e.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+                parent.entry(id).or_insert(id);
+            }
+        }
+        for e in ents.iter() {
+            let id = e.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+            if !parent.contains_key(&id) {
+                continue;
+            }
+            let mut others: Vec<u64> = arr(e.get("outputs")).iter().filter_map(|x| x.as_u64()).collect();
+            if let Some(p) = e.get("ug_pair").and_then(|x| x.as_u64()) {
+                others.push(p);
+            }
+            for o in others {
+                if parent.contains_key(&o) {
+                    let a = find(&mut parent, id);
+                    let z = find(&mut parent, o);
+                    if a != z {
+                        parent.insert(a, z);
+                    }
+                }
+            }
+        }
+        for bi in 0..w.belts.ents.len() {
+            let id = w.belts.ents[bi].id;
+            w.belts.ents[bi].net = find(&mut parent, id) as usize;
+            // the belt feeding it: its first input, or an underground exit's entrance
+            let e = by_id[&id];
+            let up = arr(e.get("inputs")).iter().filter_map(|x| x.as_u64()).find_map(|i| belt_of.get(&i).cloned())
+                .or_else(|| if s(e, "ug") == "output" { e.get("ug_pair").and_then(|x| x.as_u64()).and_then(|p| belt_of.get(&p).cloned()) } else { None });
+            w.belts.ents[bi].up = up;
+        }
+    }
+    // The sinks' last belts (a loader's input belt, a local sink's pickup belt).
+    for k in 0..w.sinks.len() {
+        if w.sinks[k].belt.is_none() {
+            if let Some(l) = w.sinks[k].loader {
+                let lid = w.belts.loaders[l].id;
+                let e = by_id[&lid];
+                w.sinks[k].belt = arr(e.get("inputs")).iter().filter_map(|x| x.as_u64()).find_map(|i| belt_of.get(&i).cloned());
+            } else if let Some(i) = w.sinks[k].gate_inserter {
+                if let Target::Belt(b) = w.inserters[i].pickup {
+                    w.sinks[k].belt = Some(b);
+                }
+            }
+        }
+    }
+    // The check's overflow items, target rates and budget.
+    for x in arr(w.params.get("overflow")) {
+        if let Some(n) = x.as_str() {
+            let id = w.sig.item(n);
+            w.overflow.push(id);
+        }
+    }
+    if let Some(Value::Object(o)) = w.params.get("sink_rates").cloned() {
+        for (k, v) in o.iter() {
+            let id = w.sig.item(k);
+            w.sink_rates.insert(id, v.as_f64().unwrap_or(0.0));
+        }
+    }
+    if let Some(Value::Object(o)) = m.get("budget") {
+        for (k, v) in o.iter() {
+            let id = w.sig.item(k);
+            w.budget.insert(id, v.as_f64().unwrap_or(0.0));
+        }
+    }
+    // The belt networks each machine's inserters drop onto.
+    for ii in 0..w.inserters.len() {
+        if let (Target::Machine(mi), Target::Belt(bi)) = (w.inserters[ii].pickup.clone(), w.inserters[ii].drop.clone()) {
+            let net = w.belts.ents[bi].net;
+            let v = w.drops.entry(mi).or_default();
+            if !v.contains(&net) {
+                v.push(net);
+            }
+        }
+    }
+    // Relief: the exits' chests, the machines whose items their exits take, what the script leaves alone.
+    for x in arr(m.get("rx_chests")) {
+        if let Some(c) = x.as_u64().and_then(|i| cont_of.get(&i).cloned()) {
+            w.rx_chests.push(c);
+        }
+    }
+    for x in arr(m.get("rx_done")) {
+        if let Some(mi) = x.as_u64().and_then(|i| machine_of.get(&i).cloned()) {
+            w.rx_done.insert(mi);
+        }
+    }
+    if let Some(Value::Object(o)) = w.params.get("void_except").cloned() {
+        for (k, _) in o.iter() {
+            let id = w.sig.item(k);
+            w.void_except.push(id);
+        }
+    }
+    for x in arr(w.params.get("void_except")) {
+        if let Some(n) = x.as_str() {
+            let id = w.sig.item(n);
+            w.void_except.push(id);
         }
     }
     let _ = HashSet::<u64>::new();

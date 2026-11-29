@@ -46,6 +46,10 @@ pub struct BeltEnt {
     pub read: Option<u32>, // read mode: 0 pulse, 1 hold, 2 entire belt hold
     pub line: usize,       // group for "entire belt" reads
     pub disabled_by_script: bool,
+    /// Its belt network (the check's: belts joined through their neighbours, undergrounds and splitters).
+    pub net: usize,
+    /// The belt feeding it (its first input), for the check's backed-up walk.
+    pub up: Option<usize>,
 }
 
 #[derive(Clone, Debug)]

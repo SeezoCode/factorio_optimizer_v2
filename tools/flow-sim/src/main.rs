@@ -30,6 +30,7 @@ fn main() {
     let mut programs = String::new();
     let mut report: Option<String> = None;
     let mut quiet = false;
+    let mut trace_seg: Option<i64> = None;
     let mut i = 2;
     while i < args.len() {
         match args[i].as_str() {
@@ -50,6 +51,10 @@ fn main() {
                 i += 1;
             }
             "--quiet" => quiet = true,
+            "--trace-seg" => {
+                trace_seg = args.get(i + 1).and_then(|x| x.parse().ok());
+                i += 1;
+            }
             _ => {}
         }
         i += 1;
@@ -107,6 +112,13 @@ fn main() {
     }
     w.target_items = targets.clone();
     let mut cells = cells::Cells::new(&mut w, &programs);
+    if let Some(i) = args.iter().position(|a| a == "--trace-machine") {
+        // the combinator of machine index N: the cell whose red network is the machine's
+        let mi: usize = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        let red = w.machines[mi].conn.red;
+        cells.trace = cells.rt.iter().find(|c| w.combinators[c.comb].conn.in_red == red && red.is_some() && c.program.as_deref() == Some("flow")).map(|c| c.comb);
+        eprintln!("tracing machine {} cell {:?}", mi, cells.trace);
+    }
     if !quiet {
         eprintln!(
             "loaded {} in {:.1}s: {} machines, {} inserters, {} belts in {} paths, {} splitters, {} loaders, {} containers, {} segments, {} valves, {} combinators ({} cells), {} networks; from tick {} to {} (measure {}..{})",
@@ -161,11 +173,26 @@ fn main() {
         w.apply_conditions();
         cells.run(&mut w, dt);
         w.run_deciders();
-        w.step_ports();
+        w.step_ports(dtf);
+        if w.params.get("relief").and_then(|x| x.as_bool()).unwrap_or(false) {
+            w.step_relief(w.tick.saturating_sub(dt), w.tick);
+        }
         w.step_fluids(dtf);
+        if let Some(tid) = trace_seg {
+            if let Some(si) = w.segments.iter().position(|x| x.id == tid) {
+                if w.tick - w.tick0 < 3000 {
+                    let mach: Vec<String> = w.machines.iter().enumerate().filter(|(_, m)| m.boxes.iter().any(|b| b.links.iter().any(|l| matches!(l, world::FLink::Segment(x) if *x == si)))).map(|(i, m)| format!("M{}:{:?}", i, m.boxes.iter().map(|b| (b.amount as i64)).collect::<Vec<_>>())).collect();
+                    eprintln!("t{} seg {} {:.0} {:?}", w.tick - w.tick0, tid, w.segments[si].amount, mach);
+                }
+            }
+        }
         let before = w.hour_crafts;
         w.step_machines(dtf);
         let made = w.hour_crafts - before;
+        if trace_seg.is_some() && w.tick - w.tick0 < 3000 {
+            let m = &w.machines[53];
+            eprintln!("  after machines t{}: M53 {:?} crafting {} prog {:.2} fin {} boxes {:?}", w.tick - w.tick0, m.status, m.crafting, m.progress, m.finished, m.boxes.iter().map(|b| (b.amount as i64, b.fluid.map(|f| w.sig.bare(f).to_string()))).collect::<Vec<_>>());
+        }
         let h = ((w.tick.saturating_sub(t0)) / 216000) as usize;
         while by_hour.len() <= h {
             by_hour.push(0);
@@ -181,6 +208,64 @@ fn main() {
         }
     }
     let secs = t_run.elapsed().as_secs_f64();
+    if args.iter().any(|a| a == "--chain") {
+        // from the target makers down: what each stands short of, and that item's makers
+        let mut makers: HashMap<Sig, Vec<usize>> = HashMap::new();
+        for (mi, m) in w.machines.iter().enumerate() {
+            if let Some(r) = m.recipe {
+                for p in w.recipes[r].products.iter() {
+                    makers.entry(p.sig).or_default().push(mi);
+                }
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        let mut stack: Vec<(usize, usize)> = w.machines.iter().enumerate().filter(|(_, m)| m.target).map(|(i, _)| (i, 0)).collect();
+        stack.reverse();
+        while let Some((mi, d)) = stack.pop() {
+            if d > 9 || !seen.insert(mi) {
+                continue;
+            }
+            let m = &w.machines[mi];
+            let r = match m.recipe { Some(r) => r, None => continue };
+            let mut short = vec![];
+            for ing in w.recipes[r].ingredients.iter() {
+                let have = if ing.fluid { m.boxes.iter().filter(|b| b.fluid == Some(ing.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, ing.sig) as f64 };
+                if have < ing.amount {
+                    short.push((ing.sig, have));
+                }
+            }
+            let fuel = m.burner.as_ref().map(|b| if b.fuel.is_empty() && b.remaining <= 0.0 { " NO FUEL" } else { "" }).unwrap_or("");
+            println!("{}{} [{}] {:?}{} short {:?}", "  ".repeat(d), mi, w.recipes[r].name, m.status, fuel, short.iter().map(|(s, h)| format!("{}={:.0}", w.sig.bare(*s), h)).collect::<Vec<_>>());
+            for (sg, _) in short.iter().rev() {
+                for &mk in makers.get(sg).map(|v| v.as_slice()).unwrap_or(&[]).iter().rev() {
+                    stack.push((mk, d + 1));
+                }
+            }
+        }
+    }
+    if args.iter().any(|a| a == "--dump") {
+        for (mi, m) in w.machines.iter().enumerate() {
+            let rn = m.recipe.map(|r| w.recipes[r].name.clone()).unwrap_or_default();
+            let inp: Vec<String> = m.input.iter().map(|(k, v)| format!("{}={}", w.sig.bare(*k), v)).collect();
+            let outp: Vec<String> = m.output.iter().map(|(k, v)| format!("{}={}", w.sig.bare(*k), v)).collect();
+            let bx: Vec<String> = m.boxes.iter().map(|b| format!("{:?}:{}={:.0}/{:.0}", b.kind, b.fluid.map(|f| w.sig.bare(f).to_string()).unwrap_or("-".into()), b.amount, b.cap)).collect();
+            let fuel = m.burner.as_ref().map(|b| format!(" fuel {:?} rem {:.0}", b.fuel.iter().map(|(k, v)| format!("{}={}", w.sig.bare(*k), v)).collect::<Vec<_>>(), b.remaining)).unwrap_or_default();
+            println!("M{} {} [{}] {:?} off_cb={} crafts {} prog {:.2} in {:?} out {:?} boxes {:?}{}", mi, m.name, rn, m.status, m.disabled_cb, m.finished, m.progress, inp, outp, bx, fuel);
+        }
+        for (si, sg) in w.segments.iter().enumerate() {
+            println!("S{} id {} {}={:.0}/{:.0} src {:?}", si, sg.id, sg.fluid.map(|f| w.sig.bare(f).to_string()).unwrap_or("-".into()), sg.amount, sg.cap, sg.source.map(|x| w.sig.bare(x.0).to_string()));
+        }
+        for (mi, m) in w.machines.iter().enumerate() {
+            for (bi, b) in m.boxes.iter().enumerate() {
+                println!("L M{}.{} {:?} links {:?}", mi, bi, b.kind, b.links);
+            }
+        }
+        for (ii, ins) in w.inserters.iter().enumerate() {
+            if ins.disabled_cb || ins.hand.is_some() {
+                println!("I{} {:?} -> {:?} phase {:?} hand {:?} off_cb={} picked {}", ii, ins.pickup, ins.drop, ins.phase, ins.hand.map(|h| (w.sig.bare(h.0).to_string(), h.1)), ins.disabled_cb, ins.picked);
+            }
+        }
+    }
     // the report
     let mut out = serde_json::Map::new();
     out.insert("by_hour".into(), serde_json::json!(by_hour));
@@ -200,16 +285,16 @@ fn main() {
     }
     out.insert("ports".into(), serde_json::Value::Object(ports));
     // recipes against plan over the measured window
-    let mut recipes: HashMap<String, (f64, f64, [f64; 7], usize)> = HashMap::new();
+    let mut recipes: HashMap<String, (f64, f64, [f64; 8], usize)> = HashMap::new();
     if let Some(start) = &measured_start_crafts {
         for (mi, m) in w.machines.iter().enumerate() {
             if let Some(r) = m.recipe {
                 let made = (m.finished - start[mi]) as f64;
                 let plan = m.plan_crafts.unwrap_or(0.0) * measured_s;
-                let e = recipes.entry(w.recipes[r].name.clone()).or_insert((0.0, 0.0, [0.0; 7], 0));
+                let e = recipes.entry(w.recipes[r].name.clone()).or_insert((0.0, 0.0, [0.0; 8], 0));
                 e.0 += made;
                 e.1 += plan;
-                for k in 0..7 {
+                for k in 0..8 {
                     e.2[k] += m.status_ticks[k];
                 }
                 e.3 += 1;
@@ -222,7 +307,7 @@ fn main() {
     for n in names {
         let (made, plan, st, cnt) = recipes[n];
         let mut best = 0;
-        for k in 0..7 {
+        for k in 0..8 {
             if st[k] > st[best] {
                 best = k;
             }

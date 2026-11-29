@@ -59,10 +59,24 @@ pub struct World {
     // (loading scratch)
     pub seg_sources: Vec<(i64, Sig, f64, f64)>,
     pub seg_drains: Vec<i64>,
+    pub seg_at_most: Vec<(i64, f64)>,
     pub valve_raw: Vec<(Option<i64>, Option<(u64, usize, Option<i64>)>, f64)>,
     pub machine_box_links: Vec<Vec<(Vec<Value>, Option<i64>)>>,
     pub plan_recipe: Vec<Option<String>>,
     pub ins_targets: Vec<(Option<u64>, Option<u64>)>,
+    // the check's ports
+    pub overflow: Vec<Sig>,
+    pub sink_rates: HashMap<Sig, f64>,
+    pub budget: HashMap<Sig, f64>,
+    pub makers_of: Option<HashMap<Sig, Vec<usize>>>,
+    /// The belt networks each machine's inserters drop onto.
+    pub drops: HashMap<usize, Vec<usize>>,
+    // relief
+    pub rx_chests: Vec<usize>,
+    pub rx_done: std::collections::HashSet<usize>,
+    pub void_except: Vec<Sig>,
+    pub used_by: Option<HashMap<Sig, usize>>,
+    pub relieved: Inv,
     // measurement
     pub measuring: bool,
     pub target_items: Vec<Sig>,

@@ -28,6 +28,8 @@ pub struct CellRt {
 }
 
 pub struct Cells {
+    /// Trace this combinator (index into World::combinators): its inputs and outputs at each run.
+    pub trace: Option<usize>,
     pub lua: Lua,
     pub programs: HashMap<String, RegistryKey>,
     pub rt: Vec<CellRt>,
@@ -148,7 +150,7 @@ impl Cells {
                 last_error: None,
             });
         }
-        Cells { lua, programs, rt, runs: 0 }
+        Cells { trace: None, lua, programs, rt, runs: 0 }
     }
 
     /// Counted signals over the last `dt` ticks (held values every tick, pulses as they came).
@@ -237,6 +239,7 @@ impl Cells {
         };
         let red = read_side(true)?;
         let green = read_side(false)?;
+        let ctx_tables = (red.clone(), green.clone());
         let count = lua.create_table()?;
         for (k, v) in c.acc.iter() {
             count.raw_set(k.as_str(), *v)?;
@@ -265,6 +268,17 @@ impl Cells {
         };
         let rmap = to_map(ro)?;
         let gmap = to_map(go)?;
+        if self.trace == Some(comb) && tick < w.tick0 + 216000 {
+            let tr = |t: &Table| -> String {
+                let mut v: Vec<String> = t.clone().pairs::<String, f64>().filter_map(|p| p.ok()).map(|(k, x)| format!("{}={}", k, x)).collect();
+                v.sort();
+                v.join(" ")
+            };
+            let ctxr: Table = ctx_tables.0.clone();
+            let ctxg: Table = ctx_tables.1.clone();
+            let raw: Vec<String> = conn.in_red.map(|n| w.nets[n].held.iter().map(|(k, v)| format!("{}={}", w.sig.name(*k), v)).collect()).unwrap_or_default();
+            eprintln!("cell t{} red[{}] green[{}] -> red {:?} green {:?} | raw red net {:?} reads {:?}", tick - w.tick0, tr(&ctxr), tr(&ctxg), rmap, gmap, raw, c.reads.as_ref().map(|r| r.0.len()));
+        }
         let mut outr = HashMap::new();
         let mut outg = HashMap::new();
         for (k, v) in rmap.iter() {

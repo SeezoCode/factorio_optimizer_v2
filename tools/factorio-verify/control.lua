@@ -6070,6 +6070,36 @@ function flow_sim_export(path)
     end
   end
   out.sources, out.sinks = srcs, sinks
+  -- the check's scripts' records: machines its loop starters top up, relief exits' chests, the carrier kit's carriers
+  local primes = {}
+  for _, p in pairs(run.primes or {}) do
+    if p.e and p.e.valid then primes[#primes + 1] = { machine = p.e.unit_number, pf0 = p.pf0, topups = p.topups or 0, given = p.given } end
+  end
+  out.primes = primes
+  local rxc = {}
+  for _, c in pairs(run.rx_chests or {}) do if c.e and c.e.valid then rxc[#rxc + 1] = c.e.unit_number end end
+  out.rx_chests = rxc
+  local rxd = {}
+  for u in pairs(run.rx_done or {}) do rxd[#rxd + 1] = u end
+  out.rx_done = rxd
+  out.budget = run.budget
+  out.seeded = run.seeded
+  out.bootstrapped = run.bootstrapped
+  -- (the kit's base carriers, by the check's rule: every recipe in the game with ingredients, none of them a carrier,
+  -- that makes a carrier)
+  local sc = {}
+  for _, n in pairs(run.params.seed_carriers or {}) do sc[n] = true end
+  local base = {}
+  if next(sc) then
+    for _, r in pairs(prototypes.recipe) do
+      local ok_r = #r.ingredients > 0
+      for _, i in pairs(r.ingredients) do if sc[i.name] then ok_r = false end end
+      if ok_r then for _, pr in pairs(r.products) do if pr.type == "item" and sc[pr.name] then base[pr.name] = true end end end
+    end
+  end
+  local bl = {}
+  for n in pairs(base) do bl[#bl + 1] = n end
+  out.carrier_base = bl
   for _, e in pairs(surface.find_entities_filtered {}) do
     if e.valid and e.unit_number and e.type ~= "character" then
       local t = e.type

@@ -179,9 +179,10 @@ pub enum Status {
     FullOutput,
     Disabled,
     NoRecipe,
+    FullBurnt,
 }
 
-pub const STATUSES: [Status; 7] = [
+pub const STATUSES: [Status; 8] = [
     Status::Working,
     Status::NoIngredients,
     Status::NoFluid,
@@ -189,6 +190,7 @@ pub const STATUSES: [Status; 7] = [
     Status::FullOutput,
     Status::Disabled,
     Status::NoRecipe,
+    Status::FullBurnt,
 ];
 
 impl Status {
@@ -201,6 +203,7 @@ impl Status {
             Status::FullOutput => "full_output",
             Status::Disabled => "disabled_by_control_behavior",
             Status::NoRecipe => "no_recipe",
+            Status::FullBurnt => "full_burnt_result_output",
         }
     }
     pub fn index(self) -> usize {
@@ -312,7 +315,7 @@ pub struct Machine {
     pub working_sig: Option<Sig>,
     pub finished_sig: Option<Sig>,
     pub status: Status,
-    pub status_ticks: [f64; 7],
+    pub status_ticks: [f64; 8],
     pub is_furnace: bool,
     pub bbox: [f64; 4],
     pub pos: (f64, f64),
@@ -320,6 +323,8 @@ pub struct Machine {
     pub measured_crafts: u64,
     pub plan_crafts: Option<f64>,
     pub target: bool,
+    /// It puts its products on a tile of its own (Py's wood processing units, extractors): a relief limit of 1.
+    pub place_result: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -437,6 +442,8 @@ pub struct Segment {
     pub temp: f64,
     /// An infinity pipe on it (the test copy's fluid input port): keeps it at this fill.
     pub source: Option<(Sig, f64, f64)>, // fluid, fill fraction, temperature
+    /// An infinity pipe at "at-most": keeps it at most this full (a port that got no real void).
+    pub at_most: Option<f64>,
 }
 
 /// An overflow valve: passes from its input segment to its output when the input is fuller than the threshold.
