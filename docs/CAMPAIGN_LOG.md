@@ -515,3 +515,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   13 of 14 and chem_L2sh 12 of 14 by 2.3.
 - 06:00 UTC: chemical samples: chem_L2sf 50 of 54 by 8.9 (slowing: 2, 3); chem_L2si 21 of 21 by 3.5; chem_L2sg and
   chem_L2sh at 77% and 74% by 5.7: stopped for two more samples, **chem_L2sj, chem_L2sk** (done by about 15:00 UTC).
+- 07:00 UTC: final report drafted (PY_SCIENCE_PROGRESS.md), CAMPAIGN_CONTEXT's current state rewritten. Chemical
+  samples: chem_L2sf 55 of 62 by hour 10.1 (failing), chem_L2si 26 of 29 by 4.8, chem_L2sj 8 of 8 and chem_L2sk 6
+  of 8 by 1.4.

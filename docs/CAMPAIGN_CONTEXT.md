@@ -105,63 +105,37 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-11-27 23:30 UTC:
+As of 2026-11-29 07:00 UTC (the campaign ends 19:00 UTC):
 
+- **Results** (fairest pass): automation L0, military L0, py-1 L1, logistic L2s, py-2 L2s, chemical L5, py-3 L5.
+  Production and py-4 laid out in blocks, not stitched; utility and space stopped. Details and the final report:
+  [PY_SCIENCE_PROGRESS.md](PY_SCIENCE_PROGRESS.md).
+- **Running**: four samples of chemical's best setting below L5 (L2s + `--loop-deep 7 --carrier-kit run`, rate
+  cap 1.5, place chests): chem_L2sf (failing, 55 of 62 by hour 10), chem_L2si, chem_L2sj, chem_L2sk (done about
+  15:00 UTC). Queue empty. Scheduler `launch.py sched --max 4`.
 - **Laid out** (solves/): automation_m2 (13 machines), py-science-pack-1_m2 (50), military_m2 (13), logistic_m2
-  (386), py-science-pack-2_m2b (411), chemical_m2 (487), py-science-pack-3_m2 (569).
-- **Solving, paused for the user's priority** ("make sure the sciences at chemical and below work before
-  continuing"): production_s3's stitch (JVM pid 22654 under SIGSTOP; `kill -CONT` to resume; global routing
-  converged, fine routing 1,857-2,283 conflicts); py-science-pack-4_s4 (51 blocks done; a waiter starts its stitch
-  after production's JVM exits). Utility and space stopped (beyond this machine on belts).
-- **Results**: automation and military conquered at L0, py-1 at L1. Logistic, py-2, chemical, py-3 passed L5.
-  L4 broke on the big ones; L3's governors (hot-air quota, rate cap) hold logistic's tin makers. L2 (the mod) runs
-  best; logi_L2d's mukmoux bones loop drained by hour 3.5 (stock stranded past its users), logi_L2s (L2 + starters
-  all along) holds past it (34 packs of 23 due at hour 3.7). py2_L2 ahead of plan at hour 3.5. Chemical behind at
-  L2 (rubber / saps / fertilizer; chem_L2 stopped), chem_L2s started.
-- **Check fixes today**: `--loop-deep D` (verify.py and the mod's tag.py; long Py loops become loop items, users at
-  the nearest distance only, at least half the use, no target maker outside); `--pull-built` counts a heated fluid
-  product even where the fluid is also an ingredient (outlet-gas ring); `--carrier-kit` turns on `bootstrap` without
-  `--flow` or the mod (the kit did nothing at L1). New level L2s.
-- **Check fixes of the 28th**: machines that place results on their own tile (`vector_to_place_result`: Py's wood
-  processing units, sand/limestone extractors, classifiers, casting units) get a steel chest there, emptied into
-  their output every ten ticks (they had been held to about one item a second); relief_limit is one craft for them
-  and "waiting for space in destination" counts as full. `--loop-valves` breaks the mod's fluid pull (not for L2).
-  Built reserve gates under the mod gridlock logistic's brick ring at hour 2 (3 of 3); not used at L2.
-- **Running now**: logi_L1f (L1 + loop-deep, all fixes), logi_L2s, py2_L2, chem_L2s. Queue: logi_L2e (L2 +
-  loop-deep + built reserve gates), chem_L1b, py2_L1b (both with loop-deep), logi_L0, logi_L3d, chem_L3d, py2_L0,
-  chem_L0, then py-3's ladder.
+  (386), py-science-pack-2_m2b (411), chemical_m2 (487), py-science-pack-3_m2 (569). Production's 24 blocks in
+  solves/production-science-pack_s3/resume (resume with `resume.sh production-science-pack_s3
+  --config=solves/jobs/production-science-pack_s3_c40g.json`: global routing, corridors 40); py-4's 51 blocks in
+  solves/py-science-pack-4_s4.
+- **Check fixes** (all levels): `--loop-deep D` (verify.py and the mod's tag.py); the heated-fluid pull; the carrier
+  kit without the mod; place chests for machines that place results on their own tile (`vector_to_place_result`),
+  relief limit one craft for them, "waiting for space in destination" counts as full. `--loop-valves` breaks the
+  mod's fluid pull (not for L2). Built reserve gates under the mod gridlock logistic's brick ring at hour 2 (3 of 3).
+- **Check additions**: `--reserve-built`, `--reserve-self`, `--self-exit-built`. L1 = fair set + `--pull-built
+  --self-exit-built --reserve-built --reserve-self`. Planner: multi-item inserter whitelists; fluid voids drain any
+  temperature variant. Snapshot /opt/fo/1127-0210 (`current`).
+- **Scheduler**: `launch.py sched --max 4` (one copy only: `pgrep -af launch.py`). It writes the queue back each
+  time it starts a run: stop it (`kill`) before editing `solves/campaign_queue.json`, restart it after (`nohup
+  python3 tools/py-campaign/launch.py sched --max 4 >> solves/sched.log 2>&1 &`). Restart it after editing
+  launch.py (LEVELS is read once).
+- **After a container restart**: background tasks are gone. Restart the scheduler; verify runs cannot resume, start
+  them under new names.
 - **Probes worth knowing**: `probes/sum.py <run>`, `probes/chainlive.py <run> <pack>`, `probes/lua.py <run> <file>`
   (Lua 5.2: no `//`; in Factorio 2.1 an entity has no `fluidbox` key, use `fluids_count`, `get_fluid(i)`,
   `get_fluid_box_prototype(i)`, `has_fluid_segment(i)`), `probes/samp_bash.sh` with `ls_logi.lua`.
-- **Production's stitch stopped for good 2026-11-28 12:05 UTC** (the container restarted; it had not stitched in about
-  24 hours of fine routing). Blocks kept in solves/production-science-pack_s3/resume; resume with
-  `resume.sh production-science-pack_s3 --config=solves/jobs/production-science-pack_s3_c40g.json` (global routing,
-  corridors 40). Four game slots now (`sched --max 4`). Background tasks do not survive a container restart: after
-  one, restart the scheduler and the runs (verify runs cannot resume; start them under new names).
-- **Check fixes of the 28th**: machines that place results on their own tile (`vector_to_place_result`: Py's wood
-  processing units, sand/limestone extractors, classifiers, casting units) get a steel chest there, emptied into
-  their output every ten ticks (they had been held to about one item a second); relief_limit is one craft for them
-  and "waiting for space in destination" counts as full. `--loop-valves` breaks the mod's fluid pull (not for L2).
-  Built reserve gates under the mod gridlock logistic's brick ring at hour 2 (3 of 3); not used at L2.
-- **Running now**: logi_L1f (L1 + loop-deep, all fixes), logi_L2s, py2_L2, chem_L2s. Queue: logi_L2e (L2 +
-  loop-deep + built reserve gates), chem_L1b, py2_L1b (both with loop-deep), logi_L0, logi_L3d, chem_L3d, py2_L0,
-  chem_L0, then py-3's ladder.
-- **Probes worth knowing**: `probes/sum.py <run>`, `probes/chainlive.py <run> <pack>`, `probes/lua.py <run> <file>`
-  (Lua 5.2: no `//`; in Factorio 2.1 an entity has no `fluidbox` key, use `fluids_count`, `get_fluid(i)`,
-  `get_fluid_box_prototype(i)`, `has_fluid_segment(i)`), `probes/samp_bash.sh` with `ls_logi.lua`.
-- **Production's stitch resumed 2026-11-28 06:00 UTC** (pid 22654, nice -5; `kill -STOP` to pause again) with three
-  game slots (`launch.py sched --max 3`). When it ends (solves/queue_resume.log), its L5 check goes into the queue,
-  and the py-4 waiter starts py-4's stitch. Logistic passed L2s (03:45).
-- **Scheduler**: `launch.py sched --max 4` (one copy only: `pgrep -af launch.py`). It writes the queue back each time it starts a run: stop it (`kill`) before editing `solves/campaign_queue.json`, restart it after (`nohup python3 tools/py-campaign/launch.py sched --max 4 >> solves/sched.log 2>&1 &`); restart it too after editing launch.py (LEVELS are read once), games at nice 10 (go.sh); renice a stitching solve to -5.
-- **Check additions this campaign**: `--reserve-built`, `--reserve-self`, `--self-exit-built`. L1 =
-  fair set + `--pull-built --self-exit-built --reserve-built --reserve-self`.
-- **Planner fixes**: multi-item inserter whitelists; fluid voids drain any temperature variant. Snapshot
-  /opt/fo/1127-0210 (`current`).
 - **One stitch at a time, with the cores**: a factory's stitch works to wall-clock deadlines; under contention it does
   not converge. Pause other solves (`kill -STOP <pid>`, later `kill -CONT`) and run few games while one stitches.
-  py-3's solve (pid in `pgrep -f out=solves/py-science-pack-3_m2`) was paused at 03:30 for chemical's stitch.
-- **Waiters** (`bash -c 'while pgrep -f ...; do sleep 60; done; next'`): killing the waiter kills what it started.
-  Check `solves/queue_resume.log` and `pgrep -fa resume.sh` before starting a resume by hand.
 - **Memory**: the container is held to 16 GB, no swap (an OOM kill ends a solve silently). At most two solver JVMs
   at once (about 4 GB each; `JAVA_OPTS=-Xmx6g` for a big stitch), and no Gradle daemon left running (build with
   `--no-daemon`, or `./gradlew --stop` after).
