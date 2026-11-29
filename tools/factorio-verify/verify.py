@@ -1246,7 +1246,8 @@ def main():
         print("relief-exits: an inserter, a chest and deciders at each machine that needs them, built in the game")
     if args.relief_demand:
         params["relief_demand"] = True
-    if args.dead_end or args.relief_gate or args.relief_built:
+    if ports:
+        # (Always: a target's port is never an overflow port, whatever else comes along its belt.)
         tg = {t["name"] for t in (job or {}).get("targets", [])}
         params["target_at"] = [[o["x"] + 0.5, o["y"] + 0.5] for o in ports.get("outputs", []) if not o.get("fluid") and o["item"].split("#")[0] in tg]
     if args.relief_built:

@@ -632,3 +632,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   along its belt.
 - The user's idea: replay past runs (layout, flags and result known) in the model: rebuild each with the code of its
   day (git) and the exporter patched in, export only, and compare.
+- 19:30 UTC: **flow-sim on py1_x1 (py-1 at L1c, exported at the build) against the game**: after fixes found on the
+  way (machine boxes behind a valve took the segment whole; fuel into the fuel slot first; infinity pipes at
+  "at-most" keep a segment at that fill, not empty; the check's ports, budget and relief script; LuaJIT with a Lua
+  driver, 766x real time) the model gives 58, 57, 57, 45, 26, 24 pack crafts by hour, the game 59, 46, 25, 9: both
+  decline the same way, the game faster. The decline is a fault of the check found by the spec: **a target's port
+  became an overflow port for good** when a stray overflow item reached its last belt, and then opened only on
+  surplus; the packs stood in their maker. Fixed in the check (target_at always set, a target's sink is never an
+  overflow sink) and in the model.
+- 19:35 UTC: logi_c1 (logistic L1c, 3 h test, before the port and target fixes) PASSED in the game.

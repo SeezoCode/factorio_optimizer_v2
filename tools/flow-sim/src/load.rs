@@ -604,6 +604,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 overflow: b(&sv, "overflow"),
                 mixed: b(&sv, "mixed"),
                 local: b(&sv, "local"),
+                target: b(&sv, "target"),
                 taken: Inv::new(),
                 taken_measure: Inv::new(),
                 belt: sv.get("belt").and_then(|x| x.as_u64()).and_then(|i| belt_of.get(&i).cloned()),

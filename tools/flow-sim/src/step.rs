@@ -776,7 +776,7 @@ impl World {
                 self.set_gate(k, left >= 20);
             }
             // overflow gating
-            if self.overflow.is_empty() || self.sinks[k].mixed {
+            if self.overflow.is_empty() || self.sinks[k].mixed || self.sinks[k].target {
                 continue;
             }
             let b = match self.sinks[k].belt {

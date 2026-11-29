@@ -780,6 +780,10 @@ local function start(params)
     return best
   end
   for _, at in pairs(run.params.mixed_at or {}) do local s = nearest_sink(at); if s then s.mixed = true end end
+  -- (A target's port never becomes an overflow port: one stray overflow item on its last belt made it one for good,
+  -- its gate shut but on surplus, and the packs stood in their maker (py1_x1, 2026-11-29; the flow simulator's spec
+  -- of the check found it).)
+  for _, at in pairs(run.params.target_at or {}) do local s = nearest_sink(at); if s then s.target = true end end
   for _, at in pairs(run.params.overflow_at or {}) do
     local s = nearest_sink(at)
     if s and not s.mixed then s.overflow = true; s.gate.disabled_by_script = true end
@@ -2606,7 +2610,7 @@ local function flows(run, counting)
           end
           return true
         end
-        if mine or s.overflow then
+        if (mine or s.overflow) and not s.target then
           s.overflow = true
           if run.params.dead_end or not (full and extra and backed_up()) then s.gate.disabled_by_script = true elseif not (caps and s.inv.get_item_count() >= 20) then s.gate.disabled_by_script = false end
         end
@@ -6066,7 +6070,7 @@ function flow_sim_export(path)
     if s.chest and s.chest.valid then
       sinks[#sinks + 1] = { chest = s.chest.unit_number, gate = s.gate and s.gate.valid and s.gate.unit_number or nil,
         belt = s.belt and s.belt.valid and s.belt.unit_number or nil, loader = s.loader and s.loader.valid and s.loader.unit_number or nil,
-        overflow = s.overflow or nil, mixed = s.mixed or nil, ["local"] = s["local"] or nil, pos = s.pos }
+        overflow = s.overflow or nil, mixed = s.mixed or nil, ["local"] = s["local"] or nil, target = s.target or nil, pos = s.pos }
     end
   end
   out.sources, out.sinks = srcs, sinks

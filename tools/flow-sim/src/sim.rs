@@ -27,6 +27,8 @@ pub struct SinkRec {
     pub overflow: bool,
     pub mixed: bool,
     pub local: bool,
+    /// A target's port (never an overflow port; the check from 2026-11-29 evening).
+    pub target: bool,
     pub taken: Inv,
     pub taken_measure: Inv,
     pub belt: Option<usize>,
