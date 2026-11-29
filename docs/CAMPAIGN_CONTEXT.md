@@ -125,16 +125,16 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-11-29 06:55 UTC (the campaign ends 19:00 UTC):
+As of 2026-11-29 15:50 UTC (phase 2; the campaign ends 2026-12-06 19:00 UTC):
 
-- **Results** (fairest pass): automation L0, military L0, py-1 L1, logistic L2s, py-2 L2s, chemical L5, py-3 L5.
-  Production and py-4 laid out in blocks, not stitched; utility and space stopped. Details and the final report:
-  [PY_SCIENCE_PROGRESS.md](PY_SCIENCE_PROGRESS.md).
-- **Running** (the last round: a 12-game-hour run takes about 8.6 h): chem_L2sk (chemical's best setting below L5:
-  L2s + `--loop-deep 7 --carrier-kit run`, rate cap 1.5, place chests; done about 14:40 UTC), py2_L2g (py-2 at L2, a
-  second sample of py2_L2f; about 15:30), logi_L2m and logi_L2n (logistic at L2, samples of logi_L2k; about 17:10
-  and 17:30). chem_L2sf failed at 86.7%; chem_L2si and chem_L2sj stopped behind plan. Scheduler `launch.py sched
-  --max 4`; queue empty.
+- **Results** (fairest pass): automation L0, military L0, py-1 L1 (and L1c), logistic L2s, py-2 L2s, chemical L5,
+  py-3 L5. Production and py-4 laid out in blocks, not stitched; utility and space stopped. Phase 1's last runs:
+  logi_L2m/n and py2_L2g stood on loops (L2 without starters); chem_L2sf failed at 86.7%; chem_L2sk running to its end.
+- **Phase 2 (L1c)**: tools/flow-combinator + `--circuit` (see the levels table and CAMPAIGN_LOG.md for the rules
+  and every fix). Py-1 passed (py1_circ). Running: logi_c1 (logistic, 3 h test), py2_circ, chem_circ, py3_circ (12
+  h each, started 14:50). Probes: `probes/cs.lua` (the build's counts, the cells' state), `probes/cell.lua` (each
+  cell's channels and bus values; edit RECIPE), and the scratchpad's nets.lua / share.lua patterns.
+- **Naming**: L1c runs are `<science>_circ` (py1_L1c is an older L1 run); tests `<science>_c<n>` with level "test".
 - **Laid out** (solves/): automation_m2 (13 machines), py-science-pack-1_m2 (50), military_m2 (13), logistic_m2
   (386), py-science-pack-2_m2b (411), chemical_m2 (487), py-science-pack-3_m2 (569). Production's 24 blocks in
   solves/production-science-pack_s3/resume (resume with `resume.sh production-science-pack_s3
