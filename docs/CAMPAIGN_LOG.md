@@ -615,3 +615,20 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   by 0.7-0.9). py3_circ's packs wait on arqad propolis, its naphtha barrels: the barreller had no channel for its
   naphtha (a furnace not yet set to its recipe has no fluid filters). Fixed for the next runs: an input box counts
   as the one fluid the planned recipe takes.
+
+## 2026-11-29 evening: the flow simulator (tools/flow-sim)
+
+- 18:00 UTC: the user asked for a fast model of the factory (Rust; the user plans to port the optimizer to Rust), to
+  catch in minutes what the game shows in hours; then back to the sciences with it. Memory file:
+  docs/FLOW_SIM_CONTEXT.md. py3_circ and chem_circ stopped, the scheduler stopped.
+- Exporter in the check (`--export-model FILE`, `--export-only`, `flow_sim_export` for live games); the Rust core
+  (belts with positions, machines, inserters, 2.1 fluid boxes and segments, circuits, Lua cells); first run on
+  automation: 71 pack crafts in 0.67 game h in 1.4 s, the game ~69.
+- Sandbox facts for the model: a machine's fluid box is no part of its pipe segment in 2.1 (it fills first, the
+  pipes share the rest evenly); a machine's output fills to a stack.
+- **Bug found by the spec of the check's scripts (tools/flow-sim/CHECK_SCRIPTS.md)**: at L1c the overflow ports'
+  gates never opened: `port_of[net][sk.overflow]` used the boolean, the cells looked ports up by item, so no relief
+  ever opened a port (py1_circ passed with every port shut). Fixed: a port serves every overflow item that comes
+  along its belt.
+- The user's idea: replay past runs (layout, flags and result known) in the model: rebuild each with the code of its
+  day (git) and the exporter patched in, export only, and compare.

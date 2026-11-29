@@ -1616,7 +1616,16 @@ local function start(params)
           if ok then
             cs.ports = cs.ports + 1
             port_of[net] = port_of[net] or {}
-            port_of[net][sk.overflow] = skey(sig)
+            -- (A port is a position, not an item: it serves every overflow item that comes along its belt. Keyed by
+            -- sk.overflow, the boolean, no maker ever found its port and every gate stood shut: found by the flow
+            -- simulator's spec of the check, 2026-11-29.)
+            local ov = {}
+            for _, n in pairs(run.params.overflow or {}) do ov[n] = true end
+            local n_items = 0
+            for it in pairs(arrives[net] or {}) do
+              if ov[it] or not next(ov) then port_of[net][it] = skey(sig); n_items = n_items + 1 end
+            end
+            if n_items == 0 then cs.ports_no_item = (cs.ports_no_item or 0) + 1 end
           else cs.ports_unwired = cs.ports_unwired + 1 end
         end
       end

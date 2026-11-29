@@ -135,7 +135,20 @@ fn main() {
     let mut last_report = Instant::now();
     let dtf = dt as f64;
     let mut measured_start_crafts: Option<Vec<u64>> = None;
+    let mut timeline: Vec<serde_json::Value> = vec![];
+    let mut next_hour = t0 + ((w.tick.saturating_sub(t0)) / 216000 + 1) * 216000;
     while w.tick < end {
+        if w.tick >= next_hour {
+            let mut pf = serde_json::Map::new();
+            for m in w.machines.iter() {
+                if let Some(r) = m.recipe {
+                    let e = pf.entry(w.recipes[r].name.clone()).or_insert(serde_json::json!(0));
+                    *e = serde_json::json!(e.as_u64().unwrap_or(0) + m.finished);
+                }
+            }
+            timeline.push(serde_json::json!({"h": (w.tick - t0) as f64 / 216000.0, "pf": pf}));
+            next_hour += 216000;
+        }
         w.measuring = w.tick >= m_from && w.tick < m_to;
         if w.measuring && measured_start_crafts.is_none() {
             measured_start_crafts = Some(w.machines.iter().map(|m| m.finished).collect());
@@ -171,6 +184,7 @@ fn main() {
     // the report
     let mut out = serde_json::Map::new();
     out.insert("by_hour".into(), serde_json::json!(by_hour));
+    out.insert("timeline".into(), serde_json::Value::Array(timeline));
     let measured_s = ((end.min(m_to)).saturating_sub(m_from)) as f64 / 60.0;
     let mut ports = serde_json::Map::new();
     let mut verdict = true;
