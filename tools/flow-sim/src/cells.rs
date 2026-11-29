@@ -285,10 +285,6 @@ impl Cells {
         let c = &self.rt[ci];
         let comb = c.comb;
         let conn = w.combinators[comb].conn;
-        if c.reads.is_none() {
-            // (a combinator that reads everything: not used by the check's cells)
-            return Ok(());
-        }
         let fill = |t: &Table, keys: &Vec<(mlua::String, Sig, String)>, red: bool| -> mlua::Result<()> {
             let n_in = colour_net(&conn, red);
             let n_out = if red { conn.out_red } else { conn.out_green };
@@ -310,8 +306,35 @@ impl Cells {
         let tr: Table = self.lua.registry_value(c.t_red.as_ref().unwrap())?;
         let tg: Table = self.lua.registry_value(c.t_green.as_ref().unwrap())?;
         let tc: Table = self.lua.registry_value(c.t_count.as_ref().unwrap())?;
-        fill(&tr, &c.lkeys_red, true)?;
-        fill(&tg, &c.lkeys_green, false)?;
+        if c.reads.is_some() {
+            fill(&tr, &c.lkeys_red, true)?;
+            fill(&tg, &c.lkeys_green, false)?;
+        } else {
+            // (a cell with no reads list reads every signal on its input wires, its own last output taken out where
+            // in and out are one network: the mod before 2026-11-29 afternoon)
+            for (t, red) in [(&tr, true), (&tg, false)] {
+                let old_keys: Vec<LV> = t.clone().pairs::<LV, LV>().filter_map(|x| x.ok()).map(|(k, _)| k).collect();
+                for k in old_keys {
+                    t.raw_set(k, mlua::Nil)?;
+                }
+                let n_in = colour_net(&conn, red);
+                let n_out = if red { conn.out_red } else { conn.out_green };
+                let last = if red { &c.last_red } else { &c.last_green };
+                if let Some(n) = n_in {
+                    let mut vals: HashMap<String, i64> = w.nets[n].held.iter().filter(|(_, &v)| v != 0).map(|(&sg, &v)| (w.sig.name(sg).to_string(), v)).collect();
+                    if n_out == Some(n) {
+                        for (k, v) in last.iter() {
+                            *vals.entry(k.clone()).or_insert(0) -= v;
+                        }
+                    }
+                    for (k, v) in vals {
+                        if v != 0 {
+                            t.raw_set(k, v as f64)?;
+                        }
+                    }
+                }
+            }
+        }
         for (ls, k) in c.lkeys_count.iter() {
             tc.raw_set(ls.clone(), *c.acc.get(k).unwrap_or(&0.0))?;
         }

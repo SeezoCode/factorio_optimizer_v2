@@ -104,14 +104,16 @@ if not os.path.exists(model):
     if not os.path.exists(model):
         print(r.stdout[-2000:], r.stderr[-2000:])
         sys.exit("no model")
-if "--no-sim" in sys.argv:
-    sys.exit(0)
 programs = os.path.join(wt, "tools/flow-combinator/programs")
 if not os.path.exists(os.path.join(programs, "flow.lua")):
     programs = os.path.join(REPO, "tools/flow-combinator/programs")  # (no cells that day; the model needs the files)
 # share.lua came later: that day's share program was inside the mod; the simulator runs share natively anyway
 if not os.path.exists(os.path.join(programs, "share.lua")):
     shutil.copy(os.path.join(REPO, "tools/flow-combinator/programs/share.lua"), os.path.join(programs, "share.lua"))
+open(os.path.join(REPO, "solves", run, "flow_sim_replay_programs.txt"), "w").write(programs + "\n")
+if "--no-sim" in sys.argv:
+    sys.exit(0)
+open(os.path.join(REPO, "solves", run, "flow_sim_replay_programs.txt"), "w").write(programs + "\n")
 args = ["python3", os.path.join(REPO, "tools/flow-sim/compare.py"), run, model, "--programs", programs]
 if hours:
     args += ["--hours", hours]

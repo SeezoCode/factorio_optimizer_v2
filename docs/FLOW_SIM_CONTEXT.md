@@ -64,6 +64,18 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   model had seeded steam at 15 where an oil refinery needs 250 (logistic's oil chain stood still). Logistic at 1.08
   h: 189 of 385 recipes within 30% (139 before). Open: sodium bisulfate/sulfate 950 vs 65 crafts, nexelit ore 2165
   vs 362; the pack chain stops at animal samples.
+- 20:00 UTC: **belt throughput fixed**: loaders, splitter outputs, side-loads and inserter drops each put at most
+  one item a lane a step (12 items/s for a loader, 6 for an inserter's hand, where an express belt takes 45). Items
+  entering a belt in a step now lie GAP apart at the distance they would have travelled (sandbox: an inserter with a
+  hand of 3 feeding a machine from a sparse belt takes one item and swings, as the model does). With it py1_x1:
+  59, 46, 26, 24, 24 vs the game's 59, 46, 25, 24, 25; automation's morning L1c runs (auto_c1, auto_c2) went from
+  76-79% to 98%, the game's 98%.
+- **Replays** (replay.py, verdicts.py; that day's code, today's exporter, export only): auto_L0, auto_L1, mil_L0,
+  mil_L1 PASS/PASS with 13 of 13 recipes within 30% over 24 h; auto_c1, auto_c2 (cells reading every signal, the
+  mod of the morning: the model reads all where a cell has no reads list) PASS/PASS 98%; auto_x1 PASS/PASS 99.6%.
+- Logistic: the game itself as the reference, sampled: logi_x2 (every 2 min) and logi_x3 (every 3 s for 10 min),
+  same build as logi_x1 (code b59854a, the replay worktree). At game second 12 all 385 recipes agree; by minute 2
+  25 part (grade-1-nickel 58 vs 26: its recycling loop ran twice as fast in the game in minutes 1-4).
 - The spec of the check's scripts: tools/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
   verify.py at commit 24f8fca). It found two faults of the check, both fixed: L1c's overflow ports keyed by a
   boolean (they never opened), and target ports turning into overflow ports for good.

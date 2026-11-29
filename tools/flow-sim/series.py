@@ -9,9 +9,10 @@ each sample (within 30%, or both under 10 crafts), and the recipes that part fir
 repository root."""
 import bisect, json, os, subprocess, sys
 run = sys.argv[1]
-args = [a for a in sys.argv[2:] if not a.startswith('--')]
+rest = sys.argv[2:]
+args = [a for i, a in enumerate(rest) if not a.startswith('--') and not (i > 0 and rest[i - 1] == '--every')]
 model = args[0] if args else f"solves/{run}/flow_sim_model.json"
-every = int(sys.argv[sys.argv.index('--every') + 1]) if '--every' in sys.argv else 30
+every = int(sys.argv[sys.argv.index('--every') + 1]) if '--every' in sys.argv else 5
 samp = f"tools/factorio-verify/probes/out/samp2/{run}.jsonl"
 G = [json.loads(l) for l in open(samp) if l.startswith('{')]
 G = [g for g in G if 'pf' in g and 't' in g]

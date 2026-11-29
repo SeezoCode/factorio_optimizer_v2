@@ -116,6 +116,22 @@ impl Path {
         true
     }
     /// Room at the start (a continuation enters at 0).
+    /// Like room_at, for a position that may lie behind the path's start (down to `lo`): an item put there in a
+    /// step comes onto the path as the step moves it.
+    pub fn room_at_from(&self, p: f32, lo: f32) -> bool {
+        if p < lo || p > self.len {
+            return false;
+        }
+        for &(_, q) in self.items.iter() {
+            if (q - p).abs() < GAP - 1e-4 {
+                return false;
+            }
+            if q < p - GAP {
+                break;
+            }
+        }
+        true
+    }
     pub fn room_at_start(&self, p: f32) -> bool {
         match self.items.back() {
             None => true,
@@ -180,11 +196,19 @@ impl Belts {
                             } else {
                                 false
                             }
-                        } else if self.paths[q].room_at(e) {
-                            self.paths[q].insert(front.0, e);
-                            true
                         } else {
-                            false
+                            // (a side-load: as far on as it went past the junction, the target lane having moved
+                            // already this step; else at the junction itself)
+                            let pe = (e + over).min(self.paths[q].len - 1e-3);
+                            if self.paths[q].room_at(pe) {
+                                self.paths[q].insert(front.0, pe);
+                                true
+                            } else if self.paths[q].room_at(e) {
+                                self.paths[q].insert(front.0, e);
+                                true
+                            } else {
+                                false
+                            }
                         }
                     }
                     Exit::Split(s, lane) => {
@@ -206,8 +230,15 @@ impl Belts {
                         let mut ok = false;
                         for side in sides {
                             if let Some(q) = self.splitters[s].outs[side][lane] {
-                                if self.paths[q].room_at_start(0.0) {
-                                    self.paths[q].items.push_back((front.0, 0.0));
+                                // (as far on as it went past the splitter, behind the output's last item: the
+                                // output path moved already this step, downstream first)
+                                let p = over.min(self.paths[q].len - 1e-3);
+                                let p = match self.paths[q].items.back() {
+                                    Some(&(_, b)) => p.min(b - GAP),
+                                    None => p,
+                                };
+                                if p >= 0.0 && self.paths[q].room_at_start(p) {
+                                    self.paths[q].items.push_back((front.0, p));
                                     self.paths[q].moving = true;
                                     self.splitters[s].toggle[lane] = 1 - side;
                                     ok = true;
@@ -286,19 +317,42 @@ impl Belts {
         got
     }
 
-    /// Put an item onto a belt entity's lane at mid-tile, if there is room.
-    pub fn put(&mut self, b: usize, lane: usize, s: Sig) -> bool {
+    /// Put up to `n` items onto a belt entity's lane at mid-tile; returns how many went on. An inserter lets its items
+    /// go one at a time as the belt makes room: over a step of `dt` ticks the belt moves speed x dt, so the items
+    /// put in the step lie that far apart at most, each GAP behind the one before (as if put at mid-tile and moved on;
+    /// the step's belt move comes after). A stopped or full lane takes one or none.
+    pub fn put_n(&mut self, b: usize, lane: usize, s: Sig, n: i64, dt: f32) -> i64 {
+        let mut put = 0;
         if let Some((p, a, z)) = self.lane_range(b, lane) {
             let mid = a + (z - a) * 0.5;
+            let stopped = self.paths[p].gate.map(|g| self.ents[g].stopped).unwrap_or(false);
+            let adv = if stopped { 0.0 } else { self.paths[p].speed * dt };
             let path = &mut self.paths[p];
+            // (the first where there is room near mid-tile, as before; then behind it)
+            let mut first = None;
             for d in [0.0f32, 0.12, -0.12, 0.24, -0.24] {
                 let q = mid + d;
                 if q >= a && q < z && path.room_at(q) {
-                    path.insert(s, q);
-                    return true;
+                    first = Some(q);
+                    break;
+                }
+            }
+            if let Some(q0) = first {
+                path.insert(s, q0);
+                put += 1;
+                let mut k = 1;
+                while put < n && (k as f32) * GAP <= adv + 1e-4 {
+                    let q = q0 - (k as f32) * GAP;
+                    if path.room_at_from(q, q0 - adv - 1e-4) {
+                        path.insert(s, q);
+                        put += 1;
+                    } else {
+                        break;
+                    }
+                    k += 1;
                 }
             }
         }
-        false
+        put
     }
 }

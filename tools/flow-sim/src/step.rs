@@ -509,7 +509,7 @@ impl World {
                         }
                     }
                     InsPhase::Drop => {
-                        if self.drop(ii) {
+                        if self.drop(ii, dt) {
                             let half = self.inserters[ii].half;
                             self.inserters[ii].phase = InsPhase::Back(half);
                         } else {
@@ -629,7 +629,7 @@ impl World {
     }
 
     /// Puts the hand into the drop target; true when the hand is empty.
-    fn drop(&mut self, ii: usize) -> bool {
+    fn drop(&mut self, ii: usize, dt: f64) -> bool {
         let (s, n) = match self.inserters[ii].hand {
             Some(h) => h,
             None => return true,
@@ -656,11 +656,7 @@ impl World {
             }
             Target::Belt(b) => {
                 let lane = self.inserters[ii].drop_lane;
-                let mut k = n;
-                while k > 0 && self.belts.put(b, lane, s) {
-                    k -= 1;
-                }
-                k
+                n - self.belts.put_n(b, lane, s, n, dt as f32)
             }
             Target::None => 0,
         };
@@ -688,18 +684,40 @@ impl World {
             };
             let mut credit = ld.credit + ld.speed * dt as f32 * 8.0; // items: 4 a lane per tile, two lanes
             let items: Vec<(Sig, i64)> = self.containers[c].inv.iter().map(|(&k, &v)| (k, v)).collect();
+            // (Over the step the loader puts items on continuously: each lane's next item GAP behind the one before,
+            // as far back as the belt moves in the step, since the belts move after this. Lanes in turn.)
+            let mut next: [Option<f32>; 2] = [None, None];
+            let mut lo: [f32; 2] = [0.0, 0.0];
+            for lane in 0..2 {
+                if let Some(p) = ld.out_paths[lane] {
+                    let path = &self.belts.paths[p];
+                    let adv = path.speed * dt as f32;
+                    lo[lane] = -adv - 1e-4;
+                    let start = match path.items.back() {
+                        Some(&(_, b)) => (b - GAP).min(0.0),
+                        None => 0.0,
+                    };
+                    if start >= lo[lane] {
+                        next[lane] = Some(start);
+                    }
+                }
+            }
+            let mut turn = 0usize;
             'outer: for (s, v) in items {
                 let mut v = v;
                 while v > 0 && credit >= 1.0 {
                     let mut put = false;
-                    for lane in 0..2 {
-                        if let Some(p) = ld.out_paths[lane] {
-                            if self.belts.paths[p].room_at_start(0.0) {
-                                self.belts.paths[p].items.push_back((s, 0.0));
+                    for k in 0..2 {
+                        let lane = (turn + k) % 2;
+                        if let (Some(p), Some(q)) = (ld.out_paths[lane], next[lane]) {
+                            if q >= lo[lane] {
+                                self.belts.paths[p].items.push_back((s, q));
                                 self.belts.paths[p].moving = true;
+                                next[lane] = Some(q - GAP);
                                 put = true;
                                 credit -= 1.0;
                                 v -= 1;
+                                turn = lane + 1;
                                 if !self.containers[c].infinite {
                                     inv_add(&mut self.containers[c].inv, s, -1);
                                 }

@@ -312,6 +312,19 @@ fn main() {
             println!("  {:6} {}", n, r);
         }
     }
+    if let Some(i) = args.iter().position(|a| a == "--belt") {
+        // a belt entity's lanes at the end: path, offset, length, and the items of each path with positions
+        let id: u64 = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        if let Some(bi) = w.belts.ents.iter().position(|b| b.id == id) {
+            let b = &w.belts.ents[bi];
+            println!("belt #{} {} at {:?} dir {} lanes {:?} enable {:?} stopped {}", id, b.kind, b.pos, b.dir, b.lanes, b.enable.is_some(), b.stopped);
+            for l in b.lanes.iter().flatten() {
+                let p = &w.belts.paths[l.0];
+                let its: Vec<String> = p.items.iter().map(|(s, q)| format!("{}@{:.2}", w.sig.bare(*s), q)).collect();
+                println!("  path P{} len {:.2} exit {:?} moving {} gate {:?}: {}", l.0, p.len, p.exit, p.moving, p.gate, its.join(" "));
+            }
+        }
+    }
     if args.iter().any(|a| a == "--dump") {
         for (mi, m) in w.machines.iter().enumerate() {
             let rn = m.recipe.map(|r| w.recipes[r].name.clone()).unwrap_or_default();
@@ -417,7 +430,9 @@ fn main() {
                 best = k;
             }
         }
-        rv.push(serde_json::json!({"recipe": n, "machines": cnt, "crafts": made, "planned": plan, "pct": if plan > 0.0 { 100.0 * made / plan } else { 0.0 }, "usual": STATUSES[best].name()}));
+        let tot: f64 = st.iter().sum::<f64>().max(1e-9);
+        let statuses: serde_json::Map<String, serde_json::Value> = (0..8).filter(|&k| st[k] > 0.0).map(|k| (STATUSES[k].name().to_string(), serde_json::json!((1000.0 * st[k] / tot).round() / 10.0))).collect();
+        rv.push(serde_json::json!({"recipe": n, "machines": cnt, "crafts": made, "planned": plan, "pct": if plan > 0.0 { 100.0 * made / plan } else { 0.0 }, "usual": STATUSES[best].name(), "statuses": statuses}));
     }
     out.insert("recipes".into(), serde_json::Value::Array(rv));
     let errs: u64 = cells.rt.iter().map(|c| c.errors).sum();
