@@ -23,6 +23,26 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 Updated 2026-11-29 08:30 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
+## Phase 2: L1 through circuit control (to 2026-12-06 19:00 UTC)
+
+The user extended the campaign by a week with a new goal: each science at **L1**, real parts only, the factory run
+by circuits. The tool for that is **tools/flow-combinator**, a small mod of our own: a combinator that runs a program
+on what its wires carry (red and green apart) and sets its own output signals, nothing else. Level **L1c (circuit)**:
+the check puts one beside each machine. Its red wire is the machine's own network (the machine reads out its
+contents, its working signal and its recipe-finished pulse; it and its inserters read their enable signals there);
+its green wire is the factory's bus over the poles, one channel per item and belt (users waiting there, of them
+behind plan, makers full). The program runs the factory-flow mod's rules from those signals: pull with a craft's
+stock, a rate cap that gives way to users behind plan (and behind passes up the chain), quotas, loop first and loop
+keep, output shares by who waits, a machine's own items first, and overflow ports that open only to relieve a
+blocked maker.
+
+| Science | L1c so far |
+|---|---|
+| Automation | short test: **98%** (pass) |
+| Py science 1 | short test 89.8% over hours 1 to 3 (ramping up); full run (2 h + 10 h) running |
+| Logistic | short test (3 h) running |
+| Py science 2, chemical, Py science 3 | to come |
+
 ## Final report (deadline 2026-11-29 19:00 UTC)
 
 **Where it stands.** Five of the eleven sciences pass with less help than the fed run: automation and military with
