@@ -169,6 +169,21 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   by probes/pf.lua), `--mseries N` (every machine every N ticks for 6000 ticks; mseries.py against
   probes/recall_start.lua injected right after a --speed 1 build). A recorder for a few machines: probes/rec_start.lua.
 - Unit numbers differ between builds of the same layout: compare a game with its own export.
+- **Diagnostics** (`--diagnose [--diagnose-every H]`, src/diag.rs; printed at the end, and under `diagnose` in the
+  report): 0 model gaps (inserter targets the loader could not resolve); 1 machines under 20% working, with their
+  status shares and what their cell decided (the flow program's mem.why: target, free, wait <product>, hand, push,
+  cap, idle); 1a inserter-bound machines (starved or full 10%+ while their inserters swing 85%+: a layout fault;
+  inserters waiting to pick mean a short supply, waiting to drop a full belt); 1b stalls (last craft over an hour
+  before the end); 1c waits no maker answers (a user's channel where every maker's cell stays off; "no maker on this
+  channel" is a wiring gap of the check's builder); 2 fluids at the wrong temperature; 3 belt queues no inserter
+  picks from (through splitters; queues at ports' closed gates only counted); 4 machines standing full and their
+  takers; 5 loop items by hour; 6 item balance. `--chain` / `--chain-every H`: the pack's shortage chain, each machine
+  with its cell's decision.
+- Found with them on 2026-11-29 night, fixed in the check's builder: (a) a raw source's belt network had unknown
+  arrivals, so every user taking from it got a channel there for each ingredient (chem's nas-battery waited for
+  pbsb-alloy on the sulfur feed); (b) a product the recipe also takes with a gain (oleochemicals from skin,
+  bacteria-1 10 in, 11 out; Py's moss coarse; kicalk seeds) was no product of the cell: its users' waits never
+  turned it on. It now listens on its channels (flow.lua: `listen`, no push).
 
 ## Plan
 

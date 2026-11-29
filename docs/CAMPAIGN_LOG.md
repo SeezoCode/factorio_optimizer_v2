@@ -688,3 +688,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   program now writes mem.why: target, free, wait <product>, hand, push, cap, idle), fluids at the wrong temperature,
   stranded belt queues, machines standing full and their takers, loop stocks by hour, item balance.
 - chem_g1 (chemical L1c, current code, 3 h) started in the game to check the model's chemical failure.
+- 23:30-00:00 UTC, the model's diagnostics found two wiring gaps of the check's builder (L1c), both fixed in
+  control.lua: users got a channel for every ingredient on raw source feeds (no maker there: waits nobody heard), and
+  a recipe's own ingredient coming out with a gain (bacteria-1 10 in, 11 out; moss coarse; kicalk seeds) was no
+  product of its cell, so its users' waits never turned it on (now a listening product). Chem, py-2, py-3 exported
+  again. New in --diagnose: inserter-bound machines (inserter time shares in the model), each cell's decision in
+  the shortage chain, belt queues followed through splitters, port queues only counted.
