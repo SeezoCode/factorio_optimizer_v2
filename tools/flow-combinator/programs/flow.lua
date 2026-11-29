@@ -43,8 +43,11 @@ return function(ctx)
 
   -- History: crafts every 10 seconds, kept for the longest window.
   local h = mem.hist
-  if #h == 0 or tick - h[#h].t >= 600 then h[#h + 1] = { t = tick, c = crafts } end
   local keep = math.max(p.quota_window or 1800, p.loop_window or 1800, 600) * 60
+  if p.crafts and p.crafts > 0 and p.crafts * 600 < 3 then keep = math.max(keep, math.min(3 / p.crafts, 14400) * 60) end
+  -- (At most about 240 entries: every 10 seconds, or coarser over a long window.)
+  local step = math.max(600, math.ceil(keep / 240))
+  if #h == 0 or tick - h[#h].t >= step then h[#h + 1] = { t = tick, c = crafts } end
   while #h > 2 and tick - h[2].t > keep do table.remove(h, 1) end
   local function made_since(sec)
     local from = h[1]
@@ -57,6 +60,9 @@ return function(ctx)
     local made, span = made_since(600)
     behind = span < 60 or made < p.crafts * span
   end
+  -- (Waited on in the last seconds by a user behind its own plan: behind too, so the leave passes up the chain to the
+  -- makers of what the pack's chain lacks, however far ahead of its own plan each of them is.)
+  if mem.fb and tick - mem.fb <= (p.fb_ticks or 180) then behind = true end
 
   -- What it is short of. A machine we switched off waits for nothing (its ingredients' makers should not run for it),
   -- unless it keeps a stock (rule: stock crafts' worth, switched off or not).
@@ -123,9 +129,14 @@ return function(ctx)
   end
   -- Rate cap: no faster than rate_cap times its plan over ten minutes (plus slack crafts), unless a user behind its
   -- own plan waits for it (fill).
+  if for_behind then mem.fb = tick end
   if wanted and not p.target and p.rate_cap and p.rate_cap > 0 and p.crafts and p.crafts > 0 then
-    local made, span = made_since(600)
-    if made > p.crafts * span * p.rate_cap + (p.slack or 3) and not (p.fill and for_behind) then wanted = false end
+    -- (Cap slow: a machine planned for fewer than three crafts in ten minutes is capped over the time three planned
+    -- crafts take, four hours at most, plus one craft.)
+    local win, slack = 600, p.slack or 3
+    if p.cap_slow ~= false and p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
+    local made, span = made_since(win)
+    if made > p.crafts * span * p.rate_cap + slack and not (p.fill and for_behind) then wanted = false end
   end
   local on = wanted
   mem.on = on

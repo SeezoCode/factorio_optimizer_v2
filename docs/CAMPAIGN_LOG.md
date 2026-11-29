@@ -554,3 +554,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   opens while its item stops a maker another product of which is short and asked for).
 - First test (auto_c1, automation, 40 min): ash had no channel (what a burner's fuel burns to is a product too):
   fixed; then 20 packs by second 767 of 15 due.
+- 11:10 UTC: auto_c1 and auto_c2 (automation at L1c, 40 min) PASS at 98%. py1_c1 (py-1 at L1c) stood at hour 0.6:
+  the copper plate maker held by the rate cap while the coke fluidizer, ahead of its own plan (its ammonia going to
+  the void valve), waited for copper; the pack's chain behind it. Added the mod's two rules the program lacked:
+  *behind passes up the chain* (a machine waited on by a user behind plan counts as behind for 3 s, so the cap
+  gives way all the way up) and *cap slow* (a machine planned for under 3 crafts in 10 min is capped over the time
+  3 planned crafts take, at most 4 h, plus one craft). History kept to about 240 entries a machine. py1_c1 and
+  logi_c1 (logistic at L1c, 3 h) restarted with them.
