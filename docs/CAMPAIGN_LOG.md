@@ -571,7 +571,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   own belt, so the plates filled the stretch past the last user first. Now the gate is the belt just past the last
   belt an inserter takes from (as the mod's and --flow's gates), walking up from the port. logi_c1 restarted.
   py1_circ (old gates) 67 packs of 76 by hour 3.1, 24 in hour 2 (25 due an hour).
-- 12:55 UTC: logi_c1 stood on iron plate again (hour 0.5): 100 plates on the gear and stick makers' belt, 78 of them
+- 12:45 UTC: logi_c1 stood on iron plate again (hour 0.5): 100 plates on the gear and stick makers' belt, 78 of them
   in an underground, the two users at 1 and 0 plates with their inserters held. The cells' quota rule was not the
   mod's: a user posted "behind" when short and behind its crafts plan, and a user over its quota was held while
   any such waited, so the gear maker and the stick maker, each over its 30-minute quota and each behind in the last
