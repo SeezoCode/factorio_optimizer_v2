@@ -81,7 +81,7 @@ return function(ctx)
   -- Full: not working with a product at its limit.
   local full = false
   if not working then
-    for _, q in pairs(p.prods) do if (R[q.k] or 0) >= q.limit then full = true end end
+    for _, q in pairs(p.prods) do if not q.catalyst and (R[q.k] or 0) >= q.limit then full = true end end
   end
 
   -- On the bus: waiting, behind and pushing.

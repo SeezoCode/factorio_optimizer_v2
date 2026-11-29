@@ -1746,6 +1746,34 @@ local function start(params)
                 local n_items = 0
                 for _ in pairs(items or {}) do n_items = n_items + 1 end
                 local sk = wire_ins(o.e)
+                -- (A machine's own items first: an inserter carrying only an item the recipe takes back (a catalyst,
+                -- or its own by-product: Py's moss farm takes 15 coarse a craft and gives coarse back), filtered so or
+                -- unfiltered from a machine with that one item product, onto a belt it does not take from, works
+                -- only while the machine holds twice the craft's amount: below that, everything goes to the return.)
+                local self_item
+                if sk and not takes_from[o.net] then
+                  if items then
+                    local only_back, one = true, nil
+                    for it in pairs(items) do if not back[it] then only_back = false end; one = it end
+                    if only_back and n_items == 1 then self_item = one end
+                  else
+                    local n, only = 0, nil
+                    for _, x in pairs(r.products) do if x.type == "item" then n = n + 1; only = x.name end end
+                    if n == 1 and back[only] then self_item = only end
+                  end
+                end
+                if self_item then
+                  local q
+                  for _, x in pairs(prods) do if x.k == "item/" .. self_item then q = x end end
+                  if not q then
+                    q = { k = "item/" .. self_item, amt = back[self_item], limit = 1e9, used = false, main = false, outs = {}, hands = {}, agg = agg_of(self_item), catalyst = true }
+                    prods[#prods + 1] = q
+                  end
+                  q.back = back[self_item]
+                  q.outs[#q.outs + 1] = { net = o.net, ins = { sk }, only = true, exit = true }
+                  cs.self_exits = (cs.self_exits or 0) + 1
+                  sk = nil
+                end
                 if sk then
                   for _, q in pairs(prods) do
                     for _, out in pairs(q.outs) do
