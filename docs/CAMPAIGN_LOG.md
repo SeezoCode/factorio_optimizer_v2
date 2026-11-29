@@ -587,3 +587,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   port over the 10 measured hours, 73 pack crafts in the last 3 hours of 73.5 planned; 342 of 294 due over 12 h (it
   ran ahead from hour 4 to 6, then held the plan). Overflow 0.10 items/s (mostly ash). (Run with the program before
   the quota fix of 12:45; py-1 runs again with the final program later.)
+- 13:35 UTC: logi_c1 at 2 packs by hour 0.7, the mukmoux calves short of water barrels: one filler put 122 water
+  barrels onto a belt that leads only to a port (no machine takes from it), stranded out of the barrel ring; the
+  share rule held only belts with users on them. Now an output belt with no users gets a used product only while
+  the machine stands full of it (not what its fuel burns to, not a catalyst's exit). logi_c1 restarted.

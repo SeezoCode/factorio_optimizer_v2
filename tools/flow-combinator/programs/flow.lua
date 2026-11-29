@@ -188,6 +188,9 @@ return function(ctx)
     for _, o in pairs(q.outs) do
       if o.only then
         if any_wait and o.ch and field(bus(o.ch), 0) == 0 then for _, s in pairs(o.ins) do hold[s] = true end end
+        -- (A belt no machine takes the item from (it leads to a port only) gets it only while the machine stands
+        -- full of it: logi_c1's water barrel filler put 122 barrels onto its belt to a port, out of the barrel ring.)
+        if not o.ch and not q.burnt and held < q.limit and q.used then for _, s in pairs(o.ins) do hold[s] = true end end
         if q.back and o.exit and held < 2 * q.back then for _, s in pairs(o.ins) do hold[s] = true end end
       end
       -- (Relief: this product at its limit stops the machine while another product it is used for is short and
