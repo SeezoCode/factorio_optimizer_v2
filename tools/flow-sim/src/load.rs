@@ -334,6 +334,8 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     drop_lane: 0,
                     picked: 0,
                     pulse_now: None,
+                    bulk: name.contains("bulk") || name.contains("stack-inserter"),
+                    drop_credit: 0.0,
                 });
                 w.ins_targets.push((e.get("pickup").and_then(|x| x.as_u64()), e.get("drop").and_then(|x| x.as_u64())));
             }

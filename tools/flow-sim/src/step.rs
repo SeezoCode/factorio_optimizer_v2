@@ -318,7 +318,7 @@ impl World {
                             let seg = &mut self.segments[si];
                             let bx = &mut self.machines[mi].boxes[bi];
                             match kind {
-                                BoxKind::Input | BoxKind::InputOutput | BoxKind::None => {
+                                BoxKind::Input | BoxKind::InputOutput | BoxKind::None if self.seg_inputs.is_none() => {
                                     let fl = match seg.fluid {
                                         Some(f) => f,
                                         None => continue,
@@ -337,6 +337,7 @@ impl World {
                                         seg.amount -= mv;
                                     }
                                 }
+                                BoxKind::Input | BoxKind::InputOutput | BoxKind::None => {}
                                 BoxKind::Output => {
                                     if bx.amount <= 1e-9 {
                                         continue;
@@ -393,6 +394,89 @@ impl World {
                 }
             }
         }
+        // Input boxes draw from their segments, the segment's fluid shared among them by creation order (sandbox,
+        // 2026-11-29: 200 water into a 25-pipe segment with four chemical plants went 71.9, 54.7, 41.6, 31.7
+        // whatever the boxes held, each 0.76 of the one built before; on 75 pipes 0.917: each takes a fraction f of
+        // what is left, f about 600 / segment capacity; oil refineries took less, 0.873 on 25 pipes). The boxes fill
+        // at once as before; only the split is the game's: weights (1 - f)^k, what a full box cannot take going on
+        // to the rest.
+        if self.seg_inputs.is_none() {
+            let mut lists: Vec<Vec<(usize, usize)>> = vec![vec![]; self.segments.len()];
+            let mut order: Vec<usize> = (0..self.machines.len()).collect();
+            order.sort_by_key(|&m| self.machines[m].id);
+            for &mi in order.iter() {
+                for (bi, b) in self.machines[mi].boxes.iter().enumerate() {
+                    if b.member.is_some() || !matches!(b.kind, BoxKind::Input | BoxKind::InputOutput | BoxKind::None) {
+                        continue;
+                    }
+                    for l in b.links.iter() {
+                        if let FLink::Segment(si) = *l {
+                            lists[si].push((mi, bi));
+                        }
+                    }
+                }
+            }
+            self.seg_inputs = Some(lists);
+        }
+        let lists = self.seg_inputs.take().unwrap();
+        for (si, list) in lists.iter().enumerate() {
+            if list.is_empty() {
+                continue;
+            }
+            let fl = match self.segments[si].fluid {
+                Some(f) => f,
+                None => continue,
+            };
+            if self.segments[si].amount <= 1e-9 {
+                continue;
+            }
+            let f = (600.0 / self.segments[si].cap.max(1.0)).min(0.9);
+            // (who can take this fluid, with their weights)
+            let mut cands: Vec<(usize, usize, f64)> = vec![];
+            let mut w = 1.0;
+            for &(mi, bi) in list.iter() {
+                let b = &self.machines[mi].boxes[bi];
+                let ok = !b.filter.map(|x| x != fl).unwrap_or(false) && !(b.fluid.map(|x| x != fl).unwrap_or(false) && b.amount > 1e-6);
+                if ok && b.cap - b.amount > 1e-9 {
+                    cands.push((mi, bi, w));
+                }
+                w *= 1.0 - f;
+            }
+            let tp = self.segments[si].temp;
+            for _ in 0..6 {
+                let avail = self.segments[si].amount;
+                if avail <= 1e-9 || cands.is_empty() {
+                    break;
+                }
+                let tw: f64 = cands.iter().map(|c| c.2).sum();
+                let mut given = 0.0;
+                let mut next = vec![];
+                for &(mi, bi, wt) in cands.iter() {
+                    let b = &mut self.machines[mi].boxes[bi];
+                    let want = avail * wt / tw;
+                    let mv = want.min(b.cap - b.amount).max(0.0);
+                    if mv > 0.0 {
+                        b.temp = if b.amount > 0.0 { (b.temp * b.amount + tp * mv) / (b.amount + mv) } else { tp };
+                        b.amount += mv;
+                        b.fluid = Some(fl);
+                        given += mv;
+                    }
+                    if b.cap - b.amount > 1e-9 {
+                        next.push((mi, bi, wt));
+                    }
+                }
+                self.segments[si].amount -= given;
+                cands = next;
+                if given <= 1e-9 {
+                    break;
+                }
+            }
+            if self.segments[si].amount < 1e-9 {
+                self.segments[si].amount = 0.0;
+                self.segments[si].fluid = None;
+            }
+        }
+        self.seg_inputs = Some(lists);
         // overflow valves: what is over the threshold passes on
         for vi in 0..self.valves.len() {
             let v = self.valves[vi].clone();
@@ -697,7 +781,19 @@ impl World {
             }
             Target::Belt(b) => {
                 let lane = self.inserters[ii].drop_lane;
-                n - self.belts.put_n(b, lane, s, n, dt as f32)
+                if self.inserters[ii].bulk {
+                    // (one item every 6.8 ticks)
+                    let c = (self.inserters[ii].drop_credit + dt / 6.8).min(n as f64 + 1.0);
+                    let m = (c.floor() as i64).min(n).max(0);
+                    let put = if m > 0 { self.belts.put_n(b, lane, s, m, dt as f32) } else { 0 };
+                    self.inserters[ii].drop_credit = c - put as f64;
+                    if put == n {
+                        self.inserters[ii].drop_credit = 0.0;
+                    }
+                    n - put
+                } else {
+                    n - self.belts.put_n(b, lane, s, n, dt as f32)
+                }
             }
             Target::None => 0,
         };

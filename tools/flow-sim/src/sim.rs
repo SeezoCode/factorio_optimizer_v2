@@ -99,6 +99,8 @@ pub struct World {
     pub seed_temps: HashMap<Sig, Vec<f64>>,
     /// Each fluid's default temperature (the exporter's fluids; 15 where it gave none).
     pub fluid_default: HashMap<Sig, f64>,
+    /// Each segment's input boxes in creation order (machine id), for the split of its fluid.
+    pub seg_inputs: Option<Vec<Vec<(usize, usize)>>>,
     pub carrier_base: Vec<Sig>,
     pub demand_of: HashMap<(String, Sig), f64>,
     pub cshort: HashMap<(usize, Sig), u64>,

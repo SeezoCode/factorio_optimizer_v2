@@ -380,6 +380,10 @@ pub struct Inserter {
     pub drop_lane: usize,
     pub picked: i64,
     pub pulse_now: Option<(Sig, i64)>,
+    /// A bulk inserter lets items onto a belt one at a time, one every 6.8 ticks (sandbox: 12 from a chest onto an
+    /// empty express belt took 106 ticks a swing, 6.77 items/s; a fast inserter's 3 went at once). Its credit.
+    pub bulk: bool,
+    pub drop_credit: f64,
 }
 
 #[derive(Clone, Debug)]

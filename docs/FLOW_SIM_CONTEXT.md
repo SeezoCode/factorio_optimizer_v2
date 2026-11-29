@@ -91,6 +91,17 @@ Read this first when resuming work on the simulator (it is the simulator's memor
      and asked, waking makers 150 ticks early.
   After these, first switch-ons agree within 30-60 ticks for most machines through the first minute; later the
   logistic model still parts (water barrels, tar distillation at ~50 s: inserter and belt timing).
+- 21:00 UTC, more sandbox facts, in the model now:
+  - **Inserter rates** (full research: hand 3, bulk 12; per 60 s): basic 2.55/s chest to chest, 2.25 belt to chest,
+    2.50 chest to belt; fast 7.5, 6.7, 6.9; long-handed 3.75, 3.4, 3.6; bulk 30, 17, **6.77** (a bulk inserter lets
+    items onto a belt one every 6.8 ticks; the model had it put 4 a step). The model's swing times are within 4%.
+  - **How a segment shares fluid among its input boxes**: by creation order, not fill level: 200 water into 25
+    pipes with four chemical plants went 71.9, 54.7, 41.6, 31.7 (each 0.76 of the one built before) whatever the
+    boxes held; on 75 pipes 85, 78, 71.5, 65.5 (0.917); oil refineries 0.873 and 0.957. Modelled as weights
+    (1 - f)^k by machine id, f = 600 / segment capacity (the chemical plants'; the refineries' is about half: open).
+  - Sensitivity seen: a barreler needing 50 of a 200 batch split four ways got 49.5 in the model and enough in the
+    game; it kept asking and its maker made a second craft. Threshold effects like this make a big looped factory
+    part from the game within minutes; the totals (crafts in the first 40 s: game 778, model 779) agree.
 - The spec of the check's scripts: tools/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
   verify.py at commit 24f8fca). It found two faults of the check, both fixed: L1c's overflow ports keyed by a
   boolean (they never opened), and target ports turning into overflow ports for good.
