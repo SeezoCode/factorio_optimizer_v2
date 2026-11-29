@@ -6,21 +6,21 @@ help to none are described in [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md#help-lev
 written by `tools/py-campaign/progress.py`; the sections below it are written by hand as runs finish.
 
 <!-- campaign:start -->
-| Science | Machines | Fairest pass | L5 fed | L4 ideal | L3s rules+starters | L2s mod+starters | L1s built+starters | L3 rules | L2 mod | L1 built | L0 plain |
-|---|---:|---|---|---|---|---|---|---|---|---|---|
-| Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | fail |
-| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | running, 0 h | stopped | stopped |
-| Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | running, 1.2 h | fail | · |
-| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | running, 2.4 h | · | fail | stopped | fail | · |
-| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | · | · |
-| Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · |
-| pY science pack 4 | 51 blocks laid out; stitch not run (after production) | | · | · | · | · | · | · | · | · | · |
-| Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · |
-| Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · |
+| Science | Machines | Fairest pass | L5 fed | L4 ideal | L3s rules+starters | L2s mod+starters | L1s built+starters | L3 rules | L2 mod | L1c circuit | L1 built | L0 plain |
+|---|---:|---|---|---|---|---|---|---|---|---|---|---|
+| Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
+| pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | fail |
+| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | running, 4.8 h | · | stopped | stopped |
+| Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
+| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | running, 7.2 h | · | fail | · |
+| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | running, 7.2 h | · | fail | stopped | · | fail | · |
+| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | · | · | · |
+| Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · | · |
+| pY science pack 4 | 51 blocks laid out; stitch not run (after production) | | · | · | · | · | · | · | · | · | · | · |
+| Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
+| Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-11-29 08:30 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-11-29 13:25 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
 ## Phase 2: L1 through circuit control (to 2026-12-06 19:00 UTC)
@@ -39,7 +39,7 @@ blocked maker.
 | Science | L1c so far |
 |---|---|
 | Automation | short test: **98%** (pass) |
-| Py science 1 | short test 89.8% over hours 1 to 3 (ramping up); full run (2 h + 10 h) running |
+| Py science 1 | **pass** (py1_circ, 2026-11-29 13:25 UTC): 99.9% of plan at the port over 10 measured hours, 73 of 73.5 packs in the last 3 hours, no starters after the warm-up |
 | Logistic | short test (3 h) running |
 | Py science 2, chemical, Py science 3 | to come |
 

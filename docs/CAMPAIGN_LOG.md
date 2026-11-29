@@ -583,3 +583,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   hours 4 and 5; bonemeal, sap trees, saps, mukmoux food, calves, mukmoux, the render; the fish render, the other
   bones maker, switched off), as logi_L2d's at hour 3.5. logi_L2m (the same settings) 44 of 32 by hour 5.3.
   py1_circ (py-1 at L1c) **230 packs of 182 due by hour 7.4**.
+- 13:25 UTC: **py1_circ PASS: Py science 1 at L1c** (the factory run by flow combinators): 99.9% of plan at the
+  port over the 10 measured hours, 73 pack crafts in the last 3 hours of 73.5 planned; 342 of 294 due over 12 h (it
+  ran ahead from hour 4 to 6, then held the plan). Overflow 0.10 items/s (mostly ash). (Run with the program before
+  the quota fix of 12:45; py-1 runs again with the final program later.)
