@@ -513,3 +513,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 03:00 UTC: logi_L2l (L2 + loop-deep + kit through the run) stood in hours 4 and 6 to 7 (37 of 44 by 7.2): stopped;
   logistic stays at L2s. A fourth chemical sample, **chem_L2si**, takes the slot. chem_L2sf 33 of 34 by 5.5, chem_L2sg
   13 of 14 and chem_L2sh 12 of 14 by 2.3.
+- 06:00 UTC: chemical samples: chem_L2sf 50 of 54 by 8.9 (slowing: 2, 3); chem_L2si 21 of 21 by 3.5; chem_L2sg and
+  chem_L2sh at 77% and 74% by 5.7: stopped for two more samples, **chem_L2sj, chem_L2sk** (done by about 15:00 UTC).
