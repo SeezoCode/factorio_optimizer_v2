@@ -45,6 +45,11 @@ return function(ctx)
   local h = mem.hist
   local keep = math.max(p.quota_window or 1800, p.loop_window or 1800, 600) * 60
   if p.crafts and p.crafts > 0 and p.crafts * 600 < 3 then keep = math.max(keep, math.min(3 / p.crafts, 14400) * 60) end
+  for _, g in pairs(p.ings) do
+    if g.take and g.take > 0 and g.amt and g.amt > 0 and (g.take / g.amt) * (p.quota_window or 1800) < 3 then
+      keep = math.max(keep, math.min(3 * g.amt / g.take, 14400) * 60)
+    end
+  end
   -- (At most about 240 entries: every 10 seconds, or coarser over a long window.)
   local step = math.max(600, math.ceil(keep / 240))
   if #h == 0 or tick - h[#h].t >= step then h[#h + 1] = { t = tick, c = crafts } end
@@ -84,12 +89,30 @@ return function(ctx)
     for _, q in pairs(p.prods) do if not q.catalyst and (R[q.k] or 0) >= q.limit then full = true end end
   end
 
+  -- Quotas: an ingredient taken over the quota window more than its planned intake x factor plus two crafts (a
+  -- slow user, planned for under three crafts in the window: over the time three take, at most 4 h, plus one craft).
+  -- Not a catalyst the recipe gives back as much of as it takes.
+  local over = {}
+  if p.quota_factor and p.quota_factor > 0 then
+    for _, g in pairs(p.ings) do
+      if g.take and g.take > 0 and not g.given then
+        local win, qslack = p.quota_window or 1800, 2
+        local cps = g.take / g.amt
+        if cps * win < 3 then win, qslack = math.min(3 / cps, 14400), 1 end
+        local made, span = made_since(win)
+        if made * g.amt > g.take * span * p.quota_factor + qslack * g.amt then over[g.k] = true end
+      end
+    end
+  end
+
   -- On the bus: waiting, behind and pushing.
   for _, g in pairs(p.ings) do
     if want[g.k] then
       for _, c in pairs(g.ch) do put(c, 1 + ((short[g.k] and behind) and F10 or 0)) end
-      if short[g.k] and behind then put(g.agg, F10) end
     end
+    -- (Quotas: one short of the item and within its own quota counts as waiting for it: those over theirs give way.
+    -- One over its quota never counts: two users over theirs held each other, logi_c1's gear and stick makers.)
+    if short[g.k] and not over[g.k] and not (g.loop_out and field(bus(g.agg), 0) > 0) then put(g.agg, F10) end
     -- (A loop's own user short of its item, and below its plan over the loop window: the loop comes first.)
     if g.loop_in and short[g.k] and g.take and g.take > 0 then
       local made, span = made_since(p.loop_window or 1800)
@@ -148,9 +171,11 @@ return function(ctx)
     local held_back = false
     local a = bus(g.agg)
     if g.loop_out and field(a, 0) > 0 then held_back = true end
-    if not held_back and g.take and g.take > 0 and p.quota_factor and field(a, 1) > 0 then
-      local made, span = made_since(p.quota_window or 1800)
-      if made * g.amt > g.take * span * p.quota_factor + 2 * g.amt then held_back = true end
+    -- (Not what a full maker pushes to it: taking that stops no one behind.)
+    if not held_back and over[g.k] and field(a, 1) > 0 then
+      local pushed = false
+      for _, c in pairs(g.ch) do if field(bus(c), 2) > 0 then pushed = true end end
+      if not pushed then held_back = true end
     end
     if held_back then for _, s in pairs(g.ins) do hold[s] = true end end
   end

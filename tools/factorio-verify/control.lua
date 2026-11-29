@@ -1687,8 +1687,14 @@ local function start(params)
             local take = fl.take or {}
             local loop_in, loop_out = set_of(fl.loop_in), set_of(fl.loop_out)
             for _, ing in pairs(user_ch[e.unit_number] or {}) do
+              -- (given: a catalyst the recipe gives back as much of as it takes; no quota holds it.)
+              local given = 0
+              for _, pr in pairs(r.products) do
+                if pr.name == ing.name then given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1) end
+              end
               ings[#ings + 1] = { k = (ing.type == "fluid" and "fluid/" or "item/") .. ing.name, amt = ing.amount, take = take[ing.name], fuel = ing.fuel,
-                ch = ing.ch, agg = agg_of(ing.name), loop_in = loop_in[ing.name] or nil, loop_out = loop_out[ing.name] or nil, ins = {} }
+                ch = ing.ch, agg = agg_of(ing.name), loop_in = loop_in[ing.name] or nil, loop_out = loop_out[ing.name] or nil, ins = {},
+                given = (given >= ing.amount) or nil }
             end
             local ing_by = {}
             for _, g in pairs(ings) do ing_by[g.k] = g end
