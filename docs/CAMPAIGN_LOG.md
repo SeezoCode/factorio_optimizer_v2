@@ -579,3 +579,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   as waiting under the quotas; one over its quota gives way only to those, and never for what a full maker pushes
   to it; slow users counted over three planned crafts (at most 4 h, one craft over); no quota on a catalyst the
   recipe gives back. logi_c1 restarted.
+- 13:10 UTC: **logi_L2n stopped**: the mukmoux bones loop drained at hour 4 (30 packs of 31 due by hour 5.1, none in
+  hours 4 and 5; bonemeal, sap trees, saps, mukmoux food, calves, mukmoux, the render; the fish render, the other
+  bones maker, switched off), as logi_L2d's at hour 3.5. logi_L2m (the same settings) 44 of 32 by hour 5.3.
+  py1_circ (py-1 at L1c) **230 packs of 182 due by hour 7.4**.
