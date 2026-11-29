@@ -274,6 +274,11 @@ pub struct FBox {
     pub amount: f64,
     pub temp: f64,
     pub links: Vec<FLink>,
+    /// The segment this box is part of (2.1: a box with a pass-through, input-output, connection shares its
+    /// segment evenly with the pipes; a box with one-way connections is a tank of its own that fills first).
+    pub member: Option<usize>,
+    /// Its amount at the last share-out (what the machine took or put since goes to the segment).
+    pub synced: f64,
 }
 
 #[derive(Clone, Debug)]

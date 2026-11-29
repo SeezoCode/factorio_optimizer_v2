@@ -77,6 +77,8 @@ pub struct Cells {
     pub key_sig: Vec<Option<(Sig, String)>>,
     /// Trace this combinator (index into World::combinators): its inputs and outputs at each run.
     pub trace: Option<usize>,
+    /// --trace-signal: report every cell that puts this signal out (first 3000 ticks).
+    pub trace_sig: Option<String>,
     pub lua: Lua,
     pub programs: HashMap<String, RegistryKey>,
     pub rt: Vec<CellRt>,
@@ -208,7 +210,7 @@ impl Cells {
                 registered: false,
             });
         }
-        Cells { key_sig: vec![None], trace: None, lua, programs, rt, runs: 0 }
+        Cells { key_sig: vec![None], trace: None, trace_sig: None, lua, programs, rt, runs: 0 }
     }
 
     /// Counted signals over the last `dt` ticks (held values every tick, pulses as they came).
@@ -382,6 +384,13 @@ impl Cells {
         }
         if self.trace == Some(comb) && tick < w.tick0 + 216000 {
             eprintln!("cell t{} -> red {:?} green {:?}", tick - w.tick0, rmap, gmap);
+        }
+        if let Some(ts) = &self.trace_sig {
+            if tick < w.tick0 + 3000 {
+                if let Some(v) = gmap.get(ts).or(rmap.get(ts)) {
+                    eprintln!("sig t{} {}={} from combinator #{}", tick - w.tick0, ts, v, w.combinators[comb].id);
+                }
+            }
         }
         w.combinators[comb].out_red = outr;
         w.combinators[comb].out_green = outg;

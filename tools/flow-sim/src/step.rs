@@ -133,6 +133,9 @@ impl World {
                         }
                     }
                 }
+                // ("read contents, include in crafting" counts the craft's fluid too: sandbox, a chemical plant with
+                // 20 petroleum gas in its box and 20 in the craft read 40)
+                m.in_craft.push((ing.sig, ing.amount.round() as i64));
             } else {
                 inv_add(&mut m.input, ing.sig, -(ing.amount as i64));
                 m.in_craft.push((ing.sig, ing.amount as i64));
@@ -267,6 +270,25 @@ impl World {
     // ---- fluids -----------------------------------------------------------------------------------------------
 
     pub fn step_fluids(&mut self, dt: f64) {
+        // boxes that are part of a segment: what the machine took or put since the last share-out goes to the pool
+        for mi in 0..self.machines.len() {
+            for bi in 0..self.machines[mi].boxes.len() {
+                if let Some(si) = self.machines[mi].boxes[bi].member {
+                    let (d, fl, tp) = {
+                        let b = &self.machines[mi].boxes[bi];
+                        (b.amount - b.synced, b.fluid, b.temp)
+                    };
+                    let seg = &mut self.segments[si];
+                    seg.amount = (seg.amount + d).max(0.0);
+                    if seg.fluid.is_none() {
+                        if let Some(f) = fl {
+                            seg.fluid = Some(f);
+                            seg.temp = tp;
+                        }
+                    }
+                }
+            }
+        }
         // the test copy's fluid input ports keep their segments full
         for s in self.segments.iter_mut() {
             if let Some((fl, pct, tp)) = s.source {
@@ -397,6 +419,25 @@ impl World {
                             self.machines[m].boxes[b].fluid = fl;
                         }
                     }
+                }
+            }
+        }
+        // boxes that are part of a segment hold their even share of it
+        for mi in 0..self.machines.len() {
+            for bi in 0..self.machines[mi].boxes.len() {
+                if let Some(si) = self.machines[mi].boxes[bi].member {
+                    let (amt, cap, fl, tp) = {
+                        let sg = &self.segments[si];
+                        (sg.amount, sg.cap.max(1e-9), sg.fluid, sg.temp)
+                    };
+                    let b = &mut self.machines[mi].boxes[bi];
+                    b.amount = amt * b.cap / cap;
+                    if b.amount < 1e-9 {
+                        b.amount = 0.0;
+                    }
+                    b.fluid = fl;
+                    b.temp = tp;
+                    b.synced = b.amount;
                 }
             }
         }

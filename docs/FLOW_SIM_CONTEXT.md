@@ -76,6 +76,21 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 - Logistic: the game itself as the reference, sampled: logi_x2 (every 2 min) and logi_x3 (every 3 s for 10 min),
   same build as logi_x1 (code b59854a, the replay worktree). At game second 12 all 385 recipes agree; by minute 2
   25 part (grade-1-nickel 58 vs 26: its recycling loop ran twice as fast in the game in minutes 1-4).
+- 20:30-21:10 UTC, **the start of logistic, machine by machine** (logi_t1: the same build at --speed 1, every
+  machine's crafts, status and cell decision recorded every 30 ticks for 100 s by probes/recall_start.lua; the
+  model's --mseries; tools/flow-sim/mseries.py sets them side by side). Three model faults found and fixed:
+  1. **Initial status**: the model started every machine "working"; right after the build the game's stand "no
+     power". A cell reading W=1 at its first run finds its machine not short, switches it off, and from then on
+     (was_on false) it never counts as short again: chains of primed machines slept 15 s and more.
+  2. **Pass-through fluid boxes** (sandbox and both exports): a machine box with an input-output connection is part
+     of its segment (same segment id, filled to the same fraction as the pipes: a nursery's sludge box 14.6 of 800,
+     the pipes 1.83 of 100); only boxes with one-way connections are tanks of their own that fill first. The model
+     had filled such a box from the pipes at once.
+  3. **"Include in crafting" counts the craft's fluid** (sandbox: a chemical plant with 20 petroleum gas in its box
+     and 20 in the craft read 40): the model counted only items, so a loop user (loop keep 2 crafts) read 20 of 40
+     and asked, waking makers 150 ticks early.
+  After these, first switch-ons agree within 30-60 ticks for most machines through the first minute; later the
+  logistic model still parts (water barrels, tar distillation at ~50 s: inserter and belt timing).
 - The spec of the check's scripts: tools/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
   verify.py at commit 24f8fca). It found two faults of the check, both fixed: L1c's overflow ports keyed by a
   boolean (they never opened), and target ports turning into overflow ports for good.
@@ -127,6 +142,11 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   `voided` (Py's voids, by fluid), `relieved`. Probes to set beside them: probes/taken.lua, given.lua, sinks.lua,
   tl.lua (`now.voided` is the relief), rstat.lua and feed.lua (machines of a recipe), cell.lua.
 - `--trace-machine` takes a machine index or its entity id; the trace shows what the cell read and wrote.
+  `--trace-signal SIG`: every cell that puts SIG out in the first 3000 ticks. `--where ITEM`, `--belt ID`,
+  `--dump --dump-all` (every inserter). `--series N` (crafts by recipe every N s; series.py against a game sampled
+  by probes/pf.lua), `--mseries N` (every machine every N ticks for 6000 ticks; mseries.py against
+  probes/recall_start.lua injected right after a --speed 1 build). A recorder for a few machines: probes/rec_start.lua.
+- Unit numbers differ between builds of the same layout: compare a game with its own export.
 
 ## Plan
 

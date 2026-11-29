@@ -187,7 +187,8 @@ pub fn load(path: &str, lua_dir: &str) -> World {
         for bx in arr(e.get("boxes")) {
             if let Some(seg) = bx.get("segment").and_then(|x| x.as_i64()) {
                 *seg_cap.entry(seg).or_insert(0.0) += f(&bx, "capacity");
-                if t != "assembling-machine" && t != "furnace" && t != "rocket-silo" {
+                // (a machine box with a segment of its own id is part of that segment: its fluid is the segment's)
+                {
                     if let Some(fl) = bx.get("fluid") {
                         let fid = sg.fluid(s(fl, "name"));
                         let ent = seg_amount.entry(seg).or_insert((None, 0.0, 15.0));
@@ -217,7 +218,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     };
                     let filter = bx.get("filter").and_then(|x| x.as_str()).map(|n| sg.fluid(n));
                     boxes.push((
-                        FBox { kind, cap: f(&bx, "capacity"), filter, fluid: fl, amount: am, temp: tp, links: vec![] },
+                        FBox { kind, cap: f(&bx, "capacity"), filter, fluid: fl, amount: am, temp: tp, links: vec![], member: None, synced: am },
                         arr(bx.get("links")),
                         bx.get("segment").and_then(|x| x.as_i64()),
                     ));
@@ -238,9 +239,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 if progress > 0.0 {
                     if let Some(ri) = recipe {
                         for ing in w.recipes[ri].ingredients.iter() {
-                            if !ing.fluid {
-                                in_craft.push((ing.sig, ing.amount as i64));
-                            }
+                            in_craft.push((ing.sig, if ing.fluid { ing.amount.round() } else { ing.amount } as i64));
                         }
                     }
                 }
@@ -275,7 +274,15 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     include_in_crafting: b(&c, "in_crafting"),
                     working_sig: if b(&c, "read_working") { c.get("working_signal").and_then(|x| sig_key(x)).map(|k| sg.id(&k)) } else { None },
                     finished_sig: if b(&c, "read_finished") { c.get("finished_signal").and_then(|x| sig_key(x)).map(|k| sg.id(&k)) } else { None },
-                    status: Status::Working,
+                    // (the game's status at the export: right after the build nothing works yet, "no power" for most;
+                    // a machine read as working at its cell's first run is no machine short of anything, and the
+                    // cell, finding no reason to run it, switched it off for good: logistic's chains of primed
+                    // machines slept 15 s and more where the game's started at once)
+                    status: match e.get("status").and_then(|x| x.as_u64()) {
+                        Some(1) => Status::Working,
+                        Some(61) => Status::Disabled,
+                        _ => Status::NoIngredients,
+                    },
                     status_ticks: [0.0; 8],
                     is_furnace: t == "furnace",
                     bbox: {
@@ -513,9 +520,10 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     for (mi, boxes) in links.iter().enumerate() {
         for (bi, (ls, own)) in boxes.iter().enumerate() {
             let mut out = vec![];
+            let mut member = None;
             if let Some(o) = own {
                 if let Some(&si) = seg_ix.get(o) {
-                    out.push(FLink::Segment(si));
+                    member = Some(si);
                 }
             }
             for l in ls {
@@ -527,7 +535,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 }
                 if let Some(sid) = l.get("segment").and_then(|x| x.as_i64()) {
                     if let Some(&si) = seg_ix.get(&sid) {
-                        if !out.iter().any(|x| matches!(x, FLink::Segment(y) if *y == si)) {
+                        if member != Some(si) && !out.iter().any(|x| matches!(x, FLink::Segment(y) if *y == si)) {
                             out.push(FLink::Segment(si));
                         }
                     }
@@ -538,6 +546,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 }
             }
             w.machines[mi].boxes[bi].links = out;
+            w.machines[mi].boxes[bi].member = member;
         }
     }
     for (own, to, thr) in w.valve_raw.clone() {

@@ -112,6 +112,9 @@ fn main() {
     }
     w.target_items = targets.clone();
     let mut cells = cells::Cells::new(&mut w, &programs);
+    if let Some(i) = args.iter().position(|a| a == "--trace-signal") {
+        cells.trace_sig = args.get(i + 1).cloned();
+    }
     if let Some(i) = args.iter().position(|a| a == "--trace-machine") {
         // the combinator of machine index N: the cell whose red network is the machine's
         // (a machine's index, or its entity id in the model)
@@ -156,7 +159,27 @@ fn main() {
     let series_every: Option<u64> = args.iter().position(|a| a == "--series").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<u64>().ok()).map(|x| x * 60);
     let mut series: Vec<serde_json::Value> = vec![];
     let mut next_series = series_every.map(|e| t0 + e).unwrap_or(u64::MAX);
+    // (--mseries N: every machine's crafts, status and its cell's decision every N ticks, for the first 6000 ticks:
+    // tools/flow-sim/mseries.py against the game's recall_start.lua)
+    let mseries_every: Option<u64> = args.iter().position(|a| a == "--mseries").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<u64>().ok());
+    let mut mseries: Vec<String> = vec![];
+    let mut next_ms = mseries_every.map(|e| t0 + e).unwrap_or(u64::MAX);
+    let cell_of_machine: Vec<Option<usize>> = w.machines.iter().map(|m| {
+        cells.rt.iter().position(|c| m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow"))
+    }).collect();
     while w.tick < end {
+        if w.tick >= next_ms && w.tick <= t0 + 6000 {
+            let mut row = vec![format!("{}", w.tick - t0)];
+            for (mi, m) in w.machines.iter().enumerate() {
+                let on = match cell_of_machine[mi] {
+                    Some(ci) => if cells.mem_bool(ci, "on").unwrap_or(false) { "1" } else { "0" },
+                    None => "-",
+                };
+                row.push(format!("{}:{}:{}:{}", m.id, m.finished, m.status.name(), on));
+            }
+            mseries.push(row.join(" "));
+            next_ms += mseries_every.unwrap();
+        }
         if w.tick >= next_series {
             let mut pf = serde_json::Map::new();
             for m in w.machines.iter() {
@@ -353,6 +376,7 @@ fn main() {
     out.insert("by_hour".into(), serde_json::json!(by_hour));
     out.insert("timeline".into(), serde_json::Value::Array(timeline));
     out.insert("series".into(), serde_json::Value::Array(series));
+    out.insert("mseries".into(), serde_json::json!(mseries));
     {
         // (crafts by recipe at the end of the run, from the start: to set beside a live game at any hour)
         let mut pf = serde_json::Map::new();
