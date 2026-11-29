@@ -125,7 +125,17 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-11-29 15:50 UTC (phase 2; the campaign ends 2026-12-06 19:00 UTC):
+As of 2026-11-29 22:00 UTC (phase 2, with the flow simulator; the campaign ends 2026-12-06 19:00 UTC):
+
+- **The flow simulator** (tools/flow-sim, memory docs/FLOW_SIM_CONTEXT.md) agrees with the game on every replayed
+  past run (10 of 10 verdicts) and tracks logistic L1c by hour. Use it first: `verify.py <run> <flags>
+  --export-only` (minutes), then `flow-sim <model> --hours 12 --chain` (15-40 min), the game only to confirm.
+- Running now: logi_x1 (logistic L1c, the 18:15 code, 4 h; on plan at hour 3: the first fair logistic pass if it
+  holds), logi_x3 (the same build, sampled), the model on py2_s1, chem_s1, py3_s1 (current code, L1c, 12 h).
+- Next: for each of py-2, chemical, py-3: read the model's verdict and chain; fix what it shows (flow program or the
+  check's builder); re-export and re-run the model; confirm a model pass in the game.
+
+As of 2026-11-29 15:50 UTC:
 
 - **Results** (fairest pass): automation L0, military L0, py-1 L1 (and L1c), logistic L2s, py-2 L2s, chemical L5,
   py-3 L5. Production and py-4 laid out in blocks, not stitched; utility and space stopped. Phase 1's last runs:
