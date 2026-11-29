@@ -6019,7 +6019,7 @@ function flow_sim_export(path)
   if not run or not run.machines or not run.machines[1] then return "no run" end
   local surface = run.machines[1].e.surface
   local W = defines.wire_connector_id
-  local out = { version = 1, tick = game.tick, phase = run.phase, measure_from = run.measure_from, entities = {}, recipes = {}, items = {}, fluids = {} }
+  local out = { version = 1, tick = game.tick, t0 = run.t0, warmup = run.warmup, measure = run.measure, phase = run.phase, entities = {}, recipes = {}, items = {}, fluids = {} }
   local need_recipe, need_item = {}, {}
   local function sig(s) if not s then return nil end return { type = s.type or "item", name = s.name } end
   local function cond(c)
