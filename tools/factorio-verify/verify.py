@@ -270,6 +270,16 @@ def run_game(args, bp, params, enabled, have):
         b = started["build"]
         print(f"built {b['revived']} of {b['ghosts']} entities, {started['machines']} machines, "
               f"{b['power_networks']} power networks; running {params['warmup_s']} s warm-up + {params['measure_s']} s measuring", flush=True)
+        if params.get("export_model"):
+            # The flow simulator's model (tools/flow-sim), written by the game right after the build.
+            exp = os.path.join(user, "script-output", "flow-sim-model.json")
+            if os.path.exists(exp):
+                shutil.copy(exp, params["export_model"])
+                print(f"flow-sim model written to {params['export_model']} ({os.path.getsize(exp):,} bytes)", flush=True)
+            else:
+                print("the flow-sim model was not written: " + str(started.get("export_result")), flush=True)
+            if getattr(args, "export_only", False):
+                return None
         if params.get("export_built"):
             built = os.path.join(user, "script-output", "factorio-optimizer-built.txt")
             if os.path.exists(built):
@@ -908,6 +918,11 @@ def main():
                     help="loop starters as one delivery: each machine taking a starter item starts with N crafts' "
                          "worth of it (a stack at most) and gets nothing afterwards; fluids start with a full box "
                          "(--prime-full). In place of topping up for hours whichever machine stands short")
+    ap.add_argument("--export-model", default=None, metavar="FILE",
+                    help="write the flow simulator's model of the factory as built (tools/flow-sim) to FILE right after the "
+                         "build, then run as usual")
+    ap.add_argument("--export-only", action="store_true",
+                    help="with or without --export-model: write the model (to <out>/flow_sim_model.json unless given) and stop")
     ap.add_argument("--export-built", default=None, metavar="FILE",
                     help="write the test copy as built in the game to FILE as a blueprint string, with the overflow exits "
                          "(--relief-exits) and fluid voids (--real-voids) the check made from real parts; "
@@ -1713,6 +1728,8 @@ def main():
         print(f"seed-kit: starters once, {args.seed_kit:g} crafts' worth at each machine that takes one")
     if args.export_built:
         params["export_built"] = os.path.abspath(args.export_built)
+    if getattr(args, "export_model", None) or getattr(args, "export_only", False):
+        params["export_model"] = os.path.abspath(args.export_model or os.path.join(out or ".", "flow_sim_model.json"))
     if args.seed_stop is not None and not args.seed_kit:
         params["seed_stop"] = args.seed_stop
         print(f"seed-stop: loop starters only in the first {args.seed_stop:g} game seconds")
@@ -1721,6 +1738,8 @@ def main():
         print("bootstrap: starved loops get their carriers from the check, as from a player")
     params = {k: v for k, v in params.items() if v is not None}
     report = run_game(args, bp, params, enabled, have)
+    if report is None:  # --export-only
+        sys.exit(0)
     report["mods"] = enabled
     if out:
         with open(os.path.join(out, "verify_report.json"), "w") as f:

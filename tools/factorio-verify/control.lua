@@ -2265,9 +2265,14 @@ local function start(params)
   run.t0 = game.tick
   run.phase = "warmup"
   storage.run = run
+  -- params.export_model: the flow simulator's model of the factory as built (tools/flow-sim), right away.
+  if params.export_model then
+    local ok, msg = pcall(flow_sim_export, "flow-sim-model.json")
+    run.export_result = ok and msg or ("failed: " .. tostring(msg))
+  end
   game.speed = speed
   return {
-    phase = run.phase, machines = #run.machines, inserters = #run.inserters, belts = #run.belts, sources = #run.sources,
+    phase = run.phase, machines = #run.machines, inserters = #run.inserters, belts = #run.belts, sources = #run.sources, export_result = run.export_result,
     sinks = #run.sinks, drains = #run.drains, build = { revived = revived, failed = failed, ghosts = entity_ghosts, tiles = tiles,
     power_networks = networks, power_networks_unwired = unwired, modules_inserted = modules }, warnings = warnings,
   }
@@ -6003,6 +6008,252 @@ script.on_event(defines.events.on_tick, function()
     if t >= run.measure then finish(run) end
   end
 end)
+
+-- The flow simulator's model (tools/flow-sim): the factory as built and as it stands now, every entity on the run's
+-- surface with what the simulator needs of it (recipes, speeds, inventories, belts and their contents with positions,
+-- fluid boxes and segments, circuit connections and settings, flow combinators' programs), plus the check's own
+-- records (sources, sinks, the run's params). Written to script-output/<path> as JSON. Called after the build with
+-- params.export_model, or live from a probe (tools/flow-sim/export_live.py): flow_sim_export("flow-sim-live.json").
+function flow_sim_export(path)
+  local run = storage.run
+  if not run or not run.machines or not run.machines[1] then return "no run" end
+  local surface = run.machines[1].e.surface
+  local W = defines.wire_connector_id
+  local out = { version = 1, tick = game.tick, phase = run.phase, measure_from = run.measure_from, entities = {}, recipes = {}, items = {}, fluids = {} }
+  local need_recipe, need_item = {}, {}
+  local function sig(s) if not s then return nil end return { type = s.type or "item", name = s.name } end
+  local function cond(c)
+    if not c then return nil end
+    return { first = sig(c.first_signal), second = sig(c.second_signal), constant = c.constant, comparator = c.comparator }
+  end
+  local function try(f) local ok, v = pcall(f); if ok then return v end end
+  local function contents(inv)
+    if not (inv and inv.valid) then return nil end
+    local t = {}
+    for _, it in pairs(inv.get_contents()) do t[it.name] = (t[it.name] or 0) + it.count; need_item[it.name] = true end
+    return t
+  end
+  local CONNS = { "circuit_red", "circuit_green", "combinator_input_red", "combinator_input_green", "combinator_output_red", "combinator_output_green" }
+  local function nets(e)
+    local t, any = {}, false
+    for _, c in pairs(CONNS) do
+      local id = W[c]
+      local n = id and try(function() local cn = e.get_circuit_network(id); return cn and cn.network_id end)
+      if n then t[c] = n; any = true end
+    end
+    return any and t or nil
+  end
+  -- the check's own records, by unit number
+  local mrec, srcs, sinks = {}, {}, {}
+  for _, m in pairs(run.machines) do if m.e.valid then mrec[m.e.unit_number] = m end end
+  for _, s in pairs(run.sources or {}) do
+    if s.chest and s.chest.valid then
+      local keep = {}
+      for _, k in pairs(s.keep or {}) do keep[#keep + 1] = { name = k.name, count = k.count }; need_item[k.name] = true end
+      srcs[#srcs + 1] = { chest = s.chest.unit_number, loader = s.loader and s.loader.valid and s.loader.unit_number or nil, keep = keep, rate = s.rate }
+    end
+  end
+  for _, s in pairs(run.sinks or {}) do
+    if s.chest and s.chest.valid then
+      sinks[#sinks + 1] = { chest = s.chest.unit_number, gate = s.gate and s.gate.valid and s.gate.unit_number or nil,
+        belt = s.belt and s.belt.valid and s.belt.unit_number or nil, loader = s.loader and s.loader.valid and s.loader.unit_number or nil,
+        overflow = s.overflow or nil, mixed = s.mixed or nil, ["local"] = s["local"] or nil, pos = s.pos }
+    end
+  end
+  out.sources, out.sinks = srcs, sinks
+  for _, e in pairs(surface.find_entities_filtered {}) do
+    if e.valid and e.unit_number and e.type ~= "character" then
+      local t = e.type
+      local x = { id = e.unit_number, name = e.name, type = t, pos = { e.position.x, e.position.y }, dir = e.direction, nets = nets(e) }
+      local cb = try(function() return e.get_control_behavior() end)
+      if cb then
+        local c = {}
+        c.enable = try(function() return cb.circuit_enable_disable end) or nil
+        if c.enable then c.condition = try(function() return cond(cb.circuit_condition) end) end
+        c.read_contents = try(function() return cb.circuit_read_contents end) or try(function() return cb.read_contents end) or nil
+        c.read_mode = try(function() return cb.read_contents_mode end)
+        c.in_crafting = try(function() return cb.include_in_crafting end)
+        c.read_working = try(function() return cb.circuit_read_working end) or nil
+        if c.read_working then c.working_signal = try(function() return sig(cb.circuit_working_signal) end) end
+        c.read_finished = try(function() return cb.circuit_read_recipe_finished end) or nil
+        if c.read_finished then c.finished_signal = try(function() return sig(cb.circuit_recipe_finished_signal) end) end
+        c.read_hand = try(function() return cb.circuit_read_hand_contents end) or nil
+        if c.read_hand then c.hand_mode = try(function() return cb.circuit_hand_read_mode end) end
+        c.set_filters = try(function() return cb.circuit_set_filters end) or nil
+        if t == "decider-combinator" or t == "arithmetic-combinator" then
+          c.parameters = try(function()
+            local p = cb.parameters
+            if t == "decider-combinator" then
+              local cs, os = {}, {}
+              for _, q in pairs(p.conditions or {}) do
+                cs[#cs + 1] = { first = sig(q.first_signal), second = sig(q.second_signal), constant = q.constant, comparator = q.comparator,
+                  compare_type = q.compare_type, first_nets = q.first_signal_networks, second_nets = q.second_signal_networks }
+              end
+              for _, o in pairs(p.outputs or {}) do
+                os[#os + 1] = { signal = sig(o.signal), copy = o.copy_count_from_input, constant = o.constant, nets = o.networks }
+              end
+              return { conditions = cs, outputs = os }
+            end
+            return { first = sig(p.first_signal), second = sig(p.second_signal), first_constant = p.first_constant, second_constant = p.second_constant,
+              operation = p.operation, output = sig(p.output_signal), first_nets = p.first_signal_networks, second_nets = p.second_signal_networks }
+          end)
+        elseif t == "constant-combinator" then
+          c.signals = try(function()
+            local s = {}
+            if cb.enabled == false then return s end
+            for _, sec in pairs(cb.sections) do
+              if sec.active ~= false then
+                for _, f in pairs(sec.filters or {}) do
+                  if f.value and f.value.name then s[#s + 1] = { signal = { type = f.value.type or "item", name = f.value.name }, count = f.min or 0 } end
+                end
+              end
+            end
+            return s
+          end)
+        end
+        if next(c) then x.control = c end
+      end
+      x.disabled_by_script = try(function() return e.disabled_by_script end) or nil
+      x.active = try(function() return e.active end)
+      x.status = try(function() return e.status end)
+      if t == "assembling-machine" or t == "furnace" or t == "rocket-silo" then
+        local r = try(function() return e.get_recipe() end)
+        local m = mrec[e.unit_number]
+        local rn = r and r.name or (m and m.plan_recipe)
+        x.recipe = rn
+        x.plan_recipe = m and m.plan_recipe or nil
+        if rn then need_recipe[rn] = true end
+        x.speed = try(function() return e.crafting_speed end)
+        x.productivity = try(function() return e.productivity_bonus end)
+        x.progress = try(function() return e.crafting_progress end)
+        x.bonus_progress = try(function() return e.bonus_progress end)
+        x.finished = try(function() return e.products_finished end)
+        x.input = contents(try(function() return e.get_inventory(defines.inventory.crafter_input) end))
+        x.output = contents(try(function() return e.get_inventory(defines.inventory.crafter_output) end))
+        x.modules = contents(try(function() return e.get_inventory(defines.inventory.crafter_modules) end))
+        x.place_result = try(function() local v = e.prototype.vector_to_place_result; return v and { v[1] or v.x, v[2] or v.y } end)
+        x.drop_position = try(function() return { e.drop_position.x, e.drop_position.y } end)
+        x.flow = m and m.flow or nil
+        x.cell = m and m.cell and m.cell.valid and m.cell.unit_number or nil
+        local b = try(function() return e.burner end)
+        if b then
+          x.burner = { fuel = contents(b.inventory), burnt = contents(b.burnt_result_inventory),
+            burning = try(function() local cb = b.currently_burning; return cb and (type(cb.name) == "string" and cb.name or cb.name.name) end),
+            remaining = b.remaining_burning_fuel, effectivity = try(function() return e.prototype.burner_prototype.effectivity end),
+            categories = try(function() local s = {}; for k in pairs(e.prototype.burner_prototype.fuel_categories) do s[#s + 1] = k end; return s end) }
+          x.energy_usage = try(function() return e.prototype.get_max_energy_usage(e.quality) end) or try(function() return e.prototype.energy_usage end)
+          x.consumption = try(function() return e.consumption_bonus end)
+        end
+      end
+      -- fluid boxes (machines, pipes, pumps, valves, tanks, voids)
+      local nf = try(function() return e.fluids_count end) or 0
+      if nf > 0 then
+        local boxes = {}
+        for i = 1, nf do
+          local proto = try(function() local p = e.get_fluid_box_prototype(i); if p and p.index == nil and p[1] then p = p[1] end; return p end)
+          local f = try(function() return e.get_fluid(i) end)
+          local flt = try(function() return e.get_fluid_filter(i) end)
+          if f then need_item["fluid:" .. f.name] = true end
+          boxes[#boxes + 1] = { i = i, segment = try(function() return e.has_fluid_segment(i) and e.get_fluid_segment_id(i) or nil end),
+            capacity = try(function() return e.get_fluid_capacity(i) end), kind = proto and proto.production_type or nil,
+            filter = flt and flt.name or nil, fluid = f and { name = f.name, amount = f.amount, temperature = f.temperature } or nil }
+        end
+        x.boxes = boxes
+      end
+      if t == "infinity-pipe" then x.infinity = try(function() local f = e.get_infinity_pipe_filter(); return f and { name = f.name, mode = f.mode, percentage = f.percentage, temperature = f.temperature } end) end
+      if t == "valve" then x.valve = try(function() return { threshold = e.prototype.valve_threshold or e.valve_threshold_override, mode = e.prototype.valve_mode } end) end
+      if t == "inserter" then
+        x.pickup_pos = { e.pickup_position.x, e.pickup_position.y }
+        x.drop_pos = { e.drop_position.x, e.drop_position.y }
+        x.pickup = try(function() return e.pickup_target and e.pickup_target.unit_number end)
+        x.drop = try(function() return e.drop_target and e.drop_target.unit_number end)
+        x.stack = try(function() return e.inserter_target_pickup_count end)
+        x.rotation = try(function() return e.prototype.get_inserter_rotation_speed(e.quality) end) or try(function() return e.prototype.inserter_rotation_speed end)
+        x.extension = try(function() return e.prototype.get_inserter_extension_speed(e.quality) end) or try(function() return e.prototype.inserter_extension_speed end)
+        x.use_filters = try(function() return e.use_filters end)
+        x.filter_mode = try(function() return e.inserter_filter_mode end)
+        x.filters = try(function()
+          local fs = {}
+          for k = 1, e.filter_slot_count do local f = e.get_filter(k); if f then fs[#fs + 1] = type(f) == "table" and f.name or f end end
+          return fs
+        end)
+        x.hand = try(function() local h = e.held_stack; return h.valid_for_read and { name = h.name, count = h.count } or nil end)
+        x.drop_chest_only = nil
+      end
+      if t == "transport-belt" or t == "underground-belt" or t == "splitter" or t == "loader" or t == "loader-1x1" or t == "linked-belt" then
+        x.belt_speed = try(function() return e.prototype.belt_speed end)
+        x.ug = t == "underground-belt" and e.belt_to_ground_type or nil
+        x.ug_pair = t == "underground-belt" and (try(function() return e.underground_belt_neighbour and e.underground_belt_neighbour.unit_number end)
+          or try(function() return e.neighbours and e.neighbours.unit_number end)) or nil
+        x.outputs = try(function() local o = {}; for _, b in pairs(e.belt_neighbours.outputs) do o[#o + 1] = b.unit_number end; return o end)
+        x.inputs = try(function() local o = {}; for _, b in pairs(e.belt_neighbours.inputs) do o[#o + 1] = b.unit_number end; return o end)
+        x.lanes = {}
+        for l = 1, (try(function() return e.get_max_transport_line_index() end) or 0) do
+          local tl = e.get_transport_line(l)
+          local items = {}
+          for _, d in pairs(try(function() return tl.get_detailed_contents() end) or {}) do
+            items[#items + 1] = { d.stack.name, d.stack.count, d.position }
+            need_item[d.stack.name] = true
+          end
+          x.lanes[l] = { length = try(function() return tl.line_length end), items = items }
+        end
+        if t == "splitter" then
+          x.splitter = { input = try(function() return e.splitter_input_priority end), output = try(function() return e.splitter_output_priority end),
+            filter = try(function() local f = e.splitter_filter; return f and (type(f) == "table" and f.name or f) end) }
+        end
+        if t == "loader" or t == "loader-1x1" then
+          x.loader_type = e.loader_type
+          x.container = try(function() return e.loader_container and e.loader_container.unit_number end)
+        end
+      end
+      if t == "container" or t == "infinity-container" or t == "logistic-container" then
+        x.contents = contents(try(function() return e.get_inventory(defines.inventory.chest) end))
+        x.slots = try(function() return #e.get_inventory(defines.inventory.chest) end)
+      end
+      if e.name == "flow-combinator" and remote.interfaces["flow-combinator"] then
+        local g = remote.call("flow-combinator", "get", e.unit_number)
+        if g then x.flow_cfg = g.cfg; x.flow_mem = g.mem; x.flow_count = g.count; x.flow_out = { red = g.red, green = g.green } end
+      end
+      if t == "electric-pole" then x.pole = true end
+      out.entities[#out.entities + 1] = x
+    end
+  end
+  -- recipes and items referenced
+  for _, x in pairs(out.entities) do if x.flow_cfg then end end
+  for rn in pairs(need_recipe) do
+    local r = prototypes.recipe[rn]
+    if r then
+      local ings, prods = {}, {}
+      for _, i in pairs(r.ingredients) do
+        ings[#ings + 1] = { type = i.type, name = i.name, amount = i.amount, min_temp = i.minimum_temperature, max_temp = i.maximum_temperature }
+        if i.type == "item" then need_item[i.name] = true end
+      end
+      for _, p in pairs(r.products) do
+        prods[#prods + 1] = { type = p.type, name = p.name, amount = p.amount, amount_min = p.amount_min, amount_max = p.amount_max,
+          probability = p.probability, extra_fraction = p.extra_count_fraction, temperature = p.temperature,
+          ignored_by_productivity = p.ignored_by_productivity }
+        if p.type == "item" then need_item[p.name] = true end
+      end
+      out.recipes[rn] = { energy = r.energy, category = r.category, ingredients = ings, products = prods,
+        max_productivity = try(function() return r.maximum_productivity end) }
+    end
+  end
+  for n in pairs(need_item) do
+    if n:sub(1, 6) ~= "fluid:" then
+      local it = prototypes.item[n]
+      if it then
+        out.items[n] = { stack = it.stack_size, fuel = it.fuel_value or 0, burnt = it.burnt_result and it.burnt_result.name or nil, category = it.fuel_category }
+      end
+    end
+  end
+  -- the run's params, without the blueprint
+  local p = {}
+  for k, v in pairs(run.params) do if type(v) ~= "string" or #v < 2000 then p[k] = v end end
+  out.params = p
+  local json = helpers.table_to_json(out)
+  helpers.write_file(path, json, false, 0)
+  return "wrote " .. path .. " (" .. #out.entities .. " entities, " .. #json .. " bytes)"
+end
 
 commands.add_command("verify_clear", "Forget any blueprint pieces sent so far.", function()
   storage.buf = {}
