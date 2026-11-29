@@ -101,6 +101,8 @@ pub struct World {
     pub fluid_default: HashMap<Sig, f64>,
     /// Each segment's input boxes in creation order (machine id), for the split of its fluid.
     pub seg_inputs: Option<Vec<Vec<(usize, usize)>>>,
+    /// What the loader could not resolve (diagnostics): (entity id, what).
+    pub unresolved: Vec<(u64, String)>,
     pub carrier_base: Vec<Sig>,
     pub demand_of: HashMap<(String, Sig), f64>,
     pub cshort: HashMap<(usize, Sig), u64>,

@@ -576,16 +576,55 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     // Inserters' targets and drop lanes.
     let tg = std::mem::take(&mut w.ins_targets);
     for (ii, (pk, dr)) in tg.iter().enumerate() {
-        let res = |id: Option<u64>| -> Target {
+        // (An inserter at a splitter: the model's splitter has no tile of its own, so its half under the inserter's
+        // hand is the belt that feeds that half (a pickup: items wait there for the splitter) or the belt it feeds
+        // (a drop). Chemical science's stainless smelter took fecr alloy from a splitter at a belt's end and in the
+        // model never got any.)
+        let at_splitter = |sid: u64, hand: (f64, f64), pickup: bool| -> Target {
+            let e = match by_id.get(&sid) {
+                Some(e) => e,
+                None => return Target::None,
+            };
+            let d = dir_vec(e.get("dir").and_then(|x| x.as_u64()).unwrap_or(0) as u32);
+            let c = pos(e);
+            let side_of = |p: (f64, f64)| (d.0 * (p.1 - c.1) - d.1 * (p.0 - c.0)) < 0.0;
+            let want = side_of(hand);
+            let firsts = if pickup { ["inputs", "outputs"] } else { ["outputs", "inputs"] };
+            let mut any = None;
+            for key in firsts.iter() {
+                for o in arr(e.get(*key)).iter().filter_map(|x| x.as_u64()) {
+                    if let Some(&ob) = belt_of.get(&o) {
+                        if side_of(w.belts.ents[ob].pos) == want {
+                            return Target::Belt(ob);
+                        }
+                        any.get_or_insert(ob);
+                    }
+                }
+                if let Some(ob) = any {
+                    return Target::Belt(ob);
+                }
+            }
+            Target::None
+        };
+        let (pp, dp) = (w.inserters[ii].pickup_pos, w.inserters[ii].drop_pos);
+        let res = |id: Option<u64>, hand: (f64, f64), pickup: bool| -> Target {
             match id {
                 Some(i) if machine_of.contains_key(&i) => Target::Machine(machine_of[&i]),
                 Some(i) if belt_of.contains_key(&i) => Target::Belt(belt_of[&i]),
                 Some(i) if cont_of.contains_key(&i) => Target::Container(cont_of[&i]),
+                Some(i) if splitter_of.contains_key(&i) => at_splitter(i, hand, pickup),
                 _ => Target::None,
             }
         };
-        w.inserters[ii].pickup = res(*pk);
-        w.inserters[ii].drop = res(*dr);
+        w.inserters[ii].pickup = res(*pk, pp, true);
+        w.inserters[ii].drop = res(*dr, dp, false);
+        for (k, t, tid) in [("pickup", &w.inserters[ii].pickup, pk), ("drop", &w.inserters[ii].drop, dr)] {
+            if *t == Target::None {
+                let what = tid.and_then(|i| by_id.get(&i)).map(|e| format!("{} {}", s(e, "type"), s(e, "name"))).unwrap_or_else(|| "nothing there".into());
+                let iid = w.inserters[ii].id;
+                w.unresolved.push((iid, format!("inserter {}: {}", k, what)));
+            }
+        }
         if let Target::Belt(bi) = w.inserters[ii].drop {
             let be = &w.belts.ents[bi];
             let d = dir_vec(be.dir);

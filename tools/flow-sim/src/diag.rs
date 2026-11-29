@@ -99,6 +99,18 @@ impl Diag {
         let name = |s: Sig| w.sig.bare(s).to_string();
         let rname = |m: &Machine| m.recipe.map(|r| w.recipes[r].name.clone()).unwrap_or_else(|| "-".into());
 
+        // 0. what the model could not resolve from the export
+        let _ = writeln!(out, "== model gaps (what the loader could not resolve)");
+        let mut gaps: HashMap<String, Vec<u64>> = HashMap::new();
+        for (id, what) in w.unresolved.iter() {
+            gaps.entry(what.clone()).or_default().push(*id);
+        }
+        let mut gv: Vec<(&String, &Vec<u64>)> = gaps.iter().collect();
+        gv.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+        for (what, ids) in gv.iter().take(20) {
+            let _ = writeln!(out, "  {} x{} (e.g. #{:?})", what, ids.len(), &ids[..ids.len().min(4)]);
+        }
+        js.insert("gaps".into(), serde_json::json!(gv.iter().map(|(k, v)| serde_json::json!({"what": k, "ids": v})).collect::<Vec<_>>()));
         // 1. machines mostly not working, and why their cells decided so
         let mut cell_of: HashMap<usize, usize> = HashMap::new();
         for (ci, c) in cells.rt.iter().enumerate() {
