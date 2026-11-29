@@ -523,3 +523,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (a 12-game-hour run takes about 8.6 h): **py2_L2g** (py-2 at L2, py2_L2f's settings, a second sample) now, and
   **logi_L2m** (logistic at L2, logi_L2k's settings: its port was at 100%, it failed only the end rule) when
   chem_L2sf ends. chem_L2sj and chem_L2sk go on.
+- 08:35 UTC: **chem_L2sf FAIL at 86.7%** of plan (66 pack crafts by hour 12, 16 in the last 3 hours of 18.4
+  planned): chem_L2se's settings again, the same result (86.0% there). **logi_L2m** takes its slot (done about 17:10).
+  chem_L2sj 16 of 20 and chem_L2sk 18 of 20 by hour 3.3; py2_L2g 14 of 9 by 2.2.
