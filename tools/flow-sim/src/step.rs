@@ -618,6 +618,7 @@ impl World {
         for &ii in order.iter() {
             self.inserters[ii].pulse_now = None;
             if self.inserters[ii].disabled_cb || self.inserters[ii].disabled_by_script {
+                self.inserters[ii].t_off += dt;
                 continue;
             }
             let mut left = dt;
@@ -660,6 +661,12 @@ impl World {
                         }
                     }
                 }
+            }
+            let ins = &mut self.inserters[ii];
+            ins.t_swing += dt - left;
+            match ins.phase {
+                InsPhase::Drop => ins.t_drop += left,
+                _ => ins.t_ready += left,
             }
         }
     }

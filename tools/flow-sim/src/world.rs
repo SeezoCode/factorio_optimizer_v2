@@ -386,6 +386,12 @@ pub struct Inserter {
     /// empty express belt took 106 ticks a swing, 6.77 items/s; a fast inserter's 3 went at once). Its credit.
     pub bulk: bool,
     pub drop_credit: f64,
+    /// Ticks spent: waiting to pick (nothing it may take), swinging, waiting to drop (the target took nothing),
+    /// switched off (for --diagnose: an inserter swinging all the time beside a starved machine is too slow).
+    pub t_ready: f64,
+    pub t_swing: f64,
+    pub t_drop: f64,
+    pub t_off: f64,
 }
 
 #[derive(Clone, Debug)]

@@ -242,6 +242,64 @@ impl Diag {
         }
         js.insert("idle".into(), serde_json::Value::Array(jidle));
 
+        // 1a. inserter-bound: a machine starved (or standing full) a good share of the time while the inserters
+        // bringing (or taking) its items swing nearly all the time: too few or too slow inserters, a layout fault;
+        // while they mostly wait to pick, the supply is short instead (upstream), and while they wait to drop, the
+        // belt past them is full.
+        let _ = writeln!(out, "== inserter-bound machines (starved or full 10%+ of the time, its inserters swinging 85%+)");
+        let share = |i: &Inserter| -> (f64, f64, f64) {
+            let t = (i.t_ready + i.t_swing + i.t_drop + i.t_off).max(1e-9);
+            (i.t_swing / t, i.t_ready / t, i.t_drop / t)
+        };
+        let mut ins_in: HashMap<usize, Vec<usize>> = HashMap::new();
+        let mut ins_out: HashMap<usize, Vec<usize>> = HashMap::new();
+        for (ii, i) in w.inserters.iter().enumerate() {
+            if let Target::Machine(m) = i.drop {
+                ins_in.entry(m).or_default().push(ii);
+            }
+            if let Target::Machine(m) = i.pickup {
+                ins_out.entry(m).or_default().push(ii);
+            }
+        }
+        let mut jib = vec![];
+        let mut n_sat = 0;
+        for i in w.inserters.iter() {
+            if share(i).0 >= 0.95 {
+                n_sat += 1;
+            }
+        }
+        for (mi, m) in w.machines.iter().enumerate() {
+            if m.plan_crafts.unwrap_or(0.0) <= 0.0 {
+                continue;
+            }
+            let tot: f64 = m.status_ticks.iter().sum::<f64>().max(1e-9);
+            let starve = m.status_ticks[Status::NoIngredients.index()] / tot;
+            let full = m.status_ticks[Status::FullOutput.index()] / tot;
+            for (side, frac, list) in [("in", starve, ins_in.get(&mi)), ("out", full, ins_out.get(&mi))] {
+                let list = match list {
+                    Some(l) if frac >= 0.1 => l,
+                    _ => continue,
+                };
+                let busy: Vec<&usize> = list.iter().filter(|&&ii| share(&w.inserters[ii]).0 >= 0.85).collect();
+                if busy.is_empty() {
+                    continue;
+                }
+                let desc: Vec<String> = busy
+                    .iter()
+                    .map(|&&ii| {
+                        let i = &w.inserters[ii];
+                        let (sw, rd, dr) = share(i);
+                        format!("#{} swing {:.0}% wait-pick {:.0}% wait-drop {:.0}% moved {} (hand {}, {:.0} ticks a half turn)", i.id, 100.0 * sw, 100.0 * rd, 100.0 * dr, i.picked, i.stack, i.half)
+                    })
+                    .collect();
+                let what = if side == "in" { "starved" } else { "full" };
+                let _ = writeln!(out, "  #{} [{}] {} {:.0}%: {} of its {} {} inserters busy: {}", m.id, rname(m), what, 100.0 * frac, busy.len(), list.len(), side, desc.join("; "));
+                jib.push(serde_json::json!({"id": m.id, "recipe": rname(m), "side": side, "share": frac, "busy": busy.len(), "of": list.len()}));
+            }
+        }
+        let _ = writeln!(out, "  ({} inserters in the factory swing 95%+ of the time)", n_sat);
+        js.insert("inserter_bound".into(), serde_json::Value::Array(jib));
+
         // 1b. stalls: machines planned to craft that stopped more than an hour before the end, earliest first (the
         // first link of a chain or loop to fail is at the top)
         let _ = writeln!(out, "== stalled: last craft over an hour before the end, earliest first");
