@@ -506,3 +506,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   breeder short of filtration media, pure sand, sand; the sand comes as a by-product of nickel and copper ore
   crushing, and the mod holds grade-1 nickel off. logi_L2l (L2 + kit through the run) 25 of 16 by 2.6; chem_L2sf 13 of
   12 by 2.0; py3_L2sc 9 of 32 by 1.3.
+- 01:10 UTC: py2_L2f (L2, no starters) stood from hour 6 (30 of 32 by 7.8): py-2 stays at L2s. py3_L2sc (L2s + kit
+  through the run) 14 of 56 by 2.3: py-3 stays at L5. Both stopped. chem_L2sf 22 of 19 by 3.2 (8 in hour 3); logi_L2l
+  29 of 26 by 4.2, stood in hours 4 and 5 (kept a while). Queued **chem_L2sg, chem_L2sh**: two more samples of
+  chemical's best setting, its one chance left of a pass below L5 before the deadline.
