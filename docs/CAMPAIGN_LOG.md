@@ -510,3 +510,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   through the run) 14 of 56 by 2.3: py-3 stays at L5. Both stopped. chem_L2sf 22 of 19 by 3.2 (8 in hour 3); logi_L2l
   29 of 26 by 4.2, stood in hours 4 and 5 (kept a while). Queued **chem_L2sg, chem_L2sh**: two more samples of
   chemical's best setting, its one chance left of a pass below L5 before the deadline.
+- 03:00 UTC: logi_L2l (L2 + loop-deep + kit through the run) stood in hours 4 and 6 to 7 (37 of 44 by 7.2): stopped;
+  logistic stays at L2s. A fourth chemical sample, **chem_L2si**, takes the slot. chem_L2sf 33 of 34 by 5.5, chem_L2sg
+  13 of 14 and chem_L2sh 12 of 14 by 2.3.
