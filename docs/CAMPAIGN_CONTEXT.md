@@ -49,6 +49,16 @@ sunday 20:00 to next sunday 6.12 20:00"
   (level L1c); (4) structure fixes where a rule cannot be wired (barrel distribution by plan, loop buffers, planner
   rings); (5) logistic, then py-2, chemical, py-3 at L1; then production and py-4's stitch if time is left.
 
+## Overnight instructions (from the user, 2026-11-29 ~22:40 UTC)
+
+- "okay, i'll leave it to you overnight. if you haven't, build a lot of diagnostic tools in the rust model. i would
+  like to ask you to have at least one game instance running (as a check) and with the remaining 3 threads do
+  whatever you need to. work on fixing the layout issues and improving the layout designer, then continue with the
+  original goal until 6.12"
+- So: **at least one Factorio check running at all times** (a confirmation of what the model says); the other 3
+  cores for the model, its diagnostics, layout fixes and the layout designer (the Kotlin planner/solver), then the
+  sciences at L1 until 2026-12-06 19:00 UTC (report then; delete the three keep-alive triggers).
+
 ## Environment (cloud container, 4 cores, 16 GB, ~60 GB disk allowance)
 
 Set up as in [CLOUD_SETUP.md](CLOUD_SETUP.md); the container is lost when the session ends, so redo it there.
