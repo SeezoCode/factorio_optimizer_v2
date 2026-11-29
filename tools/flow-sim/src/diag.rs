@@ -125,7 +125,11 @@ impl Diag {
                     whys.push(cells.mem_str(*mci, "why").unwrap_or_else(|| "?".into()));
                 }
                 if !heard {
-                    let why = if makers.is_empty() { "no maker on this channel".to_string() } else { whys.join(", ") };
+                    let raw = w.sources.iter().any(|src| src.keep.iter().any(|(k, _)| w.sig.name(*k) == item.as_str()));
+                    if makers.is_empty() && raw {
+                        continue; // (a raw input: the sources bring it, no cell makes it)
+                    }
+                    let why = if makers.is_empty() { "no maker on this channel (a wiring gap?)".to_string() } else { whys.join(", ") };
                     let e = self.unheard.entry((ci, ch.clone())).or_insert((0, item, String::new()));
                     e.0 += 1;
                     e.2 = why;
