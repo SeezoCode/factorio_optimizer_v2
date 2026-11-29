@@ -1440,13 +1440,18 @@ sits (machines, belts, chests); `--trace-machine ID` what a machine's flow combi
 `--trace-seg ID` a fluid segment; `--dump` every machine, segment and inserter. The report has crafts by game hour,
 each recipe against plan, what ports took and sources gave, what was voided, relieved, seeded and handed in.
 
-How close it is (2026-11-29): on Py science 1 at L1c the model's pack crafts by hour are 55, 49, 26, 24, 25 against
-the game's 59, 46, 25, 24, 25, and the raw inputs taken are within 5 to 10%; some farm loops run about twice as
-often as in the game. Logistic science at L1c diverges after the first hour (its cells' decisions differ, and a big
-looped factory amplifies them), so a model's fail there is a lead to check in the game, not a verdict. Machine
-behaviour was measured in a sandbox game where it mattered (tools/flow-combinator/test/sandbox.py): an assembler
-stops taking input once its output holds the insertion limit's crafts (3 gears at 0.667 s a craft, 2 crafts for slow
-recipes), a machine's fluid box fills before its pipes, "read entire belt" covers one transport line. What is known
+How close it is (2026-11-29): every past check run replayed with the code of its day gets the game's verdict, 10
+of 10 (automation and military at L0, L1 and L1c, Py science 1 at L1 and L1c, one of them a fail in both, and
+logistic science at L1c), with 44 to 50 of 50 (Py 1) and 13 of 13 (automation, military) recipes within 30% of the
+game. Py science 1's pack crafts by hour are 58, 48, 24, 25, 24 against the game's 59, 46, 25, 24, 25; logistic
+science's 8, 7, 7 against 10, 8, 9, with 285 of 385 recipes within 30% over three hours. A big looped factory still
+parts from the game in its details within minutes (threshold rules on small amounts), so where the model and the
+game disagree on a new layout, the game decides. Machine behaviour was measured in a sandbox game where it
+mattered (tools/flow-combinator/test/sandbox.py): an assembler stops taking input once its output holds the
+insertion limit's crafts (3 gears at 0.667 s a craft, 2 crafts for slow recipes); a machine's one-way fluid box
+fills before its pipes, a pass-through box is part of the segment; a segment shares fluid among its input boxes by
+the order they were built; "include in crafting" counts the craft's fluid; inserters' swing times and a bulk
+inserter's 6.8 ticks per item onto a belt. What is known
 and open is in `docs/FLOW_SIM_CONTEXT.md`.
 
 ## More layouts

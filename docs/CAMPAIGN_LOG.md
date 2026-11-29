@@ -661,3 +661,17 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
     (probes/pf.lua), set beside the model by tools/flow-sim/series.py.
   - Replays queued (export only, then compare): auto_L1, auto_c1, auto_c2, mil_L0, mil_L1, py1_L1d, py1_c1,
     py1_circ, logi_c1.
+- 20:00-21:30 UTC, the simulator against the game, all past runs and logistic step by step:
+  - Belt throughput (loaders, splitters, side-loads and inserter drops put one item a lane a step) fixed;
+    cells with no reads list (the morning's mod) read every signal. Replays 10 of 10 verdicts as the game's.
+  - Logistic's start recorded in the game (a --speed 1 build, every machine every 30 ticks for 100 s) and set beside
+    the model machine by machine (mseries.py): machines start as "no power" not "working"; a pass-through fluid box
+    is part of its segment; include-in-crafting counts the craft's fluid; bulk inserters let one item onto a belt
+    every 6.8 ticks; a segment shares fluid among its input boxes by build order; inserters in a shuffled order (a
+    barrel maker's 1.5% branch had taken every barrel and the barrel loop died). All measured in the sandbox first.
+  - **Logistic L1c in the model now: 8, 7, 7 pack crafts by hour vs the game's 10, 8, 9; PASS (was 3 packs then
+    none).** 285 of 385 recipes within 30% over three hours.
+  - Found in the flow program by the model: a planned output starved by a sibling inserter never counts as "free",
+    so the share rule never holds the output that is ahead. Harmless in the game here (the game's inserters take
+    turns), but a rule fault.
+  - py2_circ (old 14:43 code, 3.6 of 12 h) and logi_x2 (1 h) stopped to give the machine to this.

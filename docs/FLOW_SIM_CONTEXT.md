@@ -102,6 +102,17 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   - Sensitivity seen: a barreler needing 50 of a 200 batch split four ways got 49.5 in the model and enough in the
     game; it kept asking and its maker made a second craft. Threshold effects like this make a big looped factory
     part from the game within minutes; the totals (crafts in the first 40 s: game 778, model 779) agree.
+- 21:30 UTC, **inserters in a shuffled order** (seeded): the outputs of one machine take its items in turn. With
+  a fixed order a barrel maker's three planned outputs (81%, 17.5%, 1.5%) gave everything to the first, the 1.5%
+  branch to a TBP plant, which filled with 340 barrels and starved the barrel loop; the carrier kit then handed in
+  326 barrels (the game 58). The game split the same maker's barrels 22/68/42. The plan-share rule does not mend
+  that alone: an output that has not moved in 5 s is not "free", so the ahead one is never held (worth fixing in
+  the flow program: starved by a sibling is not "cannot move").
+- **Where the model stands (21:30)**: every replayed past run gets the game's verdict, 10 of 10 (auto_L0, auto_L1,
+  auto_c1, auto_c2, logi_c1, mil_L0, mil_L1, py1_L1d, py1_c1 FAIL in both, py1_circ), most with 44-50 of 50 or 13 of
+  13 recipes within 30%. Logistic L1c (logi_x3 vs the game's logi_x1, same build): pack crafts by hour 8, 7, 7 vs
+  10, 8, 9; 285 of 385 recipes within 30% over three hours. Py-1 (py1_x1): 58, 48, 24, 25, 24 vs 59, 46, 25, 24, 25.
+  Automation (auto_x1): 99.6% vs 99.6%.
 - The spec of the check's scripts: tools/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
   verify.py at commit 24f8fca). It found two faults of the check, both fixed: L1c's overflow ports keyed by a
   boolean (they never opened), and target ports turning into overflow ports for good.
