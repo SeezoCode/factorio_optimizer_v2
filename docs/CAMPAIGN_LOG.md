@@ -566,3 +566,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   coarse loop holds; **89.8% over hours 1 to 3** (FAIL; 33 of 40 recipes over 150% of plan, the pack's chain
   waiting on molten glass for the petri dishes). py1_L1 needed 6 hours to reach its pace, so **py1_circ** (py-1 at
   L1c, 2 h + 10 h) started. (The run name py1_L1c was taken by an older run of 11-27; L1c runs are named *_circ.)
+- 12:15 UTC: logi_c1 (logistic at L1c) at 2 packs by hour 0.8: the iron plate maker at eight times its plan (779
+  crafts in 0.8 h, its users planned for 0.035/s), the iron sticks waiting. The port gates sat at the overflow port's
+  own belt, so the plates filled the stretch past the last user first. Now the gate is the belt just past the last
+  belt an inserter takes from (as the mod's and --flow's gates), walking up from the port. logi_c1 restarted.
+  py1_circ (old gates) 67 packs of 76 by hour 3.1, 24 in hour 2 (25 due an hour).

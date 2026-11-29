@@ -1564,12 +1564,32 @@ local function start(params)
           user_ch[e.unit_number] = list
         end
       end
-      -- The overflow ports: a signal each; the gate belt stands unless it is on.
+      -- The overflow ports: a signal each; the gate belt stands unless it is on. The gate is the belt just past the last
+      -- one an inserter takes from (walking up from the port), so that items queue in front of the users, not in the
+      -- stretch past them to the port (logi_c1: the plate maker at eight times its plan, the belt's end filling, the
+      -- iron sticks waiting).
+      local function gate_for(b)
+        local seen, queue, head, gate, toward = { [b.unit_number] = true }, { { b, nil } }, 1, nil, {}
+        while head <= #queue and head < 3000 do
+          local cur, child = queue[head][1], queue[head][2]
+          head = head + 1
+          if (run.pick_belts or {})[cur.unit_number] or (cur.type == "splitter" and child) then gate = child; break end
+          local ups = (cur.belt_neighbours or {}).inputs or {}
+          if cur.type == "underground-belt" and cur.belt_to_ground_type == "output" and cur.underground_belt_neighbour then ups = { cur.underground_belt_neighbour } end
+          for _, u in pairs(ups) do
+            if u.valid and not seen[u.unit_number] then seen[u.unit_number] = true; toward[u.unit_number] = cur; queue[#queue + 1] = { u, cur } end
+          end
+        end
+        while gate and gate.type ~= "transport-belt" do gate = toward[gate.unit_number] end
+        return (gate and gate.type == "transport-belt") and gate or b
+      end
       local port_of = {}  -- net -> { item -> port key }
       for _, sk in pairs(run.sinks or {}) do
-        local b = sk.overflow and not sk.mixed and sk.gate.valid and sink_belt(sk)
-        local net = b and b.valid and run.net_of[b.unit_number]
-        if net and b.type == "transport-belt" then
+        local b0 = sk.overflow and not sk.mixed and sk.gate.valid and sink_belt(sk)
+        local net = b0 and b0.valid and run.net_of[b0.unit_number]
+        local b = net and gate_for(b0)
+        if net and b and b.type == "transport-belt" then
+          if b ~= b0 then cs.gates_moved = (cs.gates_moved or 0) + 1 end
           local sig = new_signal()
           local ok = pcall(function()
             assert(wire_to_network(b, W.circuit_green, W.circuit_green))
