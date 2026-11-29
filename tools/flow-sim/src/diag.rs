@@ -410,3 +410,54 @@ impl Diag {
         (out, serde_json::Value::Object(js))
     }
 }
+
+/// From the target makers down: what each machine stands short of now, and that item's makers (depth-limited).
+pub fn chain(w: &World, max_depth: usize) -> String {
+    let mut out = String::new();
+    let mut makers: HashMap<Sig, Vec<usize>> = HashMap::new();
+    for (mi, m) in w.machines.iter().enumerate() {
+        if let Some(r) = m.recipe {
+            for p in w.recipes[r].products.iter() {
+                makers.entry(p.sig).or_default().push(mi);
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut stack: Vec<(usize, usize)> = w.machines.iter().enumerate().filter(|(_, m)| m.target).map(|(i, _)| (i, 0)).collect();
+    stack.reverse();
+    while let Some((mi, d)) = stack.pop() {
+        if d > max_depth || !seen.insert(mi) {
+            continue;
+        }
+        let m = &w.machines[mi];
+        let r = match m.recipe {
+            Some(r) => r,
+            None => continue,
+        };
+        let mut short = vec![];
+        for ing in w.recipes[r].ingredients.iter() {
+            let have = if ing.fluid { m.boxes.iter().filter(|b| b.fluid == Some(ing.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, ing.sig) as f64 };
+            if have < ing.amount {
+                short.push((ing.sig, have));
+            }
+        }
+        let fuel = m.burner.as_ref().map(|b| if b.fuel.is_empty() && b.remaining <= 0.0 { " NO FUEL" } else { "" }).unwrap_or("");
+        let _ = writeln!(
+            out,
+            "{}#{} [{}] {:?}{} crafts {} short {:?}",
+            "  ".repeat(d),
+            m.id,
+            w.recipes[r].name,
+            m.status,
+            fuel,
+            m.finished,
+            short.iter().map(|(s, h)| format!("{}={:.0}", w.sig.bare(*s), h)).collect::<Vec<_>>()
+        );
+        for (sg, _) in short.iter().rev() {
+            for &mk in makers.get(sg).map(|v| v.as_slice()).unwrap_or(&[]).iter().rev() {
+                stack.push((mk, d + 1));
+            }
+        }
+    }
+    out
+}

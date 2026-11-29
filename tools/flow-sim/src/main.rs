@@ -164,6 +164,9 @@ fn main() {
     let mut dg = if diagnose { Some(diag::Diag::new(&w)) } else { None };
     let diag_every: u64 = args.iter().position(|a| a == "--diagnose-every").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<f64>().ok()).map(|h| (h * 216000.0) as u64).unwrap_or(216000).max(600);
     let mut next_diag = t0 + diag_every;
+    // (--chain-every H: the target's chain of shortages every H game hours)
+    let chain_every: u64 = args.iter().position(|a| a == "--chain-every").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<f64>().ok()).map(|h| (h * 216000.0) as u64).unwrap_or(u64::MAX / 4).max(600);
+    let mut next_chain = t0.saturating_add(chain_every);
     // (--series N: crafts by recipe every N game seconds, for series.py against a sampled game)
     let series_every: Option<u64> = args.iter().position(|a| a == "--series").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<u64>().ok()).map(|x| x * 60);
     let mut series: Vec<serde_json::Value> = vec![];
@@ -177,6 +180,11 @@ fn main() {
         cells.rt.iter().position(|c| m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow"))
     }).collect();
     while w.tick < end {
+        if w.tick >= next_chain {
+            println!("-- chain at game hour {:.2}", (w.tick - t0) as f64 / 216000.0);
+            print!("{}", diag::chain(&w, 7));
+            next_chain += chain_every;
+        }
         if w.tick >= next_diag {
             if let Some(d) = dg.as_mut() {
                 d.snapshot(&w, (w.tick - t0) as f64 / 216000.0);
@@ -282,39 +290,7 @@ fn main() {
         eprintln!("time: nets {:.1}s, count+conditions {:.1}s, cells {:.1}s, deciders+ports+relief+fluids+machines {:.1}s, inserters {:.1}s, belts {:.1}s", prof[0], prof[1], prof[2], prof[3], prof[4], prof[5]);
     }
     if args.iter().any(|a| a == "--chain") {
-        // from the target makers down: what each stands short of, and that item's makers
-        let mut makers: HashMap<Sig, Vec<usize>> = HashMap::new();
-        for (mi, m) in w.machines.iter().enumerate() {
-            if let Some(r) = m.recipe {
-                for p in w.recipes[r].products.iter() {
-                    makers.entry(p.sig).or_default().push(mi);
-                }
-            }
-        }
-        let mut seen = std::collections::HashSet::new();
-        let mut stack: Vec<(usize, usize)> = w.machines.iter().enumerate().filter(|(_, m)| m.target).map(|(i, _)| (i, 0)).collect();
-        stack.reverse();
-        while let Some((mi, d)) = stack.pop() {
-            if d > 9 || !seen.insert(mi) {
-                continue;
-            }
-            let m = &w.machines[mi];
-            let r = match m.recipe { Some(r) => r, None => continue };
-            let mut short = vec![];
-            for ing in w.recipes[r].ingredients.iter() {
-                let have = if ing.fluid { m.boxes.iter().filter(|b| b.fluid == Some(ing.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, ing.sig) as f64 };
-                if have < ing.amount {
-                    short.push((ing.sig, have));
-                }
-            }
-            let fuel = m.burner.as_ref().map(|b| if b.fuel.is_empty() && b.remaining <= 0.0 { " NO FUEL" } else { "" }).unwrap_or("");
-            println!("{}{} [{}] {:?}{} short {:?}", "  ".repeat(d), mi, w.recipes[r].name, m.status, fuel, short.iter().map(|(s, h)| format!("{}={:.0}", w.sig.bare(*s), h)).collect::<Vec<_>>());
-            for (sg, _) in short.iter().rev() {
-                for &mk in makers.get(sg).map(|v| v.as_slice()).unwrap_or(&[]).iter().rev() {
-                    stack.push((mk, d + 1));
-                }
-            }
-        }
+        print!("{}", diag::chain(&w, 9));
     }
     if let Some(i) = args.iter().position(|a| a == "--where") {
         // where an item is at the end: machines, belts (by path, with the belt entity at each path's end), chests,
