@@ -26,7 +26,8 @@ def cell(r):
         return f"**pass** {r['hours']:g} h"
     if r["verdict"] == "running":
         return f"running, {r['hours']:g} h"
-    return f"stopped{', ' + str(round(r['pct'])) + '%' if r['pct'] is not None else ''}"
+    word = "fail" if r.get("checked") else "stopped"
+    return f"{word}{', ' + str(round(r['pct'])) + '%' if r['pct'] is not None else ''}"
 
 
 def best(runs):

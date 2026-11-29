@@ -65,7 +65,8 @@ def runs_for(layout):
         if prog:
             hours = int(prog[-1][1]) / 3600  # game seconds since the start, warm-up included
         rate = re.search(r"total " + re.escape(layout.rsplit("_", 1)[0]) + r"\s+([\d.]+)\s+planned\s+([\d.]+)\s+([\d.]+)%", txt)
-        r = {"run": d, "verdict": verdict, "hours": round(hours, 1), "pct": float(rate.group(3)) if rate else None}
+        r = {"run": d, "verdict": verdict, "hours": round(hours, 1), "pct": float(rate.group(3)) if rate else None,
+             "checked": bool(re.search(r"^(PASS|FAIL)", txt, re.M))}
         prev = out.get(lvl)
         # a level's shown run: a pass beats a running run beats a fail; within those, the longest
         rank = {"pass": 2, "running": 1, "fail": 0}

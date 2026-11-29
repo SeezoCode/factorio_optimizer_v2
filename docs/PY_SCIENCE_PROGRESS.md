@@ -9,19 +9,72 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 | Science | Machines | Fairest pass | L5 fed | L4 ideal | L3s rules+starters | L2s mod+starters | L1s built+starters | L3 rules | L2 mod | L1 built | L0 plain |
 |---|---:|---|---|---|---|---|---|---|---|---|---|
 | Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | stopped |
-| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | stopped | · | **pass** 10.8 h | stopped | stopped | running, 0 h | stopped | stopped |
+| pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | fail |
+| Logistic science pack | 386 | **L2s mod+starters** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | stopped | stopped | **pass** 10.8 h | · | stopped | running, 4.8 h | stopped | · |
-| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | stopped | stopped | running, 0 h | · | stopped | stopped | stopped | · |
-| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | running, 0 h | · | · | stopped | · | · |
+| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | stopped | fail | · |
+| Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | running, 9.6 h | · | fail | stopped | fail | · |
+| pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | · | · |
 | Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · |
 | pY science pack 4 | 51 blocks laid out; stitch not run (after production) | | · | · | · | · | · | · | · | · | · |
 | Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · |
 | Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-11-28 23:07 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-11-29 06:50 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
+
+## Final report (deadline 2026-11-29 19:00 UTC)
+
+**Where it stands.** Five of the eleven sciences pass with less help than the fed run: automation and military with
+the plain blueprint (L0), Py science 1 with built parts only (L1), logistic and Py science 2 with the factory-flow
+mod and loop starters all along (L2s). Chemical and Py science 3 pass only fed (L5). Production and Py science 4 are
+laid out in blocks but not stitched into one factory. Utility and space were stopped: too big for this machine on
+belts.
+
+| Science | Fairest pass | Best try with less help | What holds it there |
+|---|---|---|---|
+| Automation | L0 plain | (none needed) | |
+| Military | L0 plain | (none needed) | |
+| Py science 1 | L1 built | L0 fails | the moss farm's coarse loop needs a built self-exit |
+| Logistic | L2s mod+starters | L2: 100% at the port, stood from hour 7.8 | the battery chain and the filtration-media / xyhiphoe / fish loop; at L1, the tin cycle and the water barrels |
+| Py science 2 | L2s mod+starters | L2: stood at hour 6 | sand for the fish: a by-product of ore crushing, whose demand the mod does not hear |
+| Chemical | L5 fed | L2s: 86% of plan | nuclear samples, rubber, plastic taken by users far above plan |
+| Py science 3 | L5 fed | L2s: about half of plan | moss, limestone, acrylic, copper plate held off by the mod |
+| Production | not stitched | 24 blocks laid out | the stitch did not converge in about 24 h of fine routing |
+| Py science 4 | not stitched | 51 blocks laid out | its stitch waited on production's |
+| Utility, space | stopped | utility planned in 170 blocks | 2,206 and 4,269 machines: beyond four cores on belts |
+
+**A pass** means the pack reached the port at its planned rate within 5% over the measured window and was still
+being made at the end (crafts in the last three game hours). Help is counted in every pass: the starters, the
+carrier kit and the flags are listed with each science below.
+
+**Changes made to the tools in this campaign** (all on this branch):
+
+- Planner: multi-item inserter whitelists; fluid voids drain any temperature variant.
+- Check, built parts for L1: `--pull-built`, `--self-exit-built`, `--reserve-built`, `--reserve-self`; the pull
+  counts a heated fluid product even where the same fluid is an ingredient (the outlet-gas heat ring).
+- Check and mod: `--loop-deep D` makes long Py loops (four to seven recipe steps) loop items, with users at the
+  nearest distance only, at least half the plan use, and no target maker outside the loop.
+- Check: the carrier kit (barrels, bricks, honeycombs) works without the mod; machines that place results on their
+  own tile get a chest there, emptied into their output every ten ticks (they had been held to about one item a
+  second); "waiting for space in destination" counts as a full output; the relief limit is one craft for them.
+- Levels L3s, L2s and L1s (the level's help plus loop starters all along); the end-of-run rule in the verdict.
+- Tools: the scheduler (`tools/py-campaign/launch.py`), the results table (`progress.py`), the builds page
+  (`builds_page.py`), probes for live runs (`tools/factorio-verify/probes/`).
+
+**What would come next**, in the order it would pay:
+
+1. **The mod's pull for by-products.** Py-2 at L2 and py-3 stand on items made only as a by-product (sand from ore
+   crushing, coke); the mod asks the main product's maker and never hears that demand. A pull that runs through
+   the recipe's by-products is the next try for py-2 at L2.
+2. **Plan shares for plastic and the other shared items in chemical.** Users take far above their plan while the
+   packs wait; per-user caps by plan (the mod's quota idea, on plastic) are the next try for chemical below L5.
+3. **The brick ring under reserve gates.** Built reserve gates gridlock logistic's brick carrier ring at hour 2
+   (3 of 3 runs); the gate should let a carrier's return through.
+4. **L1 for logistic and py-2.** A built barrel distributor that shares by plan (the fillers now share by turns),
+   and a starter for the 15-recipe tin cycle that a player would also build.
+5. **The big four.** Production's and py-4's stitch needs a long run on more cores (the desktop's ten) or a coarser
+   corridor plan; utility and space need a robot-free routing scheme that scales past 170 blocks.
 
 ## Conquered
 
