@@ -561,3 +561,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   gives way all the way up) and *cap slow* (a machine planned for under 3 crafts in 10 min is capped over the time
   3 planned crafts take, at most 4 h, plus one craft). History kept to about 240 entries a machine. py1_c1 and
   logi_c1 (logistic at L1c, 3 h) restarted with them.
+- 11:15 UTC: py1_c1 restarted with the cells' self exits (the moss farm's coarse exits had been wired but never held:
+  catalysts are not products for pull, so the farm's cell knew only moss). Now: 20 packs an hour from hour 0, the
+  coarse loop holds; **89.8% over hours 1 to 3** (FAIL; 33 of 40 recipes over 150% of plan, the pack's chain
+  waiting on molten glass for the petri dishes). py1_L1 needed 6 hours to reach its pace, so **py1_circ** (py-1 at
+  L1c, 2 h + 10 h) started. (The run name py1_L1c was taken by an older run of 11-27; L1c runs are named *_circ.)
