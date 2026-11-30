@@ -853,3 +853,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 09:10 UTC, relief_keep on logistic over 12 h, seed 1: 7, 6, 7, 5, 9, 8, 9, 3, then none (70.5%): the death moves from
   hour 5 to hour 8. In the 8 h run guar seeds were made 27,050, used 32,600, the 6,929 seeded in the first two hours
   covering the gap: the guar loop runs below its plan (the aquaguar plantation at 56%). A 10 h diagnosis running.
+- 09:20 UTC, relief_keep on top of gain_keep on the py2 game's build (model, 12 h, seed 1): 6, 7, 7, 5, 5, 6, 1, 6, 3, 0,
+  2, 0, 97.7% of plan (without relief_keep 70.8%); logistic seed 2 with relief_keep 84.9% (lives to hour 10; base died
+  at 4). But the last three hours fall short of the game's "kept on to the end" rule, which the model now checks too
+  (main.rs: 80% of plan over the last quarter of the measure).
