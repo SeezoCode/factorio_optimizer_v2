@@ -885,6 +885,10 @@ def main():
     ap.add_argument("--exit-catalyst", action="store_true",
                     help="with --relief-exits: a machine's overflow exit also takes a catalyst it gives back, once its "
                          "input holds what the inserters put in and its output stands at its limit (its loop is overfull)")
+    ap.add_argument("--exit-catalyst-all", action="store_true",
+                    help="with --exit-catalyst: every item the machine gives back (a breeder's own item with a gain too) "
+                         "exits at its output limit plus one craft's worth, not only a pure catalyst (logistic: 98.9%% "
+                         "mean over 6 model seeds with it, worse without; py2 worse with it)")
     ap.add_argument("--quota-catalyst", action="store_true",
                     help="with --flow: no quota on a catalyst, an ingredient the recipe gives back at least as much of "
                          "as it takes (taking it deprives nobody)")
@@ -1243,6 +1247,8 @@ def main():
         params["relief_exits"] = True
         if args.exit_catalyst:
             params["exit_catalyst"] = True
+        if args.exit_catalyst_all:
+            params["exit_catalyst_all"] = True
         print("relief-exits: an inserter, a chest and deciders at each machine that needs them, built in the game")
     if args.relief_demand:
         params["relief_demand"] = True

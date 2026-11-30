@@ -2298,7 +2298,7 @@ local function start(params)
                 -- breeding stock, 70.8% where it made 92.8% (the model, seed 1).)
                 if own[p.name] then
                   local net = (amount * (p.probability or 1)) - (own_amount[p.name] or 0)
-                  if math.abs(net) < 1e-9 then c.limit = c.limit + (own_amount[p.name] or 1)
+                  if math.abs(net) < 1e-9 or run.params.exit_catalyst_all then c.limit = c.limit + (own_amount[p.name] or 1)
                   else c.limit = c.limit + relief_limit(e, r) * (own_amount[p.name] or 1) end
                   c.catalyst = true
                 end
