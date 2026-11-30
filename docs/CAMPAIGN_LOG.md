@@ -1019,3 +1019,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 17:15 UTC, **logistic with the catalyst-exit fix** (logi_cx, relief_keep, 8 h): seed 1 PASS 100.0%, seed 2 PASS 99.4%
   (seed 2 died at hour 3 without the fix: 28.4%). Seeds 3-6 running. sweep24c: clamped cap 4 from 7,200 s on chem
   seed 1: 32.0%.
+- 17:32 UTC, logi_cx (catalyst fix, relief_keep, 8 h): seed 3 100.0% at the port but stops in hour 8 (kept-on fail; before
+  the fix 46.1%), seed 4 94.8%, stops at hour 7 (before 99.8% PASS). Seeds 1-4: 2 pass, the others die late (hours
+  7-8): the next limit; seed 4 diagnosis running (8 h, every half hour). sweep24c: clamped cap from 7,200 s on chem
+  seed 2: 7.5% (dead at hour 2): not for chem; the rest of sweep24c stopped.
