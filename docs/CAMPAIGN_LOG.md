@@ -1062,3 +1062,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 20:00 UTC, sweep31 done: logi_cx2 (refined fix, rk) 90.3, 97.5, 100.0, 69.2, 100.0, 99.8 (3 of 6, mean 92.8); logi_cx
   (the lower limit for all own items) 3 of 6, mean 98.9: for logistic --exit-catalyst-all. sweep34 (logi_cx 12 h,
   seeds 3-5, rk vs rk + behind_slow) running; a 12 h diagnosis of py2_cx2 seed 2 (its last hours thin: 3, 0, 2).
+- 20:27 UTC, sweep34 (logi_cx, rk, 12 h): seeds 3, 4: 68.3, 56.9% (dead from hours 6-7: the sap-tree loop); the
+  rk + behind_slow runs next. py2_g12b (game) by hour: 5, 4, 6, 6, 8, 6, 5, 5, 4, then 0 so far in hour 9.
