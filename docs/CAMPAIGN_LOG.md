@@ -831,3 +831,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   sap-tree mulch <- sap-tree-mk03 (its catalyst) <- sap-tree gen <- bonemeal <- bones: the animal loop died once the
   starters stopped. The model's logistic checks ran 3 h (2 h warm-up + 1 h) and could not see an hour-5 death: the
   game's build is now in the model for 8 h. Lesson: judge in the model over the window the game will be judged on.
+- 08:15 UTC, logi_g12's dead loop in the live game: no sap-tree-mk03 left anywhere (none taken by ports). The mulch
+  consumes the tree (not a catalyst) and gives 2 of the 6 sap seeds a tree takes; the seeds' own maker (planned
+  0.0029/s) makes the rest. The live chain ends at bonemeal <- bones: the animal loop (bones -> bonemeal -> sap trees
+  -> saps -> mukmoux food -> calves -> mukmoux -> render -> bones) ran out of bones and cannot restart. The same
+  sap-tree loop ran dry in py2's model runs (hours 6-7).
