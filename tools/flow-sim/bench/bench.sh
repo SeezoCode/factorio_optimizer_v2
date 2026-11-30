@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 H=${1:-2}; P=${2:-1}
 cargo build --release -q
 B=bench/out; mkdir -p $B
-[ -f $B/logi_cx.json ] || gunzip -c bench/logi_cx.json.gz > $B/logi_cx.json
+[ -f $B/logi_cx.json ] || gunzip -c bench/models/logi_cx.json.gz > $B/logi_cx.json
 rm -rf $B/prog; cp -r ../flow-combinator/programs $B/prog
 sed -i.bak 's/p.relief_keep == true/p.relief_keep ~= false/' $B/prog/flow.lua
 start=$(date +%s)
