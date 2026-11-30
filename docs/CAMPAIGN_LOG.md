@@ -1001,3 +1001,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   and bones for the animal sample stopped. relief_keep now gives way once a machine has stood full relief_keep_s
   seconds (default 60). sweep25: logistic seeds 2-3 with it (relief_keep alone: 28.4, 46.1%).
   sweep24 rk + behind_slow + clamped cap 4 from 7,200 s, seed 1: 71.7%.
+- 16:42 UTC, sweep23 done (the py2 game build, 12 h): as built 92.8, 100.0% (both fail: seed 1 stops at hour 8, seed 2
+  the kept-on rule); + behind_slow 58.5, 100.0%: behind_slow is not for py2. sweep24 rk + behind_slow + clamped cap 4
+  from 7,200 s: seed 1 71.7, seed 2 PASS 99.4%. sweep25: relief_keep giving way after 60 s full changed nothing on
+  logistic seed 2 (28.4%, the same run): the renderer is not "full" by the cell's product limits; its catalyst (the
+  programmable speaker, taken and given back) has no product entry in the cell. Dumping the renderer at hour 3.5.
