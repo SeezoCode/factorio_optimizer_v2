@@ -1046,3 +1046,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   lives to hour 11 (without the fix 92.8%, dead at hour 8). logi_cx2 seeds 1-2: 90.3, 97.5% PASS. New opt-in
   target_cap (a target over that many times its plan in the last hour waits: logistic's pack ran at 130% of plan,
   pulling its loops over theirs); sweep32: rk + target_cap 1.05 on logi_cx seeds 3-5.
+- 19:33 UTC, sweep30 done: py2_cx2 (refined fix) 12 h: 100.0, 95.3% (both fail the kept-on rule, the last hours thin);
+  logi_cx2 (refined fix) seed 4: 69.2% (logi_cx 94.8): logistic gains from the lower exit limit on an item with a gain
+  too, py2 loses from it: new verify.py --exit-catalyst-all (off by default) to choose per science. target_cap held
+  logistic's pack at 103% of plan (the pack was not the over-plan source: I had misread its crafts against plan);
+  sweep32 rk + target_cap seed 3 PASS 100.0, seed 4 100.0% but stops at the end. The over-plan source in logistic's
+  sap loop: the sap-tree mulch (1.14 crafts/h planned, a tree each, 78-93 saps) ran at 3-7x plan for its by-products
+  (fertilizer, biomass, seeds) while the relief exits dumped its saps; the extractor (sap-mk03, no inputs) idle. New
+  opt-in byproduct_cap (a maker asked only for by-products: no faster than N x plan, no fill); sweep33: rk +
+  byproduct_cap 1.0 on logi_cx seeds 3-5.
