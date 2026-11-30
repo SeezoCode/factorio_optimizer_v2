@@ -749,3 +749,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   hours 6-8: the pack is "behind" only over ten minutes, and at 0.68 planned crafts in ten minutes it is ahead after
   every craft, so its flask makers stand at their rate cap. `behind_slow` (opt-in: a slow machine judged over the time
   three planned crafts take, as its cap) in test over 10 h, with logistic beside it.
+- 02:50 UTC, chem_g1 (chemical L1c, the 22:43 code, 3 h) FAILED in the game: 5, 4, 5 pack crafts by hour, 85% of plan
+  in the measured hour, 33 machines idle while measured (the model on that code: 4, 7, 3). chemical-science-pack_m3
+  (block 14 re-solved with the designer fix, then the stitch) started. Sweep1's base runs: py2_s1 89.4, 77.1, 89.4%
+  (all FAIL, the fish loop); logistic (logi_x3) 100.7 PASS, 69.4 FAIL, 99.4 PASS: logistic passes 2 seeds of 3 in the
+  model, so the 12 h game is no sure pass.

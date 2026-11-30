@@ -188,6 +188,8 @@ As of 2026-11-29 15:50 UTC:
   launch.py (LEVELS is read once).
 - **After a container restart**: background tasks are gone. Restart the scheduler; verify runs cannot resume, start
   them under new names.
+- **Waiters**: `while pgrep -f 'X'; do sleep; done; next` inside `bash -c "..."` matches its own command line and
+  never ends; write the pattern as `'[X]...'` (e.g. `'[v]erify.py solves/run'`).
 - **Probes worth knowing**: `probes/sum.py <run>`, `probes/chainlive.py <run> <pack>`, `probes/lua.py <run> <file>`
   (Lua 5.2: no `//`; in Factorio 2.1 an entity has no `fluidbox` key, use `fluids_count`, `get_fluid(i)`,
   `get_fluid_box_prototype(i)`, `has_fluid_segment(i)`), `probes/samp_bash.sh` with `ls_logi.lua`.
