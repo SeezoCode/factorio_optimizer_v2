@@ -199,6 +199,12 @@ return function(ctx)
     -- pool held 30 fish eggs, two crafts' worth, while the fish loop stood still short of 3. params.loop_out_one.)
     if not held_back and p.loop_out_one == true and g.loop_out and (R[g.k] or 0) >= (g.fuel and 1 or g.amt) then held_back = true end
     if held_back then for _, s in pairs(g.ins) do hold[s] = true end end
+    -- (A fluid has no inserters to hold: a user outside a fluid loop the loop holds back stops instead. py2's resilin
+    -- took bacteria-1 from the segment of oleochemicals from skin, which gains 1 a craft (0.0087/s planned against
+    -- resilin's 0.0083/s), and the loop died at hour 7. params.loop_fluid_off.)
+    if held_back and p.loop_fluid_off == true and g.k:sub(1, 6) == "fluid/" and g.loop_out and red[p.go] then
+      red[p.go] = nil; mem.on = false; mem.why = "loop " .. g.k
+    end
   end
 
   -- Plan shares: per product put onto belts with a counter each (o.share, o.cnt), a balance per belt: its share of all
