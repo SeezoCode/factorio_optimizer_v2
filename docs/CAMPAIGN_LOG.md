@@ -754,3 +754,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (block 14 re-solved with the designer fix, then the stitch) started. Sweep1's base runs: py2_s1 89.4, 77.1, 89.4%
   (all FAIL, the fish loop); logistic (logi_x3) 100.7 PASS, 69.4 FAIL, 99.4 PASS: logistic passes 2 seeds of 3 in the
   model, so the 12 h game is no sure pass.
+- 02:55 UTC: py2 with balanced shares + loop_fluid_off + behind_slow (seed 1, 10 h): 7, 6, 7, 5, 5, 5, then none,
+  82.3% FAIL: the fish loop died at hour 7 (292 fish frozen elsewhere, fish-eggs 155 -> 10). One seed, so not proof
+  against behind_slow, but no gain. Now testing loop_route (makers send a loop item only to the loop's belt while the
+  loop is short; needs the loop marks of the py2_lr export) with loop_fluid_off, 10 h. Sweep1 stopped after its base
+  runs (old shares; its quiet variants no longer the question) to give the chem m3 stitch the cores.
