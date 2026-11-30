@@ -82,6 +82,11 @@ fn main() {
     }
     let t_load = Instant::now();
     let mut w = load::load(&path, &programs);
+    // (--seed N: the inserters' shuffle and random products start from N; runs of one model with other seeds show
+    // how much a result is luck)
+    if let Some(sd) = args.iter().position(|a| a == "--seed").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<u64>().ok()) {
+        w.rng = sd.wrapping_mul(0x9E3779B97F4A7C15).max(1);
+    }
     let raw: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let t0 = raw.get("t0").and_then(|x| x.as_u64()).unwrap_or(w.tick0);
     let warm = raw.get("warmup").and_then(|x| x.as_u64()).unwrap_or(7200 * 60);
