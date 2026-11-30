@@ -1092,6 +1092,27 @@ fn build_belts(
                 for lane in 0..2 {
                     w.belts.splitters[si].outs[side][lane] = Some(path_of[ob][lane]);
                 }
+            } else if let Some(&nsi) = splitter_of.get(&o) {
+                // (A splitter straight into another splitter: a path of one tile per lane, into the next one. Without
+                // it that side had no output, everything went the other way, and when that side was full nothing
+                // passed: py3's equipment chassis at the end of a tin plate line behind two such splitters, empty,
+                // while 8,000 tin plates queued on the other branches.)
+                let ne = by_id[&o];
+                let r = (pos(ne).0 - c.0, pos(ne).1 - c.1);
+                let cross = d.0 * r.1 - d.1 * r.0;
+                let side = if cross < 0.0 { 0 } else { 1 };
+                let speed = fo(e, "belt_speed").unwrap_or(0.0625) as f32;
+                for lane in 0..2 {
+                    w.belts.paths.push(crate::belts::Path {
+                        items: std::collections::VecDeque::new(),
+                        len: 1.0,
+                        speed,
+                        exit: Exit::Split(nsi, lane),
+                        gate: None,
+                        moving: false,
+                    });
+                    w.belts.splitters[si].outs[side][lane] = Some(w.belts.paths.len() - 1);
+                }
             }
         }
     }
