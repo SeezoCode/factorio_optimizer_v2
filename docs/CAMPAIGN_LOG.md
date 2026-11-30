@@ -744,3 +744,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   is `current`. chemical-science-pack_m3 = m2 with block 14 re-solved and the factory stitched again (resume.sh,
   starts when chem_g1 ends), to be checked in the model. Logistic with the balanced plan shares (logi_sh, seed 1):
   6, 7, 8, 99.4% PASS.
+- 02:30 UTC, py2 in the model with the balanced shares and `loop_fluid_off` (seed 1): 6, 8, 6, 6, 5, 1, 3, 2,
+  **100.0% of plan over 6 measured hours, PASS at 8 h**; fish 270 -> 752, the bacteria loop holds. What slows it at
+  hours 6-8: the pack is "behind" only over ten minutes, and at 0.68 planned crafts in ten minutes it is ahead after
+  every craft, so its flask makers stand at their rate cap. `behind_slow` (opt-in: a slow machine judged over the time
+  three planned crafts take, as its cap) in test over 10 h, with logistic beside it.
