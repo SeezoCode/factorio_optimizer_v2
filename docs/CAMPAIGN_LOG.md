@@ -1116,3 +1116,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   handed out as starters in the warm-up covered the gap until hour 8. Not a leak: the loop is used faster than it
   breeds, by starch and mukmoux food running at up to 4.5x plan once the starters are gone. sweep42: chem_cx2 (the
   refined catalyst fix) 6 h seeds 1-2, base and fill_cap_main 4 + behind_slow.
+- 23:47 UTC, **the user's Mac attached** (Remote Control, folder IdeaProjects on Filips-MacBook-Air-2: Apple M5, 4
+  performance + 6 efficiency cores, 24 GB). Benchmark (tools/flow-sim/bench/bench.sh: logi_cx, 2 game hours, relief_keep;
+  clone of this branch at 4ae345a6 in IdeaProjects/fo_bench, cargo build --release 18 s): 1 run 255 s (28x real time,
+  likely on an efficiency core); 4 at once 94 s each, **303x together**; 8 at once 151-203 s each, 282x together. This
+  container: 1 run 185 s (39x) with the game running; with the game on one core about 100-115x for three runs. The Mac
+  at 4 runs gives about 2.5-3x this container's model throughput. Seed 1 gives the same packs by hour on both (8, 6):
+  the model looks deterministic across x86 and arm64. sweep42 (chem_cx2, refined catalyst fix, 6 h): base 32.0, 32.0%
+  (chem_m3s base 23.8); fill_cap_main 4 + behind_slow seed 1 40.8%.
