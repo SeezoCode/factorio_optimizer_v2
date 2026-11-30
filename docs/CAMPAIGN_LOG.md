@@ -900,3 +900,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   loop). Barrels are not lost: 1,669 water barrels and 684 empty ones stand in the factory at the end, while the barrel
   makers ran at 339% of plan (steel plate 313%) and water barrels at 189%. A 9.5 h run with `--where`/`--flow` on
   barrels to find where they stand.
+- 11:15 UTC, sweep17: relief_keep + gain_keep on chem m3 (6 h): 15.3, 15.7% (seeds 1, 2), far below base: not for
+  chem as they are. A py3 6 h diagnosis with `--flow` on the gas-bladder chain running.
