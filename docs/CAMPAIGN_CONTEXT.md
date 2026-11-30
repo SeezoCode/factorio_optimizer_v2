@@ -135,6 +135,21 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
+As of 2026-11-30 01:40 UTC (overnight, on my own; the campaign ends 2026-12-06 19:00 UTC):
+
+- **Game checks**: logi_g12 (logistic L1c, current code at 00:37, 2 h + 10 h: the full window for the official L1c
+  pass; ends about 13:00 UTC); chem_g1 (chemical L1c, the 22:43 code, 3 h; ends about 03:15). Keep one running.
+- **The model on current code** (the night's builder fixes in): logistic 7, 6, 6 PASS; py2 up to 100% over 5 h,
+  93.5% over 6 h, the fish loop dying at hour 7; chem 3, 6, 5, 2, 1, 2 (46%); py3 8, 1, 0, 0.
+- **Sweeps running** (tools/flow-sim/sweep.py, scratchpad sweep1.txt and sweep2.txt): sweep1 flow-program variants
+  base / loop_quiet / loop_quiet+loop_out_one on py2_s1 and logi_x3, seeds 1-3; sweep2 (queued after it) the
+  builder's balanced plan shares (share_flow, models py2_lr, logi_sh, chem_sh) against the old (py2_s1, logi_g12,
+  chem_s1), seeds 1-2. share_flow is ON in control.lua since 01:32: **check sweep2 before starting a game with it**
+  (or run with run.params.share_flow = false).
+- Opt-in rules in flow.lua awaiting evidence: loop_keep_first (broke logistic), fill_main (hurt logistic and chem),
+  fill_cap (neutral), loop_quiet, loop_out_one, loop_route (needs the loop marks of an export after 01:20).
+- Next: read the sweeps; keep what helps over seeds without hurting logistic; then the game on py2 (the closest).
+
 As of 2026-11-29 22:00 UTC (phase 2, with the flow simulator; the campaign ends 2026-12-06 19:00 UTC):
 
 - **The flow simulator** (tools/flow-sim, memory docs/FLOW_SIM_CONTEXT.md) agrees with the game on every replayed
