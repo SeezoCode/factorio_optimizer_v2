@@ -808,3 +808,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **A model gap**: a splitter straight into another splitter had no output on that side (the loader linked splitter
   outputs to belts only), so the chassis's branch got nothing. Fixed (a one-tile path between them); py3 has one such
   pair, the other sciences none. py3 again. sweep7 (loop_fluid_off): seeds 2, 3: 73.2%, 88.5% (base 88.5, 88.5): no gain.
+- 06:10 UTC, py3 with the splitter fix (model): 8, 7, 5, 1, 0 (was 7, 2, 0, 0, 0). Next limit at hour 4: alien sample
+  3 <- 2 <- primers <- petri-dish bacteria <- petri dish <- empty petri dish <- hot air <- gas bladder (none).
+  gain_keep on py2_lr seed 2: **100.0% PASS over 10 h** (7, 6, 7, 5, 6, 3, 3, 2, 2, 0; base 88.5% FAIL); seeds 3, 4 and
+  logistic/chem with it running.
