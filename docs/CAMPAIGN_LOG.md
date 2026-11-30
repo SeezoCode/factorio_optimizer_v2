@@ -817,3 +817,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (base ~35), but logistic 2 of 3 (99.4, 100.7, 49.0; base 4 of 4). gain_keep_fluid (fluid gains only: py2's and
   chem's bacteria-1; logistic's only such machine is a moss farm, coarse): py2 seed 2 100.0% PASS; logistic and chem
   in sweeps 11, 12.
+- 07:20 UTC, **py2_g12 started: py-2 L1c in the game** (current code: the night's builder fixes, balanced plan shares,
+  `--circuit-set gain_keep=true`), 2 h + 10 h, the full window, the second game check beside logi_g12. The builder now
+  passes any other --circuit-set setting to the flow program. In the model gain_keep took py2_lr 2 of 3 seeds to a
+  pass at 10 h (base 0 of 3). gain_keep_fluid: py2 1 of 2; on logistic it touches no machine, yet seed 6 failed where
+  base passed: the model's logistic is on a knife edge, single seeds flip with any change to the program.
