@@ -1112,3 +1112,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   rejected. Tighter caps (rate 1.5, fill 2, quota hold, by-product cap) all starve the factory; looser ones let the
   animal web drain its loops by hours 8-10. The loops have almost no margin in the plan (the sap-seed loop needs its
   idle extractor to close at all), so the next step may be the plan: spare capacity on the loops' makers.
+- 23:24 UTC, why logistic's loops die (logi_cx seed 4, rk): guar seeds made 24,700, used 30,695, relieved 1,587; the 7,349
+  handed out as starters in the warm-up covered the gap until hour 8. Not a leak: the loop is used faster than it
+  breeds, by starch and mukmoux food running at up to 4.5x plan once the starters are gone. sweep42: chem_cx2 (the
+  refined catalyst fix) 6 h seeds 1-2, base and fill_cap_main 4 + behind_slow.
