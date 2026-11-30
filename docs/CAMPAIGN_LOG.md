@@ -822,3 +822,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   passes any other --circuit-set setting to the flow program. In the model gain_keep took py2_lr 2 of 3 seeds to a
   pass at 10 h (base 0 of 3). gain_keep_fluid: py2 1 of 2; on logistic it touches no machine, yet seed 6 failed where
   base passed: the model's logistic is on a knife edge, single seeds flip with any change to the program.
+- 07:50 UTC, gain_keep_fluid (sweep12): logistic 2 of 3 (99.4, 106.2, 69.4%), chem m3 50.3% mean (47.6, 55.8, 47.6).
+  The py2 game's own export (py2_g12, gain_keep in every cell) in the model over seeds 1-3 at 12 h: the forecast.
