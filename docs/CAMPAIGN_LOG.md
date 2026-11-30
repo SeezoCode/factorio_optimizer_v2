@@ -972,6 +972,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   sweep20 fill_cap_main 4 + behind_slow on chem seed 1: 38.8% (cap 4 alone 38.1). py2_g12b (game) by hour: 5, 4, 6, 5
   (model 7, 6, 6, 6; plan ~6.1): the measured hours near 90% so far. sweep22: logistic 8 h seeds 4-6, rk and rk +
   behind_slow, for more seeds on the best two.
-- 14:35 UTC, sweep20 done (chem m3, 6 h, seeds 1-2): fill_cap_main 4 + behind_slow 38.8, 46.3 (mean 42.5, the best);
+- 14:21 UTC, sweep20 done (chem m3, 6 h, seeds 1-2): fill_cap_main 4 + behind_slow 38.8, 46.3 (mean 42.5, the best);
   cap 4 alone 39.5; cap 2 29.9; behind_slow alone 21.8; base 23.8. All fail: chem's limit is not these rules alone.
   sweep21 (logistic rk + cap 4 from 7,200 s, rk + cap 8; chem cap 4 from 7,200 s) started.
