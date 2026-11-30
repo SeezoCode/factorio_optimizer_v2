@@ -921,3 +921,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (from gas bladders) at 28% of plan for 24 users all under theirs; it and the empty-petri-dish maker (19%) stand
   switched off 55% and 89% of the time while the petri-dish chain to the pack runs at 13-19%. Gas bladders made at
   64-75% of plan, of which the deuterium maker takes 247% of its plan. A 3 h run with the cells' decisions running.
+- 12:15 UTC, py3 hot air (model, 3 h, cells' decisions): in the first hours the petri-dish chain is mostly idle
+  (petri dish 50%, empty petri dish 81%, hot air 88%: nobody asks); at hour 4 the hot-air maker stands short of gas
+  bladders while 292 bladders queue on its own belt (the hot-air / acetylene belt, saturated to its end). Its one
+  inserter is a plain (yellow) inserter. A 4.3 h dump of that belt and inserter running. sweep18: fill_cap_main 4 on
+  chem m3 seed 1 38.1% (base 19.7%). sweep19: relief_keep alone on logistic 8 h seed 1 PASS 99.8%.
