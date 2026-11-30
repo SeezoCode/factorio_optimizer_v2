@@ -926,3 +926,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   bladders while 292 bladders queue on its own belt (the hot-air / acetylene belt, saturated to its end). Its one
   inserter is a plain (yellow) inserter. A 4.3 h dump of that belt and inserter running. sweep18: fill_cap_main 4 on
   chem m3 seed 1 38.1% (base 19.7%). sweep19: relief_keep alone on logistic 8 h seed 1 PASS 99.8%.
+- 12:20 UTC, sweep18 (chem m3, 6 h, deterministic): base 19.7, 27.9% (mean 23.8); **fill_cap_main 4: 38.1, 40.8%
+  (mean 39.5)**, both seeds up, still failing. sweep19 so far: relief_keep alone on logistic 8 h seed 1 PASS 99.8%,
+  seed 2 FAIL 28.4% (dead at hour 4). sweep20: chem with fill_cap_main 2, behind_slow, fill_cap_main 4 + behind_slow.
