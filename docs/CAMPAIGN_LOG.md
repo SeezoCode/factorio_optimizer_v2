@@ -870,3 +870,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 10:00 UTC, the bones in logi_g12 went by the old shares: the pack's animal sample on a belt with 33% of one render's
   bones. logi_sh (balanced shares) gives it 67%. Testing balanced shares + relief_keep on logistic over 12 h, seeds 1-3
   (sweep16): the candidate for the next logistic game.
+- 10:10 UTC, relief_keep with gain_keep on the py2 game's build (model, 12 h): seeds 1, 2 at 97.7% and 100.0% of plan,
+  but the pack ends at hours 10-11 (seed 2: 7, 6, 6, 6, 6, 6, 4, 6, 5, 3, 0, 0), short of the kept-on rule. A 12 h
+  diagnosis of seed 2 running. py2_g12b (the game) is likely to do the same: near plan but stopping before its end.
