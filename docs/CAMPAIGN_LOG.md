@@ -732,3 +732,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   craft (0.0087/s planned), resilin on the same pipe segment takes 0.0083/s, and with no inserters to hold the
   loop-first rule never held resilin back. `loop_fluid_off` (opt-in: such a user stops while the loop is short) in
   test. The old shares over seeds 1, 2: 89.4% and 77.1%, both dying at hours 5-6.
+- Layout finding for the designer (supply.py on chem_sh): the plan's single coke network (coal-phenol 0.53/s,
+  coke-coal 0.83, residual-mixture coke 1.01; lime 1.36 the big user, graphite 3 x 0.14) was built as two belt
+  networks: coke-coal and the residual-mixture coke reach one, the graphite makers' network gets coal-phenol's 0.53/s
+  only, and lime takes from both. The stainless steel chain (graphite <- coke) the model found short is this. The same
+  shape in py2's fish (one plan network, two breeders, the loop's own user reachable from one). The designer should
+  keep every user of a planned network reachable from enough of its makers, or plan the split networks as such.
