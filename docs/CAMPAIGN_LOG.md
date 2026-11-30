@@ -917,3 +917,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   channels and the fill lifts its makers' rate cap. The opt-in behind_slow (the window three planned crafts take, at
   most 4 h) is the rule for that; it was judged on one non-deterministic seed before. sweep19: logistic 8 h, seeds
   1-3, relief_keep alone / + fill_cap_main 4 / + behind_slow. sweep18 base on chem m3 seed 2: 27.9%.
+- 12:00 UTC, py3 (model, 6 h, the current flow program): 6, 9, 5, 2, 0, 0, 7.1%. `--flow`: the one hot-air maker
+  (from gas bladders) at 28% of plan for 24 users all under theirs; it and the empty-petri-dish maker (19%) stand
+  switched off 55% and 89% of the time while the petri-dish chain to the pack runs at 13-19%. Gas bladders made at
+  64-75% of plan, of which the deuterium maker takes 247% of its plan. A 3 h run with the cells' decisions running.
