@@ -292,7 +292,7 @@ impl Diag {
         // bringing (or taking) its items swing nearly all the time: too few or too slow inserters, a layout fault;
         // while they mostly wait to pick, the supply is short instead (upstream), and while they wait to drop, the
         // belt past them is full.
-        let _ = writeln!(out, "== inserter-bound machines (starved or full 10%+ of the time, its inserters swinging 85%+)");
+        let _ = writeln!(out, "== inserter-bound machines (behind plan, starved or full 10%+ of the time, its inserters swinging 85%+)");
         let share = |i: &Inserter| -> (f64, f64, f64) {
             let t = (i.t_ready + i.t_swing + i.t_drop + i.t_off).max(1e-9);
             (i.t_swing / t, i.t_ready / t, i.t_drop / t)
@@ -314,8 +314,14 @@ impl Diag {
                 n_sat += 1;
             }
         }
+        let hours_run = (w.tick.saturating_sub(w.t0)) as f64 / 216000.0;
         for (mi, m) in w.machines.iter().enumerate() {
             if m.plan_crafts.unwrap_or(0.0) <= 0.0 {
+                continue;
+            }
+            // (Only machines behind their plan: one asked for more than planned keeps its inserters busy by design.)
+            let planned = m.plan_crafts.unwrap_or(0.0) * hours_run * 3600.0;
+            if planned > 0.0 && m.finished as f64 >= planned {
                 continue;
             }
             let tot: f64 = m.status_ticks.iter().sum::<f64>().max(1e-9);
