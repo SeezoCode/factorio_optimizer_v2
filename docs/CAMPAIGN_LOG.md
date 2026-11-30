@@ -1038,3 +1038,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   catalyst (as much back as in: the renderer's speaker); items with a gain keep the old one. Re-exporting py2, chem
   and logistic with it (py2_cx2, chem_cx2, logi_cx2); sweeps 27-28 (the leaky exports) stopped. sweep29 rk +
   behind_slow on logi_cx seed 3: 92.8% (kept on to the end; the start slow).
+- 18:49 UTC, sweep29 rk + behind_slow on logi_cx: seeds 3, 4: 92.8, 93.2% (both kept on to the end, both a little under
+  95% from slow early hours; rk alone 100.0 and 94.8 but stopping at hours 7-8). sweep31 (logi_cx2, the refined fix,
+  rk) seed 1: 90.3% (logi_cx 100.0).
