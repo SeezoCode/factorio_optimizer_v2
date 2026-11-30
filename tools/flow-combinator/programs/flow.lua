@@ -195,8 +195,14 @@ return function(ctx)
     local fcm = p.fill_cap_main or 0
     -- (Only from fill_cap_after seconds after the cell's first run, when set: the first hours fill belts and stocks,
     -- and logistic capped from the start made 3, 2, 2, 3 packs an hour where it made 7, 7, 8 uncapped.)
-    if p.fill_cap_after and tick - mem.t0 < p.fill_cap_after * 60 then fcm = 0 end
-    local over_main = fcm > 0 and made > p.crafts * span * fcm + slack
+    -- (Counted only from then: a window reaching back into the warm-up held slow machines, whose window is up to 4 h,
+    -- for hours after the cap began: logistic made 1-2 packs in its hour 2 on each seed.)
+    local fmade, fspan = made, span
+    if p.fill_cap_after then
+      local since = (tick - mem.t0) / 60 - p.fill_cap_after
+      if since < 0 then fcm = 0 elseif since < win then fmade, fspan = made_since(math.max(since, 60)) end
+    end
+    local over_main = fcm > 0 and fmade > p.crafts * fspan * fcm + slack
     local fill = p.fill and ((for_behind_main and not over_main) or (for_behind and not for_behind_main
       and not (p.fill_cap and p.fill_cap > 0 and made > p.crafts * span * p.fill_cap + slack)))
     if made > p.crafts * span * p.rate_cap + slack and not fill then wanted = false; why = "cap" end
