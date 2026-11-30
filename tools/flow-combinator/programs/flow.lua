@@ -118,7 +118,12 @@ return function(ctx)
     -- py2's fish breeder kept sending 62% of its fish to the renderers' belt, their inserters held, while the
     -- fish-egg breeder on its other belt starved and the fish loop died. params.loop_quiet.)
     local quiet = p.loop_quiet == true and g.loop_out and field(bus(g.agg), 0) > 0
-    if want[g.k] and not quiet then
+    -- (Over its quota, it asks for nothing more, when set: an over-quota user kept asking, its makers kept making,
+    -- and logistic's animal web ran at 2-4.5 times its plan (caged mukmoux 349%, bonemeal 363%, mukmoux food 454%),
+    -- draining one loop after another (sap trees, then guar seeds) until the pack stopped at hours 7-9.
+    -- params.quota_hold.)
+    local held_q = p.quota_hold == true and over[g.k]
+    if want[g.k] and not quiet and not held_q then
       for _, c in pairs(g.ch) do put(c, 1 + ((short[g.k] and behind) and F10 or 0)) end
     end
     -- (Quotas: one short of the item and within its own quota counts as waiting for it: those over theirs give way.
