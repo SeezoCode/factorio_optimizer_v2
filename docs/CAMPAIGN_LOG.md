@@ -894,3 +894,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   extract back at plan, but TPA 78%, kevlar coating 48%, the pack 49%. New opt-in `fill_cap_main` (a main product's
   fill stops at that many times the plan); sweep18 (chem, base against 4x, seeds 1-2, 6 h). sweep17: relief_keep +
   gain_keep on chem seed 1: 15.3% (worse than base).
+- 11:00 UTC, logistic 12 h diagnosis (balanced shares + relief_keep, seed 3): 6, 9, 6, 7, 6, 7, 10, 8, 1, 0, 2, 2,
+  84.7%, stops at hour 9. The chain then: pack <- NaS battery <- pbsb alloy <- simik lead <- crude-oil barrel <- empty
+  barrel <- barrel makers short of steel plate (hours 6-7 it waited on copper and iron plates, hour 8 on the animal
+  loop). Barrels are not lost: 1,669 water barrels and 684 empty ones stand in the factory at the end, while the barrel
+  makers ran at 339% of plan (steel plate 313%) and water barrels at 189%. A 9.5 h run with `--where`/`--flow` on
+  barrels to find where they stand.
