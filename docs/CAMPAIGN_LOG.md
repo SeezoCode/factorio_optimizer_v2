@@ -738,3 +738,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   only, and lime takes from both. The stainless steel chain (graphite <- coke) the model found short is this. The same
   shape in py2's fish (one plan network, two breeders, the loop's own user reachable from one). The designer should
   keep every user of a planned network reachable from enough of its makers, or plan the split networks as such.
+- 02:20 UTC, **designer fix** (route.port_whole_share 0.1, PathFinder buildGeneralChains): an input port short of the
+  next consumer by up to 10% of its need serves it whole instead of splitting it onto a producers' chain (chem's lime
+  on coal-phenol's coke belt, the graphite makers starved). Router and factory tests pass; snapshot /opt/fo/1130-0220
+  is `current`. chemical-science-pack_m3 = m2 with block 14 re-solved and the factory stitched again (resume.sh,
+  starts when chem_g1 ends), to be checked in the model. Logistic with the balanced plan shares (logi_sh, seed 1):
+  6, 7, 8, 99.4% PASS.
