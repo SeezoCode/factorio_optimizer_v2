@@ -764,3 +764,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   sb-silicate, salt-solution) about 500 crafts each in the game in hours 1-2 against about 20 in the model; looking
   into it. The m3 resume failed twice (the tuning change altered the plan key, so the planner planned again: a new
   `--keep-plan` flag resumes on the saved plan); running now.
+- 03:15 UTC, the silicate chain gap was timing, not a fault: over the whole 3 h the model made 222 salt-solution
+  (game 330), 219 sb-silicate (332), 418 silicate-solution (333); compare.py's window (hours 1-2) caught the model
+  doing them earlier. The model stays pessimistic on chemical (49% against 85%), from many smaller differences.
