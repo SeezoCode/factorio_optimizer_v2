@@ -902,3 +902,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   barrels to find where they stand.
 - 11:15 UTC, sweep17: relief_keep + gain_keep on chem m3 (6 h): 15.3, 15.7% (seeds 1, 2), far below base: not for
   chem as they are. A py3 6 h diagnosis with `--flow` on the gas-bladder chain running.
+- 11:35 UTC, logistic barrels (model, seed 3, relief_keep, 9.5 h; this deterministic run died at hour 5, 36.8%: the
+  seed is chaotic): 1,726 empty barrels stand on three long belts from the two barrel makers (to crude-oil / tall-oil /
+  oleochemicals barrels, ~950; to TBP; to a water-barrel maker), saturated to their dead ends. Barrels made 0.18/s,
+  used 0.13/s; barrel maker #42397 at 460% of plan, steel plate at 293% of plan, while the pack's NaS battery waits on
+  steel. Same disease as chem's melamine: a maker far over its plan on a scarce shared input. `--flow` rows now show
+  each cell's decisions (mem.why shares); a 5 h run to see what keeps #42397 on.
+- 11:35 UTC, sweep18 base (deterministic) on chem m3 seed 1: 19.7% (7, 8, 0, 1, 0, 1); so rkgk's 15.3/15.7% is not
+  far below base on this layout: both fail by hour 3.

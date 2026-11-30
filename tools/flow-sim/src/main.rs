@@ -336,18 +336,32 @@ fn main() {
         // each maker and user of an item (or fluid) over the whole run: planned and actual rate, the share of plan, the
         // status it stood in most and its cell's usual decision (--flow ammonia,cyanic-acid)
         let run_s = ((w.tick - w.tick0) as f64 / 60.0).max(1.0);
+        // (each machine's flow cell, by the red network they share: what it decided, by share of its runs)
+        let mut why_of: HashMap<usize, String> = HashMap::default();
+        for c in cells.rt.iter().filter(|c| c.program.as_deref() == Some("flow")) {
+            let Some(red) = w.combinators[c.comb].conn.in_red else { continue };
+            let n: u32 = c.why.values().sum::<u32>().max(1);
+            let mut v: Vec<(&String, &u32)> = c.why.iter().collect();
+            v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+            let txt = v.iter().take(4).map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64)).collect::<Vec<_>>().join(", ");
+            for (mi, m) in w.machines.iter().enumerate() {
+                if m.conn.red == Some(red) {
+                    why_of.insert(mi, txt.clone());
+                }
+            }
+        }
         for name in args.get(i + 1).cloned().unwrap_or_default().split(',').map(|x| x.to_string()).collect::<Vec<_>>() {
             let (si, sf) = (w.sig.item(&name), w.sig.fluid(&name));
             let mut rows: Vec<(bool, String)> = vec![];
             let (mut mk_plan, mut mk_run, mut us_plan, mut us_run) = (0.0, 0.0, 0.0, 0.0);
-            for m in w.machines.iter() {
+            for (mi, m) in w.machines.iter().enumerate() {
                 let Some(r) = m.recipe else { continue };
                 let rec = &w.recipes[r];
                 let plan_c = m.plan_crafts.unwrap_or(0.0);
                 let run_c = m.finished as f64 / run_s;
                 let tot: f64 = m.status_ticks.iter().sum::<f64>().max(1e-9);
                 let best = (0..8).max_by(|a, b| m.status_ticks[*a].partial_cmp(&m.status_ticks[*b]).unwrap()).unwrap_or(0);
-                let st = format!("{} {:.0}%", STATUSES[best].name(), 100.0 * m.status_ticks[best] / tot);
+                let st = format!("{} {:.0}%; cell: {}", STATUSES[best].name(), 100.0 * m.status_ticks[best] / tot, why_of.get(&mi).map(|x| x.as_str()).unwrap_or("none"));
                 for p in rec.products.iter().filter(|p| p.sig == si || p.sig == sf) {
                     let amt = (if p.amount > 0.0 { p.amount } else { (p.amount_min + p.amount_max) / 2.0 }) * p.probability;
                     let k = amt * (1.0 + m.prod * (1.0 - p.ignored_by_productivity.min(1.0)));
