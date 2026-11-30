@@ -759,3 +759,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   against behind_slow, but no gain. Now testing loop_route (makers send a loop item only to the loop's belt while the
   loop is short; needs the loop marks of the py2_lr export) with loop_fluid_off, 10 h. Sweep1 stopped after its base
   runs (old shares; its quiet variants no longer the question) to give the chem m3 stitch the cores.
+- 03:05 UTC, chem_g1 against the model on its own export (compare.py): game 5, 4, 5, model 3, 6, 2 (49%): the model
+  is pessimistic on chemical. Largest gap: the silicate chain (silicate-solution, filtered-silicate-solution,
+  sb-silicate, salt-solution) about 500 crafts each in the game in hours 1-2 against about 20 in the model; looking
+  into it. The m3 resume failed twice (the tuning change altered the plan key, so the planner planned again: a new
+  `--keep-plan` flag resumes on the saved plan); running now.
