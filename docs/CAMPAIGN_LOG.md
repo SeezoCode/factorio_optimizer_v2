@@ -1041,3 +1041,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 18:49 UTC, sweep29 rk + behind_slow on logi_cx: seeds 3, 4: 92.8, 93.2% (both kept on to the end, both a little under
   95% from slow early hours; rk alone 100.0 and 94.8 but stopping at hours 7-8). sweep31 (logi_cx2, the refined fix,
   rk) seed 1: 90.3% (logi_cx 100.0).
+- 19:08 UTC, sweep29 done: rk + behind_slow on logi_cx seeds 3-5: 92.8, 93.2, 99.8% (mean 95.3, 0 of 3: seeds 3-4 kept
+  on but slow early, seed 5 stopped at the end). py2_cx2 (the refined catalyst fix) seed 1, 12 h: 100.0% at the port,
+  lives to hour 11 (without the fix 92.8%, dead at hour 8). logi_cx2 seeds 1-2: 90.3, 97.5% PASS. New opt-in
+  target_cap (a target over that many times its plan in the last hour waits: logistic's pack ran at 130% of plan,
+  pulling its loops over theirs); sweep32: rk + target_cap 1.05 on logi_cx seeds 3-5.
