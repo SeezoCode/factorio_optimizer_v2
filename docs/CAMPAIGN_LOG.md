@@ -1128,3 +1128,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the end only in part (5 pack crafts in the last 3 hours of 12.2 planned; by hour 5, 4, 6, 6, 8, 6, 5, 5, 4, 5, 0, 0).
   The model forecast exactly this for the build (seed 2: 100.0% at the port, the kept-on rule failed). **logi_g12c
   started** (logistic L1c, --exit-catalyst-all, relief_keep + free_keep; the model expects it to stop at hours 8-10).
+- 23:53 UTC, **the Mac runs sweeps with all 10 cores** (the user's go-ahead, "until I tell you to stop"; on a cooling pad):
+  IdeaProjects/fo_bench at 4592c317 (models unpacked by tools/flow-sim/bench/unpack.sh), sweep M1: logi_cx 12 h seeds
+  1-10, rk + free_keep + loop_quiet and rk + free_keep + loop_keep_first (20 runs), output in fo_bench/sweeps/m1.txt.
+  Here sweep44: the same two loop rules on py2_cx2 (12 h, seeds 1-2).

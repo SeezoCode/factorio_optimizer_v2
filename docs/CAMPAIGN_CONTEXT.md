@@ -135,6 +135,14 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
+**The user's Mac (from 2026-12-01 00:50 UTC, all 10 cores until the user says stop)**: attached via Remote Control
+(folder IdeaProjects; Bash/Read with `_host: filips-macbook-air-2`, zsh, 10 min per foreground command; background jobs
+there never notify: start them with nohup and read their output files). Work copy: ~/IdeaProjects/fo_bench, a clone of
+this branch (push here, then on the Mac `git fetch --no-tags --depth 1 origin <branch>`, rev-parse, `git diff --raw HEAD
+<sha>`, `git checkout <sha>`, `tools/flow-sim/bench/unpack.sh` for models in tools/flow-sim/bench/models). Sweeps:
+`FLOW_SIM_SCRATCH=.../fo_bench/tmp nohup python3 tools/flow-sim/sweep.py ... --jobs 10 > sweeps/mN.txt &`. Speed: 4 runs at
+once 76x each (303x together), 10 at once about 35-47x each; one seed gives the same run there as here.
+
 As of 2026-11-30 22:20 UTC: **no keep-alive scheduled tasks any more** (deleted on the user's OK so that their Mac
 can be attached; a computer cannot be attached while scheduled tasks are pending). Keep a Monitor armed at all times
 (they wake the session at their 30-minute expiry). The final report is still due 2026-12-06 19:00 UTC. The user's Mac
