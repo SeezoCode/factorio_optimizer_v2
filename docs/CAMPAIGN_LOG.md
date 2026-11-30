@@ -878,3 +878,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   fixed). Logistic and py2 now both last to hours 9-11 in the model, not to 12.
 - 10:40 UTC, sweep16 (logistic, balanced shares + relief_keep, 12 h): 96.1, 77.4, 76.8%, all ending at hours 9-11.
   12 h diagnoses running for logistic (seed 3) and py2's game build (seed 2) to find the next limit.
+- 10:35 UTC, the py2 12 h diagnosis (game build, gain_keep + relief_keep, seed 2): 7, 6, 6, 6, 6, 4, 4, 6, 5, 4, 4, 4,
+  100.0% of plan and kept on to the end (the same seed in sweep15 ended at hour 10: HashMap order, so near the line).
+  The pack waits mostly on plastic (melamine ← phenol ← lignin ← sodium hydroxide ← saline water) and in hours 8-9 on
+  flasks, casein, zipir eggs. The cage loops (caged ulric, xeno, mukmoux, simik) stop at hour 2, when seeding ends:
+  they never ran on their own, but the pack does not need them at plan. py2_g12b (the game) at game hour 1 (0.9x real
+  time, ends ~22:30 UTC).
