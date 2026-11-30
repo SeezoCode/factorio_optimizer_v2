@@ -787,3 +787,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   coal); the factory holds 200+ cobalt extract (nisi's catalyst) while tpa waits for it (looking where). py2_lr base
   over seeds 2, 3: 88.5% and 88.5% (both end at hour 8). Logistic with balanced shares (logi_sh) seed 2: 99.4% PASS (the
   old shares' seed 2: 69.4% FAIL).
+- 04:45 UTC, chem m3's cobalt extract (model, 2.6 h): 252 in the factory, ~235 queued on the belt of nisi (its
+  catalyst) and molten stainless steel, which take little; tpa's belt holds 3. Of the two cobalt-extract makers one
+  (planned 100% to tpa) is short of cyanic acid, the other reaches only the nisi/stainless belt and stands idle with
+  it full. Cyanic acid is short of ammonia (one organic-solvent2 for 13 users). Layout points for the designer: a
+  critical user reachable from one of two makers; the scarce fluid's users all on one segment.
+- Logistic with the balanced shares over seeds 1-4: 99.4, 99.4, 100.7, 99.4%, all PASS (the old build 2 of 3).
