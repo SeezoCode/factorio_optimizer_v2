@@ -803,3 +803,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   gain never covers resilin's use, the oleochemicals stop, then solidified-sarcorus and the pack. loop_fluid_off does
   not help (seed 2: 73.2%, base 88.5%): stopped, resilin's box still holds the loop's stock. `gain_keep` (opt-in: a
   machine planned for the gain of its own ingredient keeps to its plan while behind it) in sweep8 over seeds 2-4.
+- 05:35 UTC, py3 with today's builder (py3_sh): 7, 2, 0, 0, 0 in the model; at hour 3 the pack waits on alien sample 3
+  <- primers <- lab instrument <- equipment chassis, short of tin plate while 8,380 tin plates stood in the factory.
+  **A model gap**: a splitter straight into another splitter had no output on that side (the loader linked splitter
+  outputs to belts only), so the chassis's branch got nothing. Fixed (a one-tile path between them); py3 has one such
+  pair, the other sciences none. py3 again. sweep7 (loop_fluid_off): seeds 2, 3: 73.2%, 88.5% (base 88.5, 88.5): no gain.
