@@ -146,13 +146,13 @@ return function(ctx)
         if field(v, 0) > 0 and q.used then wanted = true; why = why or ("wait " .. q.k) end
         -- (Fill only for what it was planned for: chem's melamine, planned at 0.0001 crafts/s, made CO2 and sludge
         -- on the side and ran at 150 times its plan for an acetic acid plant behind on CO2, on scarce ammonia.)
-        if field(v, 1) > 0 and (q.main or p.fill_any) then for_behind = true end
+        if field(v, 1) > 0 and (q.main or p.fill_main ~= true) then for_behind = true end
       end
     end
     for _, c in pairs(q.hands or {}) do
       local v = bus(c)
       if field(v, 0) > 0 then wanted = true; why = why or ("hand " .. q.k) end
-      if field(v, 1) > 0 and (q.main or p.fill_any) then for_behind = true end
+      if field(v, 1) > 0 and (q.main or p.fill_main ~= true) then for_behind = true end
     end
   end
   if not wanted then
