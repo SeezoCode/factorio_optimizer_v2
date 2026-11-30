@@ -2289,7 +2289,11 @@ local function start(params)
                 local stack = prototypes.item[p.name] and prototypes.item[p.name].stack_size or 100
                 c = { name = p.name, signal = { type = "item", name = p.name },
                   limit = math.max(1, math.min(math.ceil(relief_limit(e, r) * amount * (p.probability or p.independent_probability or 1)), stack - math.ceil(amount) + 1)) }
-                if own[p.name] then c.limit = c.limit + relief_limit(e, r) * (own_amount[p.name] or 1); c.catalyst = true end
+                -- (A catalyst: its output limit and one craft's worth in the input. A machine whose output stands
+                -- at a product's limit takes no more in, so its input does not fill: logistic's mukmoux renderer held
+                -- 1 speaker in and 2 out, 3 under the old limit of 4 (a full input and output), took no more caged
+                -- mukmoux, and the factory's five cages stood in front of it from hour 3 (the model, seed 2).)
+                if own[p.name] then c.limit = c.limit + (own_amount[p.name] or 1); c.catalyst = true end
                 items[#items + 1] = c
               else
                 for i = 1, (e.fluids_count or 0) do

@@ -1006,3 +1006,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   from 7,200 s: seed 1 71.7, seed 2 PASS 99.4%. sweep25: relief_keep giving way after 60 s full changed nothing on
   logistic seed 2 (28.4%, the same run): the renderer is not "full" by the cell's product limits; its catalyst (the
   programmable speaker, taken and given back) has no product entry in the cell. Dumping the renderer at hour 3.5.
+- 16:57 UTC, **the real cause of logistic seed 2's death**: the mukmoux renderer (full-render-mukmoux-music) takes a
+  programmable speaker and gives it back; at hour 3 it held 1 speaker in and 2 out. Its output at a product's limit
+  (2), inserters put nothing more in (the game's rule, sandbox-measured), so its caged mukmoux stayed on the belt in
+  front of it with the factory's five cages, and the other renderer (2 speakers in, no caged mukmoux) could not take
+  its speakers either. The catalyst exit (--exit-catalyst) opened only at input + output >= 4 (a full input and
+  output), but a machine whose output is full is fed no more, so the input stood at 1: 3, never 4. Builder fix: a
+  catalyst's exit limit is the output limit plus one craft's worth. relief_keep's 60 s rule did nothing here (the
+  renderer was not full by any cell product). sweep24 rk + behind_slow + clamped cap 4: 71.7, 99.4, 89.8 (mean 87.0):
+  every rule mix sits at 85-89% mean with about one seed in three passing; the deaths are deadlocks like this one.
+  Re-exporting logistic with the fix as logi_cx.
