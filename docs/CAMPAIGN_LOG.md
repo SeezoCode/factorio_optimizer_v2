@@ -936,3 +936,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   dead stock, large for a slow item), and a designer point: the biggest user of a slow item last on its belt, or the
   belt short. At hour 4.3 the printers themselves stood short of psc (stem cells from bones, chitin, mukmoux fat,
   oxygen); a 4.5 h `--flow` on those running.
+- 12:40 UTC, **designer: `route.last_user_below`** (opt-in, PathFinder claimable/markLastUsers): a chain carrying
+  less than that many items/s past two or more consumers visits its biggest consumer last, so the queue at the belt's
+  end forms where the most is needed; a chain that cannot route so routes again without it. py3's gas bladders come
+  from block 15 into block 10 through a port (0.05/s), past the hot-air maker to the acetylene maker. Snapshot
+  /opt/fo/1130-1228 is `current`. py-science-pack-3_m3 = m2 with block 10 re-searched under last_user_below 0.5
+  (resume/job.json tuning), then the stitch: starts when a core is free.

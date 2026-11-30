@@ -177,6 +177,8 @@ class PathFinder(internal val p: RouteProblem) {
          * (not split), 1 after those (its producer's largest share), 2 after those and the largest shares too.
          */
         var rank = 0
+        /** The chain's biggest consumer, visited after its other consumers (route.last_user_below). */
+        var last = false
         val role get() = base.role
         val machine get() = base.machine
     }
@@ -477,6 +479,7 @@ class PathFinder(internal val p: RouteProblem) {
             }
         }
         keepProducersWhole(dropRate, beltCap)
+        markLastUsers()
         if (config.laneSharing || plan.ports.any { it.pairWith >= 0 }) pairChains()
         routed = arrayOfNulls(nets.size)
         netOrder = arrayOfNulls(nets.size)
@@ -712,7 +715,26 @@ class PathFinder(internal val p: RouteProblem) {
     // 0.0370369733/s, taken 0.0370370370/s), and an absolute 1e-9 left such a consumer unclaimable for good.
     private fun claimable(v: Int) = need[v] > 0 && (vts[v].role == Role.PRODUCER || surplus[vts[v].slot] >= share(v) * (1 - 1e-4) - 1e-6) &&
         (vts[v].rank == 0 || !orderLast[termNet[v]] || nets[termNet[v]].terms.all { t ->
-            vts[t].rank >= vts[v].rank || vts[t].role != Role.PRODUCER || vts[t].base.item != vts[v].base.item || need[t] <= 0 })
+            vts[t].rank >= vts[v].rank || vts[t].role != Role.PRODUCER || vts[t].base.item != vts[v].base.item || need[t] <= 0 }) &&
+        (!vts[v].last || !userLast[termNet[v]] || nets[termNet[v]].terms.all { t -> t == v || vts[t].role != Role.CONSUMER || need[t] <= 0 })
+
+    /** Chains that still visit their biggest consumer last (route.last_user_below; one that cannot route so drops it). */
+    private val userLast by lazy { BooleanArray(nets.size) { true } }
+
+    /** route.last_user_below: marks each slow chain's biggest consumer to be visited last. */
+    private fun markLastUsers() {
+        if (tun.lastUserBelow <= 0) return
+        var marked = 0
+        for (n in nets) {
+            if (n.item2 != null || n.outTiles.isNotEmpty() || n.idx in loopNets) continue
+            val flow = n.sourceRate + n.terms.filter { vts[it].role == Role.PRODUCER }.sumOf { vts[it].rate }
+            val cons = n.terms.map { vts[it] }.filter { it.role == Role.CONSUMER }
+            if (flow >= tun.lastUserBelow || cons.size < 2) continue
+            cons.maxByOrNull { it.rate }!!.last = true
+            marked++
+        }
+        if (marked > 0) log += "$marked slow chains visit their biggest consumer last (route.last_user_below ${tun.lastUserBelow})"
+    }
 
     /** Chains that still order split producers' shares after their other producers (one that cannot route so drops it). */
     private val orderLast by lazy { BooleanArray(nets.size) { true } }
@@ -720,6 +742,12 @@ class PathFinder(internal val p: RouteProblem) {
     /** Routes chain [w]; if it fails with split producers' shares held back ([VT.rank]), once more without that. */
     private fun routeChain(w: Int): Boolean {
         if (routeNet(nets[w])) return true
+        if (userLast[w] && nets[w].terms.any { vts[it].last }) {
+            userLast[w] = false
+            log += "chain $w (${nets[w].item}): routes only with its biggest consumer anywhere along it"
+            ripUp(w)
+            if (routeNet(nets[w])) return true
+        }
         if (!orderLast[w] || nets[w].terms.none { vts[it].rank > 0 }) return false
         orderLast[w] = false
         log += "chain $w (${nets[w].item}): routes only with its split producers' shares among its other producers"

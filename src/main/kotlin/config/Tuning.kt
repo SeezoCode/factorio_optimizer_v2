@@ -332,6 +332,15 @@ data class RouteTuning(
      * and another from the makers (a consumer on both drained the makers' belt, see PathFinder buildGeneralChains 0b).
      */
     @SerialName("port_one_chain") val portOneChain: Boolean = true,
+    /**
+     * A chain carrying less than this (items/s, all its producers and its port together) past two or more consumers
+     * visits its biggest consumer last: what the others leave rolls to the belt's end and queues there, so the end is
+     * where the most is needed. Py science 3's gas bladders (0.06/s) passed the hot-air maker (0.046/s) at hop 18 of 26
+     * on their way to the acetylene maker (0.007/s) at the end: 292 queued there while the hot-air maker stood short,
+     * the queue two hours of the plan's bladders from reaching back to it (the flow model, 2026-11-30). A chain that does
+     * not route so routes once more without it. 0 (the default): off.
+     */
+    @SerialName("last_user_below") val lastUserBelow: Double = 0.0,
     /** A chain may weave through the second underground tier while its flow (on a lane pair, each item's) fits this share of one of that tier's lanes. */
     @SerialName("weave_belt_share") val weaveBeltShare: Double = 0.98,
     /** How many tile conflicts one unrouted chain counts as when comparing routing iterations and rounds. */
