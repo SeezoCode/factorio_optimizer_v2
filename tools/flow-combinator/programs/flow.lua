@@ -107,7 +107,11 @@ return function(ctx)
 
   -- On the bus: waiting, behind and pushing.
   for _, g in pairs(p.ings) do
-    if want[g.k] then
+    -- (A user the loop holds back does not wait meanwhile, so that its makers send the item to the loop's belt:
+    -- py2's fish breeder kept sending 62% of its fish to the renderers' belt, their inserters held, while the
+    -- fish-egg breeder on its other belt starved and the fish loop died. params.loop_quiet.)
+    local quiet = p.loop_quiet == true and g.loop_out and field(bus(g.agg), 0) > 0
+    if want[g.k] and not quiet then
       for _, c in pairs(g.ch) do put(c, 1 + ((short[g.k] and behind) and F10 or 0)) end
     end
     -- (Quotas: one short of the item and within its own quota counts as waiting for it: those over theirs give way.
