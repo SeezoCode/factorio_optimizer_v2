@@ -694,3 +694,18 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   product of its cell, so its users' waits never turned it on (now a listening product). Chem, py-2, py-3 exported
   again. New in --diagnose: inserter-bound machines (inserter time shares in the model), each cell's decision in
   the shortage chain, belt queues followed through splitters, port queues only counted.
+- 00:00-00:35 UTC, the model's sciences after the builder fixes (L1c): chem 4, 7, 3 pack crafts by hour (65% over
+  3 h, was 46%), 6 h: 3, 6, 5, 2, 1, 2; py3 8, 1, 0, 0 (was 6, then none); py2 (before the newest fixes) 7, 7, 6, 5, 4,
+  then 0. What they showed:
+  - **A bulk inserter drops onto a belt at 14.4 items/s (express), 11.3 (fast), 6.9 (yellow)**, measured again in the
+    sandbox (test/bulkdrop.lua): the 6.77/s of 11-29 was a test belt drained by a fast inserter. The model now drops
+    one item per 0.217 tiles of belt; the designer's own figures (Plan.kt) were right all along.
+  - Hand-over channels only for what the handing machine makes; a recipe's own ingredient with a gain listens
+    whatever the machine was planned for (py3's maggots: naphtha-arqad gains 0.5 a craft, planned for naphtha).
+  - py2's fish loop (fish -> fish-egg -> fish) died at hour 5: the egg breeder stood off 45% of the time while the
+    renderers took the fish. A rule to let the loop's user claim its keep on or off broke logistic in the model
+    (4 pack crafts, then none): off by default (flow.lua `loop_keep_first`).
+  - chem: melamine, planned at 0.0001 crafts/s, ran 210 crafts in 6 h (150x) for its CO2 and sludge, the rate cap
+    lifted by an acetic acid plant behind on CO2, and took the ammonia the cyanic acid -> cobalt extract -> tpa ->
+    kevlar -> optical fiber chain lacked. Fill (the cap giving way to a user behind) now only for a machine's main
+    products (flow.lua; `fill_any` restores the old rule).
