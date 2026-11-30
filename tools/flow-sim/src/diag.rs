@@ -29,6 +29,9 @@ pub struct Diag {
     pub user_item: HashMap<String, String>,
     /// item -> machines short of it, summed over the snapshots (for the leaks: ports taking what machines lack)
     pub short_of: HashMap<Sig, u32>,
+    /// (machine, item) -> (snapshots short of it while it queued downstream of the machine's own pickup on its belt,
+    /// the most queued there, the users that queue serves)
+    pub queued_past: HashMap<(usize, Sig), (u32, i64, Vec<usize>)>,
 }
 
 impl Diag {
@@ -63,7 +66,7 @@ impl Diag {
             }
         }
         li.sort_by_key(|s| w.sig.name(*s).to_string());
-        Diag { loop_stock: vec![], temp_blocked: HashMap::default(), loop_items: li, unheard: HashMap::default(), makers_of: None, user_item: HashMap::default(), short_of: HashMap::default() }
+        Diag { loop_stock: vec![], temp_blocked: HashMap::default(), loop_items: li, unheard: HashMap::default(), makers_of: None, user_item: HashMap::default(), short_of: HashMap::default(), queued_past: HashMap::default() }
     }
 
     /// Everything of one item in the factory: machines (in, out), belts, chests, hands.
@@ -90,7 +93,83 @@ impl Diag {
         n
     }
 
+    /// Items of `sig` on a belt downstream of a point: on path `p` past position `from`, then along its exits (paths and
+    /// both sides of splitters), up to `hops` paths. With the machines whose inserters pick from those paths.
+    fn downstream(w: &World, p: usize, from: f32, sig: Sig, hops: usize, seen: &mut HashSet<usize>, users: &mut Vec<usize>, pick_at: &HashMap<usize, Vec<(f32, usize)>>) -> i64 {
+        if hops == 0 || !seen.insert(p) {
+            return 0;
+        }
+        let path = &w.belts.paths[p];
+        let mut n = path.items.iter().filter(|x| x.0 == sig && x.1 > from).count() as i64;
+        for &(at, mi) in pick_at.get(&p).map(|v| v.as_slice()).unwrap_or(&[]) {
+            if at >= from && !users.contains(&mi) {
+                users.push(mi);
+            }
+        }
+        match path.exit {
+            crate::belts::Exit::Path(q, off) => n += Self::downstream(w, q, off - 0.01, sig, hops - 1, seen, users, pick_at),
+            crate::belts::Exit::Split(si, lane) => {
+                for side in 0..2 {
+                    if let Some(q) = w.belts.splitters[si].outs[side][lane] {
+                        n += Self::downstream(w, q, -1.0, sig, hops - 1, seen, users, pick_at);
+                    }
+                }
+            }
+            _ => {}
+        }
+        n
+    }
+
+    /// A machine short of an item (enabled, lacking a craft's worth) while that item queues on its own belt past the
+    /// point its inserter picks at, for users further down: py3's hot-air maker picked gas bladders at hop 18 of 26 of
+    /// their belt while 292 queued at the end for the acetylene maker; the queue must reach back to it first.
+    fn snap_queued_past(&mut self, w: &World) {
+        // (each path: where inserters into machines pick on it)
+        let mut pick_at: HashMap<usize, Vec<(f32, usize)>> = HashMap::default();
+        let mut picks_of: HashMap<usize, Vec<usize>> = HashMap::default(); // machine -> belt entities its inserters pick from
+        for ins in w.inserters.iter() {
+            if let (&Target::Belt(b), &Target::Machine(mi)) = (&ins.pickup, &ins.drop) {
+                picks_of.entry(mi).or_default().push(b);
+                for l in w.belts.ents[b].lanes.iter().flatten() {
+                    pick_at.entry(l.0).or_default().push((l.1, mi));
+                }
+            }
+        }
+        for (mi, m) in w.machines.iter().enumerate() {
+            if m.disabled_cb || m.status != Status::NoIngredients {
+                continue;
+            }
+            let Some(r) = m.recipe else { continue };
+            let Some(bs) = picks_of.get(&mi) else { continue };
+            for ing in w.recipes[r].ingredients.iter().filter(|i| !i.fluid) {
+                if inv_get(&m.input, ing.sig) as f64 >= ing.amount {
+                    continue;
+                }
+                let mut n = 0;
+                let mut users = vec![];
+                let mut seen = HashSet::default();
+                for &b in bs.iter() {
+                    for l in w.belts.ents[b].lanes.iter().flatten() {
+                        n += Self::downstream(w, l.0, l.1 + l.2, ing.sig, 64, &mut seen, &mut users, &pick_at);
+                    }
+                }
+                users.retain(|&u| u != mi);
+                if n as f64 >= (4.0 * ing.amount).max(8.0) {
+                    let e = self.queued_past.entry((mi, ing.sig)).or_insert((0, 0, vec![]));
+                    e.0 += 1;
+                    e.1 = e.1.max(n);
+                    for u in users {
+                        if !e.2.contains(&u) {
+                            e.2.push(u);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     pub fn snapshot(&mut self, w: &World, cells: &Cells, hour: f64) {
+        self.snap_queued_past(w);
         // unheard waits: a cell posting "waiting" on a channel no maker answers
         if self.makers_of.is_none() {
             let mut mk: HashMap<String, Vec<(usize, String)>> = HashMap::default();
@@ -662,6 +741,19 @@ impl Diag {
             jlk.push(serde_json::json!({"item": name(sg), "ports": inv_get(&taken, sg), "relieved": inv_get(&w.relieved, sg), "made": made.get(&sg).unwrap_or(&0.0), "short": short}));
         }
         js.insert("leaks".into(), serde_json::Value::Array(jlk));
+
+        // 8. short while its item queues past it: a machine starved of an item that stands on its own belt further on
+        let _ = writeln!(out, "== queued past a short machine (an item queues on its belt past the point the machine picks at; snapshots)");
+        let mut qp: Vec<(&(usize, Sig), &(u32, i64, Vec<usize>))> = self.queued_past.iter().collect();
+        qp.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(b.1 .1.cmp(&a.1 .1)).then(a.0.cmp(b.0)));
+        let mut jqp = vec![];
+        for (&(mi, sg), (k, most, users)) in qp.iter().take(25) {
+            let m = &w.machines[mi];
+            let us: Vec<String> = users.iter().take(4).map(|&u| format!("#{} [{}]", w.machines[u].id, rname(&w.machines[u]))).collect();
+            let _ = writeln!(out, "  #{} [{}] short of {} in {} snapshots, up to {} queued past it; further users {}", m.id, rname(m), name(sg), k, most, us.join(", "));
+            jqp.push(serde_json::json!({"id": m.id, "recipe": rname(m), "item": name(sg), "snapshots": k, "most": most, "users": users.iter().map(|&u| w.machines[u].id).collect::<Vec<_>>()}));
+        }
+        js.insert("queued_past".into(), serde_json::Value::Array(jqp));
         let _ = total_ticks;
         (out, serde_json::Value::Object(js))
     }

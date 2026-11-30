@@ -185,7 +185,10 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   two- and three-recipe loops, those that ran dry first. `--where a,b`, `--seed N`; `sweep.py --models run:h,...
   --seeds 1,2,3 --variant base --variant 'name:old=>new;;old=>new'` (flow.lua variants over models and seeds).
   `--flow a,b` (2026-11-30): every maker and user of an item or fluid over the run, planned and actual rate, the
-  share of plan and the status it stood in most (chem's ammonia: one by-product maker for 11 users).
+  share of plan, the status it stood in most and its cell's decisions (chem's ammonia: one by-product maker for 11
+  users; logistic's barrel makers at 3-5x plan on scarce steel). `--diagnose` section 8 "queued past a short machine":
+  a machine short of an item that queues on its own belt past the point its inserter picks at (py3's hot-air maker,
+  hop 18 of 26 on the gas-bladder belt, 292 bladders queued at the end for the acetylene maker).
 - **Deterministic since 2026-11-30 10:40**: maps use a fixed hasher (world.rs `HashMap`/`HashSet` aliases: SipHash
   with zero keys; write `HashMap::default()`, not `new()`), and LuaJIT is built with `LUAJIT_SECURITY_PRNG=0`
   (tools/flow-sim/.cargo/config.toml, read only when cargo runs in tools/flow-sim; after changing it `cargo clean -p
