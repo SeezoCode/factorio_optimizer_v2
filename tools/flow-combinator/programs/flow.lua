@@ -302,6 +302,21 @@ return function(ctx)
       end
     end
   end
+  -- (Relief exits keep what a user waits for: the product's own signal far below zero on the machine's red wire, so
+  -- the exit's decider ("P at its limit and Q under its own") does not see P at its limit. Logistic's guar separation
+  -- dumped 7,044 of its 15,350 guar seeds while the starch makers stood short of them; its mulch half the saps; the
+  -- animal loop died at hour 5. The cell takes its own output out of what it reads, so it still sees the contents.
+  -- params.relief_keep.)
+  if p.relief_keep == true then
+    for _, q in pairs(p.prods) do
+      if q.k:sub(1, 5) == "item/" and not q.listen then
+        local asked = false
+        for _, o in pairs(q.outs) do if o.ch and field(bus(o.ch), 0) > 0 then asked = true end end
+        for _, c in pairs(q.hands or {}) do if field(bus(c), 0) > 0 then asked = true end end
+        if asked then red[q.k] = (red[q.k] or 0) - 100000 end
+      end
+    end
+  end
   for s in pairs(hold) do red[s] = 1 end
   mem.held = 0
   for _ in pairs(hold) do mem.held = mem.held + 1 end
