@@ -40,8 +40,10 @@ blocked maker.
 |---|---|
 | Automation | short test: **98%** (pass) |
 | Py science 1 | **pass** (py1_circ, 2026-11-29 13:25 UTC): 99.9% of plan at the port over 10 measured hours, 73 of 73.5 packs in the last 3 hours, no starters after the warm-up |
-| Logistic | **pass** (logi_x1, 2026-11-29 22:40 UTC): 100% of plan at the port over 2 measured hours (a 4 h run: 2 h warm-up, 2 h measured; the full 12 h run is next). Before: L2s (the factory-flow mod with loop starters all along) |
-| Py science 2, chemical, Py science 3 | the flow simulator first (tools/flow-sim): Py-2 fails at 48.7% (the moondrop seed loop dies from hour 5), chemical at 0% (the stainless steel chain: steam for the oil refinery); a game check of chemical running |
+| Logistic | **pass** over 4 h (logi_x1, logi_x3: 100% of plan over 2 measured hours). The full 12 h game run (logi_g12, old plan shares) stalled at game hour 5 on the animal loop, as the model forecast. In the model, balanced shares + relief_keep last to hours 9-11 (84.7-96.1%); the next limit is the barrel loop (2026-11-30 11:00 UTC) |
+| Py science 2 | game check **py2_g12b** running (gain_keep + relief_keep, 2 h + 10 h, ends ~22:30 UTC); the model forecasts 97.7-100% of plan over 12 h, near the "kept on to the end" line |
+| Chemical | model (m3 layout): dies at hour 3; a 0.0001 crafts/s melamine maker runs at up to 177x its plan on the cyanic acid and ammonia the pack's chain needs (the uncapped fill for a main product); fill_cap_main in test |
+| Py science 3 | model: lives to hour 4 (after a model fix for splitters feeding splitters); next limit the gas bladders for hot air |
 
 ## Final report (deadline 2026-11-29 19:00 UTC)
 
