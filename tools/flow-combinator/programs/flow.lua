@@ -138,21 +138,19 @@ return function(ctx)
   -- (mem.why: what decided, for diagnostics only: target, free, wait <product>, hand <product>, push <ingredient>,
   -- cap, idle)
   local why = p.target and "target" or (p.free and "free" or nil)
-  local for_behind = false
+  local for_behind, for_behind_main = false, false
   for _, q in pairs(p.prods) do
     for _, o in pairs(q.outs) do
       if o.ch then
         local v = bus(o.ch)
         if field(v, 0) > 0 and q.used then wanted = true; why = why or ("wait " .. q.k) end
-        -- (Fill only for what it was planned for: chem's melamine, planned at 0.0001 crafts/s, made CO2 and sludge
-        -- on the side and ran at 150 times its plan for an acetic acid plant behind on CO2, on scarce ammonia.)
-        if field(v, 1) > 0 and (q.main or p.fill_main ~= true) then for_behind = true end
+        if field(v, 1) > 0 then for_behind = true; if q.main then for_behind_main = true end end
       end
     end
     for _, c in pairs(q.hands or {}) do
       local v = bus(c)
       if field(v, 0) > 0 then wanted = true; why = why or ("hand " .. q.k) end
-      if field(v, 1) > 0 and (q.main or p.fill_main ~= true) then for_behind = true end
+      if field(v, 1) > 0 then for_behind = true; if q.main then for_behind_main = true end end
     end
   end
   if not wanted then
@@ -169,7 +167,12 @@ return function(ctx)
     local win, slack = 600, p.slack or 3
     if p.cap_slow ~= false and p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
     local made, span = made_since(win)
-    if made > p.crafts * span * p.rate_cap + slack and not (p.fill and for_behind) then wanted = false; why = "cap" end
+    -- (Fill for a by-product only up to fill_cap times the plan: chem's melamine, planned at 0.0001 crafts/s, made
+    -- CO2 and sludge on the side and ran at 150 times its plan for an acetic acid plant behind on CO2, on scarce
+    -- ammonia. Without the fill for by-products logistic fell to half in the model.)
+    local fill = p.fill and (for_behind_main or (for_behind and not (p.fill_cap and p.fill_cap > 0
+      and made > p.crafts * span * p.fill_cap + slack)))
+    if made > p.crafts * span * p.rate_cap + slack and not fill then wanted = false; why = "cap" end
   end
   local on = wanted
   mem.on = on
