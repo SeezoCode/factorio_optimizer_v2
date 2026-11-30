@@ -953,7 +953,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the stitch 21 min (its threads at nice 15 under the game's 10). Exporting as py3_m3s (today's builder). sweep19
   rk + fill_cap_main 4 on logistic: 59.9% (seed 1; rk alone 99.8), 68.5% (seed 2; rk alone 28.4, and it never stops:
   3, 2, 3, 4, 1, 4, 9, 4). sweep20: fill_cap_main 2 on chem 28.9, 31.0% (fcm4 39.5 mean, base 23.8).
-- 13:40 UTC, py3_m3s exported (57,499 entities, 628 machines): the hot-air maker now picks at the last belt of the
+- 13:25 UTC, py3_m3s exported (57,499 entities, 628 machines): the hot-air maker now picks at the last belt of the
   gas-bladder chain (route.last_user_below works). In the model (6 h, seed 1) against py3_sh's 6, 9, 5, 2, 0, 0.
   sweep19 complete for rk + fill_cap_main 4 on logistic 8 h: 59.9, 68.5, 66.9 (mean 65.1; rk alone 99.8, 28.4, 46.1,
   mean 58.1): with the cap logistic never stops and ends near plan (6, 5, 6 an hour), but starts slowly (3, 2, 2, 3:
