@@ -93,6 +93,8 @@ return function(ctx)
   if not working then
     for _, q in pairs(p.prods) do if not q.catalyst and (R[q.k] or 0) >= q.limit then full = true end end
   end
+  -- (Since when it stands full, for relief_keep.)
+  if full then mem.full_since = mem.full_since or tick else mem.full_since = nil end
 
   -- Quotas: an ingredient taken over the quota window more than its planned intake x factor plus two crafts (a
   -- slow user, planned for under three crafts in the window: over the time three take, at most 4 h, plus one craft).
@@ -321,7 +323,11 @@ return function(ctx)
   -- dumped 7,044 of its 15,350 guar seeds while the starch makers stood short of them; its mulch half the saps; the
   -- animal loop died at hour 5. The cell takes its own output out of what it reads, so it still sees the contents.
   -- params.relief_keep.)
-  if p.relief_keep == true then
+  -- (Not past relief_keep_s seconds standing full (default 60): logistic's mukmoux renderer stood full of mukmoux
+  -- fat its users asked for but could not take as fast; kept, it took no more caged mukmoux, the factory's five
+  -- cages stood in front of it as caged mukmoux, and the animal sample's bones stopped at hour 3.)
+  local stuck = mem.full_since and tick - mem.full_since > (p.relief_keep_s or 60) * 60
+  if p.relief_keep == true and not stuck then
     for _, q in pairs(p.prods) do
       if q.k:sub(1, 5) == "item/" and not q.listen then
         local asked = false
