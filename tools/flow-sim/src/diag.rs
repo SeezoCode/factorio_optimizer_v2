@@ -32,6 +32,8 @@ pub struct Diag {
     /// (machine, item) -> (snapshots short of it while it queued downstream of the machine's own pickup on its belt,
     /// the most queued there, the users that queue serves)
     pub queued_past: HashMap<(usize, Sig), (u32, i64, Vec<usize>)>,
+    /// (machine, item) -> snapshots where, short, it also had the item on its own pickup belt (its inserter held)
+    pub queued_at: HashMap<(usize, Sig), u32>,
 }
 
 impl Diag {
@@ -66,7 +68,7 @@ impl Diag {
             }
         }
         li.sort_by_key(|s| w.sig.name(*s).to_string());
-        Diag { loop_stock: vec![], temp_blocked: HashMap::default(), loop_items: li, unheard: HashMap::default(), makers_of: None, user_item: HashMap::default(), short_of: HashMap::default(), queued_past: HashMap::default() }
+        Diag { loop_stock: vec![], temp_blocked: HashMap::default(), loop_items: li, unheard: HashMap::default(), makers_of: None, user_item: HashMap::default(), short_of: HashMap::default(), queued_past: HashMap::default(), queued_at: HashMap::default() }
     }
 
     /// Everything of one item in the factory: machines (in, out), belts, chests, hands.
@@ -146,12 +148,17 @@ impl Diag {
                     continue;
                 }
                 let mut n = 0;
+                let mut at = 0;
                 let mut users = vec![];
                 let mut seen = HashSet::default();
                 for &b in bs.iter() {
                     for l in w.belts.ents[b].lanes.iter().flatten() {
+                        at += w.belts.paths[l.0].items.iter().filter(|x| x.0 == ing.sig && x.1 >= l.1 && x.1 <= l.1 + l.2).count();
                         n += Self::downstream(w, l.0, l.1 + l.2, ing.sig, 64, &mut seen, &mut users, &pick_at);
                     }
+                }
+                if at > 0 {
+                    *self.queued_at.entry((mi, ing.sig)).or_insert(0) += 1;
                 }
                 users.retain(|&u| u != mi);
                 if n as f64 >= (4.0 * ing.amount).max(8.0) {
@@ -750,7 +757,9 @@ impl Diag {
         for (&(mi, sg), (k, most, users)) in qp.iter().take(25) {
             let m = &w.machines[mi];
             let us: Vec<String> = users.iter().take(4).map(|&u| format!("#{} [{}]", w.machines[u].id, rname(&w.machines[u]))).collect();
-            let _ = writeln!(out, "  #{} [{}] short of {} in {} snapshots, up to {} queued past it; further users {}", m.id, rname(m), name(sg), k, most, us.join(", "));
+            let held = *self.queued_at.get(&(mi, sg)).unwrap_or(&0);
+            let note = if held > 0 { format!(" (in {} of them on its own pickup belt too: its inserter held)", held) } else { String::new() };
+            let _ = writeln!(out, "  #{} [{}] short of {} in {} snapshots, up to {} queued past it{}; further users {}", m.id, rname(m), name(sg), k, most, note, us.join(", "));
             jqp.push(serde_json::json!({"id": m.id, "recipe": rname(m), "item": name(sg), "snapshots": k, "most": most, "users": users.iter().map(|&u| w.machines[u].id).collect::<Vec<_>>()}));
         }
         js.insert("queued_past".into(), serde_json::Value::Array(jqp));
