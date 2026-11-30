@@ -812,3 +812,4 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   3 <- 2 <- primers <- petri-dish bacteria <- petri dish <- empty petri dish <- hot air <- gas bladder (none).
   gain_keep on py2_lr seed 2: **100.0% PASS over 10 h** (7, 6, 7, 5, 6, 3, 3, 2, 2, 0; base 88.5% FAIL); seeds 3, 4 and
   logistic/chem with it running.
+- 06:15 UTC, sweep7: loop_fluid_off on py2_lr 0 of 3 (73.2, 88.5, 88.5%; base 88.5 x 3): rejected.
