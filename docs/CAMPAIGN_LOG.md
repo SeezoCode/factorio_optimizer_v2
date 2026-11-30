@@ -1074,3 +1074,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   mulch floods the channel: it made 0 crafts in every hour; each mulch craft over plan costs the loop a seed. New
   opt-in free_keep (a machine with no ingredients keeps to its plan: logistic has 5: navens spores, pressured air, the
   sap extractor, vacuum, yaedols spores); sweep35: rk + free_keep on logi_cx, 12 h, seeds 3-5.
+- 20:57 UTC, py2_cx2 seed 2 meat (10 h --flow): meat made at 166% of plan, the korlex food at 100%; the korlex milk maker
+  waits for barrels 75% of the time and the milk-barrel loop ran dry at hour 9: barrels again (as logistic's). A 9.5 h
+  --where on barrels running.
