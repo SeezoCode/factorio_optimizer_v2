@@ -195,6 +195,9 @@ return function(ctx)
       for _, c in pairs(g.ch) do if field(bus(c), 2) > 0 then pushed = true end end
       if not pushed then held_back = true end
     end
+    -- (A user outside a loop takes the loop's item only while it holds less than a craft's worth: py2's xyhiphoe
+    -- pool held 30 fish eggs, two crafts' worth, while the fish loop stood still short of 3. params.loop_out_one.)
+    if not held_back and p.loop_out_one == true and g.loop_out and (R[g.k] or 0) >= (g.fuel and 1 or g.amt) then held_back = true end
     if held_back then for _, s in pairs(g.ins) do hold[s] = true end end
   end
 
