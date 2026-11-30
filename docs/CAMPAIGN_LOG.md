@@ -840,3 +840,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   9, 9, 9, 8, 7, 0, 0, 0); sap-tree-mk03 ran dry at hour 4, caged mukmoux at 4.5. Logistic L1c dies in the animal loop
   about two to three hours after the starters stop. The 3 h model checks (all PASS) never reached it. Working on it in
   the model at 8 h.
+- 08:40 UTC, logi_g12 in the model, seed 2: 6, 8, 4, then none (19.7%). Every recipe of the animal loop at 10-30% of
+  plan (mukmoux render 29%, standing full 40% of the time, its cap switching it off at times; bonemeal 24% short of
+  bones; the sap-seed maker off 99.9%, its seeds not short). Testing `relief_keep` (opt-in, flow.lua: while a user
+  waits for an item, the cell writes that item far below zero on the machine's red wire, so the relief exit's decider
+  does not see it at its limit; the guar separation had dumped 7,044 of 15,350 guar seeds, the mulch half the saps).
