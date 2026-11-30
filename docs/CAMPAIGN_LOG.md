@@ -960,3 +960,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the cap also stops the catch-up that fills belts and stocks). New opt-in `fill_cap_after` (the cap starts that many
   seconds after the cell's first run); sweep21 (queued after sweep20): logistic rk + cap 4 from 7,200 s, rk + cap 8;
   chem cap 4 from 7,200 s. sweep20 behind_slow on chem seed 1: 23.8%.
+- 13:45 UTC, py3_m3s in the model (6 h, seed 1): 10, 12, 2, 0, 0, 0 (2.0%; m2 6, 9, 5, 2, 0, 0, 7.1%): the first
+  hours better, then the same death; the bladder printers still psc-limited (50-58%), hot air 30%. The new
+  "queued past a short machine" section finds the pattern all over py3: petri dish short of agar with 490 agar
+  queued past it, agar short of seaweed (1,016 past), pa-nickel short of copper plate (692), the fish breeder short
+  of filtration media (609), a caged-xeno maker short of bones (484). A maker crafts a batch for one user's ask, the
+  user takes its stock (one craft) and closes, the rest rolls to the belt's end and queues for its small last user;
+  the next ask makes another batch. Testing a user stock of 3 crafts (py3_m3s, 6 h, prog_st3).
