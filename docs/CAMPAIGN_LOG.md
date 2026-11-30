@@ -1102,3 +1102,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   be attached while scheduled tasks are pending); the session stays awake on its own monitors (30-minute expiries).
   sweep39 rk + free_keep on logi_cx 12 h seeds 1, 2, 6: 78.1, 99.8, 81.4% (all stop at hours 8-10): with seeds 3-5,
   0 of 6 pass at 12 h.
+- 23:01 UTC, sweep40 (logi_cx 12 h seeds 3-5): rk + free_keep + behind_slow 87.0, 83.6, 72.0% (stop at hours 8-9); rk +
+  free_keep + fill_cap_main 2: 0.0% (dead after hour 1: the warm-up needs fills): rejected. The animal web's machines
+  run at about 2-2.5x plan, mostly "asked", capped 3-10% of the time: at the general rate cap (2x plan). sweep41:
+  rate cap 1.5 (rk + free_keep). The py2 game made nothing in hours 10-11 (stopped, as the model said). Next game
+  check queued after it: logi_g12c (logistic L1c, logi_sh layout, --exit-catalyst-all, relief_keep + free_keep), the
+  catalyst fix's first game test.
