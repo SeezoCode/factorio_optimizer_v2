@@ -1067,3 +1067,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 20:30 UTC, py2_cx2 seed 2 (12 h diagnosis): 6, 5, 7, 5, 5, 2, 3, 6, 3, 3, 0, 2 (95.3%, kept-on fails). The pack's
   chain from hour 9: casein <- casein pulp <- casein mixture <- milk <- empty milk barrel <- barrel of milk <- korlex
   milk <- korlex food, short of meat; the milk-barrel loop ran dry at hour 9. A 10 h --flow on meat running.
+- 20:36 UTC, sweep34 (logi_cx, 12 h): rk seeds 3-5: 68.3, 56.9, 71.5% (dead from hours 6-7); rk + behind_slow seed 3:
+  70.6% (dead at hour 8; the rest stopped): behind_slow only delays it. **The sap loop's arithmetic**: a mulched tree
+  gives 2 seeds and 5-10 saps-mk03 (5 make 2 seeds), about 5 seeds' worth; a new tree takes 6. The plan closes the loop
+  with the sap extractor (sap-mk03: no inputs, 4 saps-mk03 per 80 s, 2.4 crafts/h), but nobody asks for it while the
+  mulch floods the channel: it made 0 crafts in every hour; each mulch craft over plan costs the loop a seed. New
+  opt-in free_keep (a machine with no ingredients keeps to its plan: logistic has 5: navens spores, pressured air, the
+  sap extractor, vacuum, yaedols spores); sweep35: rk + free_keep on logi_cx, 12 h, seeds 3-5.
