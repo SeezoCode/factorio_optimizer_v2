@@ -138,7 +138,7 @@ port over the measured window) over the level's full measured window.
 As of 2026-11-30 22:20 UTC: **no keep-alive scheduled tasks any more** (deleted on the user's OK so that their Mac
 can be attached; a computer cannot be attached while scheduled tasks are pending). Keep a Monitor armed at all times
 (they wake the session at their 30-minute expiry). The final report is still due 2026-12-06 19:00 UTC. The user's Mac
-(Filips-MacBook-Air-2, Remote Control folders IdeaProjects, remarkable, factorio_optimizer) may be used only once the
+(Filips-MacBook-Air-2, Remote Control folders IdeaProjects, remarkable, factorio_optimizer; the user chose **IdeaProjects**) may be used only once the
 user says so: request_computer_folder, then run the model's sweeps there (needs the repo and a Rust toolchain).
 
 As of 2026-11-30 14:30 UTC (the campaign ends 2026-12-06 19:00 UTC):
