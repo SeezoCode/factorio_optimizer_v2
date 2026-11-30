@@ -469,6 +469,25 @@ fn main() {
     out.insert("seconds".into(), serde_json::json!(secs));
     out.insert("game_seconds".into(), serde_json::json!((end - w.tick0) as f64 / 60.0));
     out.insert("measured_seconds".into(), serde_json::json!(measured_s));
+    // Kept on to the end (verify.py): the target makers' crafts over the last quarter of the measured time (two hours
+    // at least; whole hours here, as the game's hourly timeline makes it: 3 h of a 10 h window) at 80% of their plan.
+    // The port alone can pass a factory that stopped, from what its belt still held.
+    let measured_h = measured_s / 3600.0;
+    let mut kept = serde_json::Value::Null;
+    if measured_h > 0.0 {
+        let span = (2.0f64).max(measured_h / 4.0).ceil().min(measured_h.floor().max(1.0)) as usize;
+        let hrs = &w.target_crafts_by_hour;
+        if hrs.len() >= span {
+            let got: u64 = hrs[hrs.len() - span..].iter().sum();
+            let want: f64 = w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>() * span as f64 * 3600.0;
+            if want >= 2.0 && (got as f64) < 0.8 * want {
+                verdict = false;
+                println!("target makers kept on to the end only in part: {} crafts in the last {} hours, planned {:.1}", got, span, want);
+            }
+            kept = serde_json::json!({"hours": span, "crafts": got, "planned": want});
+        }
+    }
+    out.insert("kept_on".into(), kept);
     out.insert("pass".into(), serde_json::json!(verdict && measured_s > 0.0));
     let js = serde_json::Value::Object(out);
     if let Some(r) = &report {
