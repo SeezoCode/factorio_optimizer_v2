@@ -995,3 +995,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   render <- caged mukmoux <- cage, and the whole factory holds 5 cages: from hour 2 all 5 stand as caged mukmoux
   somewhere the renderers do not reach (they stand short of caged mukmoux). A 4 h --where on them running. The py2
   game by hour so far: 5, 4, 6, 6, 8.
+- 16:21 UTC, **why logistic seed 2 dies** (relief_keep alone): the five caged mukmoux stand on the last belt, at the
+  pickup of mukmoux renderer #56436, which has stood full since hour 3 (mukmoux fat, asked for by its users but not
+  taken as fast); relief_keep kept the asked-for fat, so the renderer took no more caged mukmoux, no cage came back,
+  and bones for the animal sample stopped. relief_keep now gives way once a machine has stood full relief_keep_s
+  seconds (default 60). sweep25: logistic seeds 2-3 with it (relief_keep alone: 28.4, 46.1%).
+  sweep24 rk + behind_slow + clamped cap 4 from 7,200 s, seed 1: 71.7%.
