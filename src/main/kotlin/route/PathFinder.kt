@@ -2060,11 +2060,13 @@ class PathFinder(internal val p: RouteProblem) {
         // port and one from the makers, a consumer on both took from each as fast as its inserters go, not by the
         // planned split: Py chemical science's block 14 put lime (1.36 coke/s) on the port's coke belt and on
         // coal-phenol's, planned for three graphite makers, and lime drained it (the simulator: graphite starved).
-        val soleSrc = sources.singleOrNull()?.takeIf { it.rate > 1e-9 }
+        // (Ports at 0/s, an overflow coming in, get no chain of their own here either way.)
+        val soleSrc = sources.filter { it.rate > 1e-9 }.singleOrNull()
         if (tun.portOneChain && soleSrc != null && producers.isNotEmpty() && consumers.isNotEmpty() && outputs.all { it.rate <= 1e-9 } &&
             net.item !in plan.seedCarriers && soleSrc.rate + producers.sumOf { it.rate } <= beltCap + 1e-9 &&
             chainsOf(consumers + producers).size == 1) {
             addChain(net, consumers + producers, soleSrc, soleSrc.rate, overflowOuts.removeFirstOrNull(), 0.0, rectOf)
+            log += "net ${net.id} (${net.item}): one chain from its input port and its ${producers.size} makers past ${consumers.size} consumers"
             return
         }
         // A loop's carrier (Py's barrels) going on to one other block: one chain from every maker here past every user
