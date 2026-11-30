@@ -135,6 +135,28 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
+As of 2026-11-30 14:30 UTC (the campaign ends 2026-12-06 19:00 UTC):
+
+- **Game check**: py2_g12b (py-2 L1c, `--circuit-set gain_keep=true,relief_keep=true`, ends ~23:30 UTC): pack crafts
+  by hour 5, 4, 6, 5 so far (plan ~6.1, model 7, 6, 6, 6): near 90% in the measured hours.
+- **The model is deterministic** (fixed hasher, LuaJIT PRNG seed 0): one seed, one run; compare variants on seeds.
+  New tools: `--flow ITEM` (makers/users against plan, with the cells' decisions), `--diagnose` section 8 (an item
+  queued on a belt past a machine short of it), the report's timeline gives per-recipe crafts per hour.
+- **Flow rules in test (all opt-in params)**: behind_slow (a slow machine judged behind over the time three planned
+  crafts take): logistic 8 h with relief_keep 85.3% mean over seeds 1-3 (relief_keep alone 58.1): the best logistic
+  candidate; seeds 4-6 in sweep22, py2 in sweep23. fill_cap_main N (a main product's fill stops at N x plan): chem
+  39.5% mean with 4 (base 23.8), with behind_slow 42.5; on logistic it steadies but slows the start (fill_cap_after,
+  the cap from N s after the cell's first run, in sweep21).
+- **Over-plan cascade** (why factories die): `behind` over ten minutes made slow machines always "behind", and fill
+  lifted their makers' caps (logistic barrels at 3-5x plan on scarce steel; chem's 0.0001 crafts/s melamine maker at
+  177x plan on cyanic acid and ammonia).
+- **Items queued past their users** (py3 above all): a maker crafts a batch for one ask, the user takes its one-craft
+  stock, the rest rolls to the belt's end. Designer `route.last_user_below` (opt-in) puts a slow chain's biggest
+  consumer last; py-science-pack-3_m3 (block 10 re-searched with it, 737 x 748, export py3_m3s) put the hot-air
+  maker last, but py3 is psc-limited (stem cells from bones, chitin, mukmoux fat) and dies at hour 3 either way.
+- Designer snapshot /opt/fo/1130-1228 (`current`). Build with JAVA_HOME=/opt/jdk/jdk-25.0.5.1+2 (see Setup).
+- Log times: take them from `date -u`, not from memory (several were ahead and were corrected).
+
 As of 2026-11-30 10:40 UTC (the campaign ends 2026-12-06 19:00 UTC):
 
 - **Game check**: py2_g12b (py-2 L1c with `--circuit-set gain_keep=true,relief_keep=true`, 2 h + 10 h; started 09:25,
