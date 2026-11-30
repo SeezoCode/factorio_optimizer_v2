@@ -180,6 +180,16 @@ return function(ctx)
       if q.listen and q.main and (p.gain_keep == true or q.k:sub(1, 6) == "fluid/") then wanted = true; why = "gain " .. q.k end
     end
   end
+  -- (A machine with no ingredients keeps to its plan, asked or not, when set: it costs nothing, and a loop may need it.
+  -- Logistic's sap extractor (sap-mk03, no inputs, 2.4 crafts/h) closes the sap-seed loop: a mulched tree gives back
+  -- about 5 seeds' worth and a new tree takes 6. It stood idle while the mulch flooded its channel, and the trees ran
+  -- out at hours 4-8. params.free_keep.)
+  if not wanted and p.free_keep == true and #p.ings == 0 and p.crafts and p.crafts > 0 then
+    local kwin = 600
+    if p.crafts * 600 < 3 then kwin = math.min(3 / p.crafts, 14400) end
+    local made, span = made_since(kwin)
+    if made < p.crafts * span then wanted = true; why = "free keep" end
+  end
   -- Rate cap: no faster than rate_cap times its plan over ten minutes (plus slack crafts), unless a user behind its
   -- own plan waits for it (fill).
   if for_behind then mem.fb = tick end
