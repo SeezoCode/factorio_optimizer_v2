@@ -113,8 +113,12 @@ return function(ctx)
     -- (Quotas: one short of the item and within its own quota counts as waiting for it: those over theirs give way.
     -- One over its quota never counts: two users over theirs held each other, logi_c1's gear and stick makers.)
     if short[g.k] and not over[g.k] and not (g.loop_out and field(bus(g.agg), 0) > 0) then put(g.agg, F10) end
-    -- (A loop's own user short of its item, and below its plan over the loop window: the loop comes first.)
-    if g.loop_in and short[g.k] and g.take and g.take > 0 then
+    -- (A loop's own user short of its item, and below its plan over the loop window: the loop comes first. Short or
+    -- holding less than its keep, on or off: py2's fish-egg breeder stood off 45% of the time, the renderers took
+    -- every fish meanwhile, and the fish loop died when its starters stopped.)
+    local held_g = R[g.k] or 0
+    local keep_low = p.loop_keep_first ~= false and p.loop_keep and p.loop_keep > 0 and held_g < p.loop_keep * (g.fuel and 1 or g.amt)
+    if g.loop_in and (short[g.k] or keep_low) and g.take and g.take > 0 then
       local made, span = made_since(p.loop_window or 1800)
       if made * g.amt < g.take * span then put(g.agg, 1) end
     end

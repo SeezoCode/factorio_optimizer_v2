@@ -43,6 +43,27 @@ impl Diag {
                 }
             }
         }
+        // and items on a loop of two or three of the factory's recipes (py2's fish -> fish-egg -> fish)
+        let mut used_recipes: Vec<usize> = w.machines.iter().filter_map(|m| m.recipe).collect();
+        used_recipes.sort();
+        used_recipes.dedup();
+        let mut next: HashMap<Sig, HashSet<Sig>> = HashMap::new();
+        for &r in used_recipes.iter() {
+            for ing in w.recipes[r].ingredients.iter().filter(|i| !i.fluid) {
+                for p in w.recipes[r].products.iter().filter(|p| !p.fluid && p.sig != ing.sig) {
+                    next.entry(ing.sig).or_default().insert(p.sig);
+                }
+            }
+        }
+        for (&a, bs) in next.iter() {
+            let on_loop = bs.iter().any(|b| {
+                next.get(b).map(|cs| cs.contains(&a) || cs.iter().any(|c| next.get(c).map(|ds| ds.contains(&a)).unwrap_or(false))).unwrap_or(false)
+            });
+            if on_loop && !li.contains(&a) {
+                li.push(a);
+            }
+        }
+        li.sort_by_key(|s| w.sig.name(*s).to_string());
         Diag { loop_stock: vec![], temp_blocked: HashMap::new(), loop_items: li, unheard: HashMap::new(), makers_of: None, user_item: HashMap::new(), short_of: HashMap::new() }
     }
 
@@ -547,13 +568,26 @@ impl Diag {
         // 5. loop stocks by hour
         let _ = writeln!(out, "== loop items in the whole factory, by hour (carriers, catalysts)");
         let mut jl = serde_json::Map::new();
+        // (Those that ran dry first: a loop emptied in the factory, with the snapshot it first stood empty at.)
+        let mut rows: Vec<(Option<f64>, Sig, Vec<i64>)> = vec![];
         for (k, &s) in self.loop_items.iter().enumerate() {
             let row: Vec<i64> = self.loop_stock.iter().map(|(_, r)| r[k].1).collect();
             if row.iter().all(|&x| x == 0) {
                 continue;
             }
-            let _ = writeln!(out, "  {:32} {:?}", name(s), row);
-            jl.insert(name(s), serde_json::json!(row));
+            let first_full = row.iter().position(|&x| x > 0).unwrap_or(0);
+            let dry = if *row.last().unwrap_or(&1) == 0 {
+                row.iter().enumerate().skip(first_full).find(|(i, _)| row[*i..].iter().all(|&x| x == 0)).map(|(i, _)| self.loop_stock[i].0)
+            } else {
+                None
+            };
+            rows.push((dry, s, row));
+        }
+        rows.sort_by(|a, b| b.0.is_some().cmp(&a.0.is_some()).then(a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal)));
+        for (dry, s, row) in rows.iter() {
+            let tag = dry.map(|h| format!("  RAN DRY at h {:.1}", h)).unwrap_or_default();
+            let _ = writeln!(out, "  {:32} {:?}{}", name(*s), row, tag);
+            jl.insert(name(*s), serde_json::json!(row));
         }
         js.insert("loop_stock".into(), serde_json::Value::Object(jl));
 
