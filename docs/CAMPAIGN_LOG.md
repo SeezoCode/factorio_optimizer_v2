@@ -850,3 +850,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   window next: 12 h, seeds 1-3 (sweep14).
 - 09:00 UTC, the py2 game's forecast (py2_g12's export with gain_keep, model, 12 h): seeds 1, 2 both 70.8%, the pack
   dead at hour 8: the game will most likely fail. relief_keep on that build in test (sweep15).
+- 09:10 UTC, relief_keep on logistic over 12 h, seed 1: 7, 6, 7, 5, 9, 8, 9, 3, then none (70.5%): the death moves from
+  hour 5 to hour 8. In the 8 h run guar seeds were made 27,050, used 32,600, the 6,929 seeded in the first two hours
+  covering the gap: the guar loop runs below its plan (the aquaguar plantation at 56%). A 10 h diagnosis running.
