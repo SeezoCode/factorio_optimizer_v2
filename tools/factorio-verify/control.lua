@@ -1541,6 +1541,18 @@ local function start(params)
       -- Pass 1: the channels users take from (and the planned use of each item on each belt network, for the shares).
       local user_ch = {}
       local use_rate = {}
+      -- (The belt networks a loop's own user takes each loop item from: a maker's outs onto them are marked "loop",
+      -- for params.loop_route.)
+      local loop_net = {}
+      for _, m in pairs(run.machines) do
+        if m.e.valid then
+          for _, it in pairs((m.flow or {}).loop_in or {}) do
+            for net in pairs(run.feeds[m.e.unit_number] or {}) do
+              loop_net[it] = loop_net[it] or {}; loop_net[it][net] = true
+            end
+          end
+        end
+      end
       for _, m in pairs(run.machines) do
         if m.e.valid then
           for name, rate in pairs((m.flow or {}).take or {}) do
@@ -1790,7 +1802,7 @@ local function start(params)
                 for net, its in pairs((run.onto or {})[e.unit_number] or {}) do
                   if its[c.name] or its["*"] then
                     q.outs[#q.outs + 1] = { ch = channel("i:" .. c.name .. ":" .. net, false), net = net, ins = {}, only = true,
-                      exit = true, port = (port_of[net] or {})[c.name] }
+                      exit = true, port = (port_of[net] or {})[c.name], loop = (loop_net[c.name] or {})[net] or nil }
                   end
                 end
                 local h = channel("h:" .. c.name .. ":" .. e.unit_number, false)
@@ -1997,6 +2009,7 @@ local function start(params)
             for _, g in pairs(ings) do rr[#rr + 1] = g.k; g_add(g.agg); for _, c in pairs(g.ch) do g_add(c) end end
             for _, q in pairs(prods) do
               rr[#rr + 1] = q.k
+              g_add(q.agg)
               for _, o in pairs(q.outs) do g_add(o.ch); if o.cnt then rr[#rr + 1] = o.cnt end end
               for _, c in pairs(q.hands) do g_add(c) end
             end

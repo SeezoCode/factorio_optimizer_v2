@@ -248,7 +248,15 @@ return function(ctx)
     local held = R[q.k] or 0
     local any_wait = false
     for _, o in pairs(q.outs) do if o.ch and field(bus(o.ch), 0) > 0 then any_wait = true end end
+    -- (Loop first at the maker: while the loop's own users are short of the item and one waits on a belt of the loop
+    -- (o.loop: a loop user takes from it), the other belts get none: py2's fish breeder gave the loop's belt its 38%
+    -- share while the fish-egg breeder starved. params.loop_route.)
+    local loop_first = false
+    if p.loop_route == true and q.agg and field(bus(q.agg), 0) > 0 then
+      for _, o in pairs(q.outs) do if o.loop and o.ch and field(bus(o.ch), 0) > 0 then loop_first = true end end
+    end
     for _, o in pairs(q.outs) do
+      if o.only and loop_first and not o.loop then for _, s in pairs(o.ins) do hold[s] = true end end
       if o.only then
         if share_hold[o] ~= nil then
           if share_hold[o] then for _, s in pairs(o.ins) do hold[s] = true end end
