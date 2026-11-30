@@ -798,3 +798,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   near 100% by the target port's budget, so the figures repeat; what counts is whether the pack keeps going.
   py2_lr base, seeds 2-4: 88.5% each, the pack at plan (the budget) until hour 9.1 in every seed, then none: an
   ingredient used at the planned rate from a fixed stock, made too little or not at all (looking which).
+- 05:15 UTC, what ends py2_lr at hour 9 in every seed: bacteria-1. Oleochemicals from skin (planned for its bacteria
+  gain, 10 in, 11 out) runs only when its oleochemicals or resilin ask, 56 crafts in 9 h of 281 planned; the loop's
+  gain never covers resilin's use, the oleochemicals stop, then solidified-sarcorus and the pack. loop_fluid_off does
+  not help (seed 2: 73.2%, base 88.5%): stopped, resilin's box still holds the loop's stock. `gain_keep` (opt-in: a
+  machine planned for the gain of its own ingredient keeps to its plan while behind it) in sweep8 over seeds 2-4.
