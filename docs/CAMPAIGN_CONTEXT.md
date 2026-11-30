@@ -135,20 +135,25 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-11-30 01:40 UTC (overnight, on my own; the campaign ends 2026-12-06 19:00 UTC):
+As of 2026-11-30 04:50 UTC (overnight, on my own; the campaign ends 2026-12-06 19:00 UTC):
 
-- **Game checks**: logi_g12 (logistic L1c, current code at 00:37, 2 h + 10 h: the full window for the official L1c
-  pass; ends about 13:00 UTC); chem_g1 (chemical L1c, the 22:43 code, 3 h; ends about 03:15). Keep one running.
-- **The model on current code** (the night's builder fixes in): logistic 7, 6, 6 PASS; py2 up to 100% over 5 h,
-  93.5% over 6 h, the fish loop dying at hour 7; chem 3, 6, 5, 2, 1, 2 (46%); py3 8, 1, 0, 0.
-- **Sweeps running** (tools/flow-sim/sweep.py, scratchpad sweep1.txt and sweep2.txt): sweep1 flow-program variants
-  base / loop_quiet / loop_quiet+loop_out_one on py2_s1 and logi_x3, seeds 1-3; sweep2 (queued after it) the
-  builder's balanced plan shares (share_flow, models py2_lr, logi_sh, chem_sh) against the old (py2_s1, logi_g12,
-  chem_s1), seeds 1-2. share_flow is ON in control.lua since 01:32: **check sweep2 before starting a game with it**
-  (or run with run.params.share_flow = false).
-- Opt-in rules in flow.lua awaiting evidence: loop_keep_first (broke logistic), fill_main (hurt logistic and chem),
-  fill_cap (neutral), loop_quiet, loop_out_one, loop_route (needs the loop marks of an export after 01:20).
-- Next: read the sweeps; keep what helps over seeds without hurting logistic; then the game on py2 (the closest).
+- **Game check**: logi_g12 (logistic L1c, the 00:37 code, 2 h + 10 h, the full window; ends about 13:00 UTC). Its
+  build has the night's first builder fixes but not the balanced shares (share_flow came at 01:32).
+- **Builder (control.lua) since**: share_flow (plan shares balanced over all makers and users; on). In the model it is
+  the night's best change: logistic 4 of 4 seeds PASS (old build 2 of 3), py2 88.5-100% over 6-8 h (old 77-89%),
+  the fish loop holds. **The next game checks should use it.**
+- **Flow program (flow.lua) opt-in rules**, all off by default: loop_keep_first (broke logistic), fill_main (hurt
+  logistic, chem), fill_cap (neutral), loop_quiet, loop_out_one, loop_route, loop_fluid_off (py2 seed 1: 100% over 6 h;
+  in sweep7 over seeds 2-4), behind_slow (one seed, worse). Sweeps in the scratchpad (sweepN.txt).
+- **Designer**: route.port_one_chain (on; an item a block gets through one port and also makes: one chain), route.
+  port_whole_share (0, off). Snapshot /opt/fo/1130-0300 (current) has them. `--keep-plan` resumes on a saved plan.
+  chemical-science-pack_m3 = m2 with block 15 re-solved (lime no longer on coal-phenol's coke belt), 521 x 468:
+  in the model it doubles the first two hours, then stops in the cobalt-extract/cyanic-acid/ammonia chain.
+  Block files: resume/block_N.json counts from 1, split.json's block list from 0.
+- **py2 in the model** (py2_lr = py2_s1's layout with today's builder): ends at hours 7-9 on a loop each time (fish,
+  bacteria-1, ...), at 88-100% over the measured hours so far.
+- Next: read sweep7 (loop_fluid_off over seeds); if it helps, make it the default; then a py2 game run (share_flow +
+  the rule) as the second check; chem: the ammonia supply and the cobalt-extract reach (designer).
 
 As of 2026-11-29 22:00 UTC (phase 2, with the flow simulator; the campaign ends 2026-12-06 19:00 UTC):
 
