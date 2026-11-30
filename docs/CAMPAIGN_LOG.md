@@ -1077,3 +1077,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 20:57 UTC, py2_cx2 seed 2 meat (10 h --flow): meat made at 166% of plan, the korlex food at 100%; the korlex milk maker
   waits for barrels 75% of the time and the milk-barrel loop ran dry at hour 9: barrels again (as logistic's). A 9.5 h
   --where on barrels running.
+- 21:02 UTC, sweep35 rk + free_keep on logi_cx (12 h): seed 3 100.0% at the port but stops at hour 9 (rk alone: hour 7),
+  seed 4 74.9%, stops at hour 8 (rk alone: hour 6): the sap extractor buys 1-2 hours, not the whole run. Diagnosing
+  seed 4 with it (9 h).
