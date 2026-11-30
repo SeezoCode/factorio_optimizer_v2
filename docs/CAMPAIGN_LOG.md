@@ -781,3 +781,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 04:01 UTC, **chemical-science-pack_m3 stitched, valid: 521 x 468** (m2 561 x 486), block 15 re-solved with
   port_one_chain (inserters 111 -> 108). Exported as chem_m3s (today's builder): supply.py finds no graphite maker
   short of planned coke any more (users 30%+ short: 33, chem_sh 42). In the model against chem_sh over seeds 1-2.
+- 04:10-04:40 UTC, chem m3 in the model (sweep5, seeds 1-2): 8, 8, 1, 1 (47.6%) and 8, 7, 0, 0 (23.1%) against chem_sh
+  4, 7, 4, 0 (49.0) and 5, 6, 4, 4 (76.9): m3 makes twice the packs in the first two hours (coke reaches graphite) and
+  then stops in the chain m2 also ends in (optical fiber <- kevlar <- tpa <- cobalt extract <- cyanic acid <- ammonia,
+  coal); the factory holds 200+ cobalt extract (nisi's catalyst) while tpa waits for it (looking where). py2_lr base
+  over seeds 2, 3: 88.5% and 88.5% (both end at hour 8). Logistic with balanced shares (logi_sh) seed 2: 99.4% PASS (the
+  old shares' seed 2: 69.4% FAIL).
