@@ -826,3 +826,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   The py2 game's own export (py2_g12, gain_keep in every cell) in the model over seeds 1-3 at 12 h: the forecast.
 - 08:00 UTC, gain_keep_fluid on py2_lr: 1 of 3 (100.0, 88.5, 88.5%), full gain_keep 2 of 3: the item gains (kicalk seeds,
   moss coarse) count too; py2_g12 runs with full gain_keep.
+- 08:00 UTC, **logi_g12 stalls in the game at hour 5**: pack crafts by hour 9, 9, 9, 8, 7, 0, 0, 0 (42 at hour 7.2). The
+  chain: animal sample 1 <- meat <- mukmoux render <- caged mukmoux <- mukmoux <- calf <- mukmoux food 2 <- saps <-
+  sap-tree mulch <- sap-tree-mk03 (its catalyst) <- sap-tree gen <- bonemeal <- bones: the animal loop died once the
+  starters stopped. The model's logistic checks ran 3 h (2 h warm-up + 1 h) and could not see an hour-5 death: the
+  game's build is now in the model for 8 h. Lesson: judge in the model over the window the game will be judged on.
