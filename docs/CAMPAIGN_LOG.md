@@ -975,3 +975,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 14:21 UTC, sweep20 done (chem m3, 6 h, seeds 1-2): fill_cap_main 4 + behind_slow 38.8, 46.3 (mean 42.5, the best);
   cap 4 alone 39.5; cap 2 29.9; behind_slow alone 21.8; base 23.8. All fail: chem's limit is not these rules alone.
   sweep21 (logistic rk + cap 4 from 7,200 s, rk + cap 8; chem cap 4 from 7,200 s) started.
+- 14:24 UTC, **sweep19 done** (logistic, 8 h, seeds 1-3, deterministic): relief_keep 99.8, 28.4, 46.1 (mean 58.1);
+  + fill_cap_main 4 59.9, 68.5, 66.9 (65.1); **+ behind_slow 71.7, 100.0, 84.2 (mean 85.3)**: the largest gain yet
+  on logistic (behind_slow had been set aside on one non-deterministic seed). sweep22 adds seeds 4-6 for rk and
+  rk + behind_slow.
