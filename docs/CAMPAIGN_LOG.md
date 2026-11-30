@@ -793,3 +793,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   it full. Cyanic acid is short of ammonia (one organic-solvent2 for 13 users). Layout points for the designer: a
   critical user reachable from one of two makers; the scarce fluid's users all on one segment.
 - Logistic with the balanced shares over seeds 1-4: 99.4, 99.4, 100.7, 99.4%, all PASS (the old build 2 of 3).
+- 05:00 UTC, logistic over seeds 2-4 in the model: logi_g12 (the build of the running 12 h game) 3 of 3 PASS, logi_sh
+  (balanced shares) 3 of 3 PASS: the 18:15 build (logi_x3) was the fragile one (2 of 3). The share of plan is capped
+  near 100% by the target port's budget, so the figures repeat; what counts is whether the pack keeps going.
+  py2_lr base, seeds 2-4: 88.5% each, the pack at plan (the budget) until hour 9.1 in every seed, then none: an
+  ingredient used at the planned rate from a fixed stock, made too little or not at all (looking which).
