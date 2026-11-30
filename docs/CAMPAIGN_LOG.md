@@ -1055,3 +1055,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (fertilizer, biomass, seeds) while the relief exits dumped its saps; the extractor (sap-mk03, no inputs) idle. New
   opt-in byproduct_cap (a maker asked only for by-products: no faster than N x plan, no fill); sweep33: rk +
   byproduct_cap 1.0 on logi_cx seeds 3-5.
+- 19:48 UTC, byproduct_cap 1.0 (rk) on logi_cx seed 3: 14.1%: holding makers asked only for by-products to their plan
+  breaks the factory (many Py machines run for their by-products as planned); stopped, rejected. sweep32 done: rk +
+  target_cap 100.0, 100.0, 97.3% (seeds 3-5; 1 pass, seeds 4-5 stop at the end). logi_cx2 seed 5: 100.0% but stops
+  at the end.
