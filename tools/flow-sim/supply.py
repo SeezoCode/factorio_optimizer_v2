@@ -9,7 +9,9 @@ belts by the plan shares the check's builder set (o.share; an only output takes 
 of the item is split evenly over the channels it takes it from. A network whose supply falls short of its users'
 intake by more than --min (default 20%) is listed: its users starve however well the factory runs. With the shares
 balanced over all makers (control.lua share_flow), what is left is the layout's: a network only makers with too little
-output reach. Networks with no maker are raw feeds or hand-overs (not listed).
+output reach. Networks with no maker are raw feeds (not listed). Approximate: hand-overs get what the belts' shares leave (in the
+game direct insertion goes first), burnt results (ash) and fluids' by-products are not counted; use it to compare
+builds, not as a verdict.
 """
 import argparse, collections, json, sys
 
@@ -53,13 +55,21 @@ def main():
             rate = crafts * amt * (1 + (mach.get("productivity") or 0))
             outs = [o for o in q["outs"] if o.get("ch")]
             shared = [o for o in outs if o.get("share") is not None]
+            hands = q.get("hands") or []
+            hands = list(hands.values()) if isinstance(hands, dict) else hands
+            # (outs by their plan shares, or evenly; machines it hands to share the rest evenly)
+            rest = 1.0
             for o in outs:
                 if shared:
                     s = o.get("share") or 0
                 else:
-                    s = 1.0 / len(outs)
+                    s = 1.0 / (len(outs) + len(hands))
+                rest -= s
                 supply[(k, o["ch"])] += rate * s
                 makers[(k, o["ch"])].append((mach["id"], mach.get("recipe"), round(s, 3)))
+            for h in hands:
+                supply[(k, h)] += rate * max(rest, 0) / len(hands)
+                makers[(k, h)].append((mach["id"], mach.get("recipe"), "hand"))
         for g in p.get("ings", []):
             chs = g.get("ch") or []
             if not chs or not g.get("take"):
@@ -67,20 +77,38 @@ def main():
             for ch in chs:
                 demand[(g["k"], ch)] += g["take"] / len(chs)
                 users[(g["k"], ch)].append((mach["id"], mach.get("recipe")))
+    # Per user: each network's supply goes to its users in proportion to their whole planned intake; a user is short
+    # when what its networks give it falls below its intake by more than --min.
+    full = collections.defaultdict(float)     # (k, ch) -> users' whole intake
+    takes = collections.defaultdict(dict)     # (user, k) -> {ch: take}
+    for (k, ch), us in users.items():
+        pass
+    for c in m["entities"]:
+        cfg = c.get("flow_cfg")
+        if not cfg or cfg.get("program") != "flow" or c["id"] not in mach_of_cell:
+            continue
+        mach = mach_of_cell[c["id"]]
+        for g in cfg["params"].get("ings", []):
+            if g.get("take") and g.get("ch"):
+                for ch in g["ch"]:
+                    full[(g["k"], ch)] += g["take"]
+                takes[(mach["id"], mach.get("recipe"), g["k"])] = {ch: g["take"] for ch in g["ch"]}
     rows = []
-    for key, d in demand.items():
-        if key not in supply or d <= 0:
+    for (uid, rec, k), chs in takes.items():
+        if a.item and k.split("/", 1)[1] != a.item:
             continue
-        if a.item and key[0].split("/", 1)[1] != a.item:
-            continue
-        s = supply[key]
-        if s < d * (1 - a.min):
-            rows.append((s / d, key, s, d))
+        take = next(iter(chs.values()))
+        if not any((k, ch) in supply for ch in chs):
+            continue   # raw feeds, hand-overs only
+        got = sum(supply.get((k, ch), 0) * take / full[(k, ch)] for ch in chs if full[(k, ch)] > 0)
+        if got < take * (1 - a.min):
+            rows.append((got / take, uid, rec, k, got, take, list(chs)))
     rows.sort()
-    print(f"{len(rows)} networks short of their users' planned intake by more than {a.min:.0%}:")
-    for ratio, (k, ch), s, d in rows:
-        print(f"  {k:36} channel {ch:40} supply {s:9.4f}/s intake {d:9.4f}/s ({ratio:.0%})")
-        print(f"      makers {makers[(k, ch)][:4]}  users {[u[1] for u in users[(k, ch)]][:6]}")
+    print(f"{len(rows)} users whose networks' planned supply falls short of their planned intake by more than {a.min:.0%}:")
+    for ratio, uid, rec, k, got, take, chs in rows:
+        print(f"  #{uid} [{rec}] {k}: {got:.4f}/s of {take:.4f}/s ({ratio:.0%})")
+        for ch in chs:
+            print(f"      channel {ch}: supply {supply.get((k, ch), 0):.4f}/s for intake {full[(k, ch)]:.4f}/s; makers {makers.get((k, ch), [])[:3]}")
 
 
 if __name__ == "__main__":
