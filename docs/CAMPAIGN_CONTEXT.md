@@ -135,6 +135,21 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
+As of 2026-11-30 10:40 UTC (the campaign ends 2026-12-06 19:00 UTC):
+
+- **Game check**: py2_g12b (py-2 L1c with `--circuit-set gain_keep=true,relief_keep=true`, 2 h + 10 h; started 09:25,
+  0.9x real time, ends ~22:30 UTC). logi_g12 (logistic, old shares) stalled at game hour 5 as the model forecast.
+- **Flow program**: relief_keep (an item a channel or hand-over asks for is not relieved) is the morning's key rule:
+  py2 70.8% -> 97.7-100% over 12 h, logistic's death moves from hour 5 to hours 9-11. gain_keep (a cell behind on a
+  net-gain own ingredient keeps making it) helps py2. Both opt-in via `--circuit-set`; candidates for defaults.
+- **Model**: the "kept on to the end" rule is in main.rs (80% of plan over the last quarter). Runs of one seed still
+  differ between processes (HashMap order): judge over seeds and the full 12 h, never 3 h.
+- **Logistic**: balanced shares (share_flow) + relief_keep: 96.1, 77.4, 76.8% (seeds 1-3), ending at hours 9-11 on the
+  animal loop (bones -> bonemeal -> sap trees -> saps -> mukmoux food -> calves -> mukmoux -> render -> bones).
+- **Chemical** (m3 layout): dies at hour 3 in the cobalt-extract / cyanic-acid / ammonia chain; sweep17 tests rkgk.
+- **py-3**: lives to hour 4 after the splitter->splitter model fix; next limit the gas bladders.
+- Waiters: `pgrep -f` in `bash -c` matches itself; use `pgrep -f '[v]erify.py ...'`.
+
 As of 2026-11-30 04:50 UTC (overnight, on my own; the campaign ends 2026-12-06 19:00 UTC):
 
 - **Game check**: logi_g12 (logistic L1c, the 00:37 code, 2 h + 10 h, the full window; ends about 13:00 UTC). Its
