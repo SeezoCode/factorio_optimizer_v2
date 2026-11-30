@@ -170,8 +170,12 @@ return function(ctx)
   -- (A machine planned for the gain of its own ingredient keeps to its plan while behind it, whoever asks: py2's
   -- oleochemicals from skin, planned for its bacteria-1 (10 in, 11 out), ran when its oleochemicals were asked for,
   -- 56 crafts in 9 h of the 281 planned, and the loop's gain never covered resilin's use. params.gain_keep.)
-  if not wanted and p.gain_keep == true and behind then
-    for _, q in pairs(p.prods) do if q.listen and q.main then wanted = true; why = "gain " .. q.k end end
+  -- (params.gain_keep_fluid: fluids only, which no inserter rule can manage: with items too (a moss farm's coarse)
+  -- logistic fell to 49% on one seed of three in the model.)
+  if not wanted and (p.gain_keep == true or p.gain_keep_fluid == true) and behind then
+    for _, q in pairs(p.prods) do
+      if q.listen and q.main and (p.gain_keep == true or q.k:sub(1, 6) == "fluid/") then wanted = true; why = "gain " .. q.k end
+    end
   end
   -- Rate cap: no faster than rate_cap times its plan over ten minutes (plus slack crafts), unless a user behind its
   -- own plan waits for it (fill).
