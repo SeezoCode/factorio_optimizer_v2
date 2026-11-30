@@ -709,3 +709,17 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
     lifted by an acetic acid plant behind on CO2, and took the ammonia the cyanic acid -> cobalt extract -> tpa ->
     kevlar -> optical fiber chain lacked. Fill (the cap giving way to a user behind) now only for a machine's main
     products (flow.lua; `fill_any` restores the old rule).
+- 00:40-01:05 UTC, py2 in the model (export with the night's builder fixes): 6, 7, 6, 4, 0, 5, 0, 0 with the
+  loop-keep claim, 81% of plan over 6 h (was 49%); with today's defaults 7, 7, 6, 4, 4, 5, 2 over 7 h, **100.2% over
+  5 measured hours** (a pass in the model at that length; the full window is 10 h). What still ends it: the fish loop.
+  The factory holds 330-420 fish all along, but 260 of them queue on the belt to korlex milk and the xeno pen (a
+  breeder's 9.8% share; few takers), and only one of the two fish breeders feeds the loop's own belt (the fish-egg
+  breeder and zipir eggs, 38% of its fish; the other 62% to the renderers). The loop-first rule held the renderers'
+  inserters, but they kept waiting on their channel, so the breeder kept sending them their share. Trying
+  `loop_quiet` (a user the loop holds back does not wait meanwhile). A layout point for the designer: a loop's own
+  user fed from one maker's minor share is fragile.
+- logi_x3 (the 18:15 code replayed, sampled) PASSED in the game: 7, 10, 9, 5 pack crafts by hour. logi_g12 started:
+  logistic L1c on current code, 2 h + 10 h (the full window), the night's game check.
+- Model checks of the night's rule ideas on logistic (baseline 7, 6, 6 PASS): loop-keep claim 4, 0 (off); fill
+  only for main products 3, 3, 5 (off); fill for by-products up to 10x plan (`fill_cap`) 5, 7, 6 PASS, chem 4, 5, 3,
+  4 against 3, 6, 5, 2 (no gain; off).
