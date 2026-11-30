@@ -1023,3 +1023,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the fix 46.1%), seed 4 94.8%, stops at hour 7 (before 99.8% PASS). Seeds 1-4: 2 pass, the others die late (hours
   7-8): the next limit; seed 4 diagnosis running (8 h, every half hour). sweep24c: clamped cap from 7,200 s on chem
   seed 2: 7.5% (dead at hour 2): not for chem; the rest of sweep24c stopped.
+- 17:49 UTC, **sweep26 done: logistic with the catalyst-exit fix + relief_keep, 8 h, seeds 1-6: 100.0, 99.4, 100.0,
+  94.8, 100.0, 98.9% (mean 98.9; before the fix 77.7)**, 3 of 6 pass; seeds 3, 4, 5 stop in hours 7-8 and fail the
+  kept-on rule: the last limit. Without relief_keep the fixed build dies on seed 4 at hour 3 (guar seeds -> starch ->
+  mukmoux food; a mistyped program copy ran it so). Seed 4's hour-7 death with relief_keep in diagnosis.
