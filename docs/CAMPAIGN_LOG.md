@@ -967,3 +967,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   of filtration media (609), a caged-xeno maker short of bones (484). A maker crafts a batch for one user's ask, the
   user takes its stock (one craft) and closes, the rest rolls to the belt's end and queues for its small last user;
   the next ask makes another batch. Testing a user stock of 3 crafts (py3_m3s, 6 h, prog_st3).
+- 14:15 UTC, a user stock of 3 crafts on py3_m3s (6 h): 6, 3, 3, 0, 0, 0 (4.1%): worse, scarce items locked in more
+  machines' inputs. sweep19 rk + behind_slow on logistic: 71.7% (seed 1), 100.0% PASS (seed 2; rk alone 28.4);
+  sweep20 fill_cap_main 4 + behind_slow on chem seed 1: 38.8% (cap 4 alone 38.1). py2_g12b (game) by hour: 5, 4, 6, 5
+  (model 7, 6, 6, 6; plan ~6.1): the measured hours near 90% so far. sweep22: logistic 8 h seeds 4-6, rk and rk +
+  behind_slow, for more seeds on the best two.
