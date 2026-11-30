@@ -193,6 +193,9 @@ return function(ctx)
     -- 0.0001 crafts/s, shares a channel with plastic from melamine (0.43/s); while that user was behind it ran at 177
     -- times its plan, on the cyanic acid and ammonia the pack's cobalt extract waited for. params.fill_cap_main.)
     local fcm = p.fill_cap_main or 0
+    -- (Only from fill_cap_after seconds after the cell's first run, when set: the first hours fill belts and stocks,
+    -- and logistic capped from the start made 3, 2, 2, 3 packs an hour where it made 7, 7, 8 uncapped.)
+    if p.fill_cap_after and tick - mem.t0 < p.fill_cap_after * 60 then fcm = 0 end
     local over_main = fcm > 0 and made > p.crafts * span * fcm + slack
     local fill = p.fill and ((for_behind_main and not over_main) or (for_behind and not for_behind_main
       and not (p.fill_cap and p.fill_cap > 0 and made > p.crafts * span * p.fill_cap + slack)))
