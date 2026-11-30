@@ -836,3 +836,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   0.0029/s) makes the rest. The live chain ends at bonemeal <- bones: the animal loop (bones -> bonemeal -> sap trees
   -> saps -> mukmoux food -> calves -> mukmoux -> render -> bones) ran out of bones and cannot restart. The same
   sap-tree loop ran dry in py2's model runs (hours 6-7).
+- 08:30 UTC, **the model reproduces logi_g12's death**: its own export over 8 h, seed 1: 8, 5, 9, 6, 2, 0, 0, 0 (the game
+  9, 9, 9, 8, 7, 0, 0, 0); sap-tree-mk03 ran dry at hour 4, caged mukmoux at 4.5. Logistic L1c dies in the animal loop
+  about two to three hours after the starters stop. The 3 h model checks (all PASS) never reached it. Working on it in
+  the model at 8 h.
