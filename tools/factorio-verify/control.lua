@@ -2086,6 +2086,8 @@ local function start(params)
               stock = S.stock or 1, ahead = S.ahead, rate_cap = S.rate_cap or 2, slack = S.slack or 3, fill = S.fill ~= false,
               quota_factor = S.quota_factor or 1.5, quota_window = S.quota_window or 1800, loop_window = S.loop_window or 1800,
               loop_keep = S.loop_keep or 2 } }
+            -- (Any other --circuit-set setting goes to the program as it is: its opt-in rules, gain_keep=true, ...)
+            for k, v in pairs(S) do if cfg.params[k] == nil then cfg.params[k] = v end end
             if not remote.call("flow-combinator", "adopt", d, cfg) then cfail("adopt", "refused") end
             m.cell = d
           end)
