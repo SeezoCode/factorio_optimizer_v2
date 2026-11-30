@@ -28,6 +28,8 @@ pub struct Diag {
     pub makers_of: Option<HashMap<String, Vec<(usize, String)>>>,
     /// channel -> the item an ingredient's channel is for (users' side)
     pub user_item: HashMap<String, String>,
+    /// item -> machines short of it, summed over the snapshots (for the leaks: ports taking what machines lack)
+    pub short_of: HashMap<Sig, u32>,
 }
 
 impl Diag {
@@ -41,7 +43,7 @@ impl Diag {
                 }
             }
         }
-        Diag { loop_stock: vec![], temp_blocked: HashMap::new(), loop_items: li, unheard: HashMap::new(), makers_of: None, user_item: HashMap::new() }
+        Diag { loop_stock: vec![], temp_blocked: HashMap::new(), loop_items: li, unheard: HashMap::new(), makers_of: None, user_item: HashMap::new(), short_of: HashMap::new() }
     }
 
     /// Everything of one item in the factory: machines (in, out), belts, chests, hands.
@@ -147,6 +149,20 @@ impl Diag {
         }
         let row: Vec<(Sig, i64)> = self.loop_items.iter().map(|&s| (s, Self::total(w, s))).collect();
         self.loop_stock.push((hour, row));
+        // machines short of each item now
+        for m in w.machines.iter() {
+            if m.status != Status::NoIngredients && m.status != Status::NoFluid {
+                continue;
+            }
+            if let Some(r) = m.recipe {
+                for i in w.recipes[r].ingredients.iter() {
+                    let have = if i.fluid { m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, i.sig) as f64 };
+                    if have + 1e-6 < i.amount {
+                        *self.short_of.entry(i.sig).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
         // temperature: a machine short of a fluid it holds enough of, at the wrong temperature
         for (mi, m) in w.machines.iter().enumerate() {
             if m.status != Status::NoFluid {
@@ -584,6 +600,29 @@ impl Diag {
             jbal.push(serde_json::json!({"item": name(*s), "made": row.0, "used": row.1, "ports": row.2, "sources": row.3, "relieved": row.4, "seeded": row.5, "now": row.6}));
         }
         js.insert("balance".into(), serde_json::Value::Array(jbal));
+
+        // 7. leaks: what ports and relief exits took of an item while machines stood short of it
+        let _ = writeln!(out, "== leaks: items ports or relief took while machines stood short of them (machines short, a snapshot's mean)");
+        let targets: HashSet<Sig> = w.machines.iter().filter(|m| m.target).filter_map(|m| m.recipe).flat_map(|r| w.recipes[r].products.iter().map(|p| p.sig)).collect();
+        let n_snap = self.loop_stock.len().max(1) as f64;
+        let mut lk: Vec<(i64, Sig)> = vec![];
+        for (&sg, &n) in self.short_of.iter() {
+            if targets.contains(&sg) || n == 0 {
+                continue;
+            }
+            let gone = inv_get(&taken, sg) + inv_get(&w.relieved, sg);
+            if gone > 0 {
+                lk.push((gone, sg));
+            }
+        }
+        lk.sort_by(|a, b| b.0.cmp(&a.0));
+        let mut jlk = vec![];
+        for &(gone, sg) in lk.iter().take(25) {
+            let short = *self.short_of.get(&sg).unwrap_or(&0) as f64 / n_snap;
+            let _ = writeln!(out, "  {:32} ports {:6} relieved {:6} made {:8.0} machines short {:.1}", name(sg), inv_get(&taken, sg), inv_get(&w.relieved, sg), made.get(&sg).unwrap_or(&0.0), short);
+            jlk.push(serde_json::json!({"item": name(sg), "ports": inv_get(&taken, sg), "relieved": inv_get(&w.relieved, sg), "made": made.get(&sg).unwrap_or(&0.0), "short": short}));
+        }
+        js.insert("leaks".into(), serde_json::Value::Array(jlk));
         let _ = total_ticks;
         (out, serde_json::Value::Object(js))
     }
