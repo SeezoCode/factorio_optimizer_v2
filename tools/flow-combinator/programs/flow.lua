@@ -62,7 +62,12 @@ return function(ctx)
 
   local behind = false
   if p.crafts and p.crafts > 0 then
-    local made, span = made_since(600)
+    -- (A slow machine, planned for under three crafts in ten minutes, behind over the time three take, four hours at
+    -- most, as its rate cap: py2's pack, 0.68 crafts in ten minutes, was ahead after every craft, its flask makers
+    -- stood at their cap while it waited, and it made 1-3 an hour of its 4. params.behind_slow.)
+    local bwin = 600
+    if p.behind_slow == true and p.crafts * 600 < 3 then bwin = math.min(3 / p.crafts, 14400) end
+    local made, span = made_since(bwin)
     behind = span < 60 or made < p.crafts * span
   end
   -- (Waited on in the last seconds by a user behind its own plan: behind too, so the leave passes up the chain to the
