@@ -117,7 +117,7 @@ return function(ctx)
     -- holding less than its keep, on or off: py2's fish-egg breeder stood off 45% of the time, the renderers took
     -- every fish meanwhile, and the fish loop died when its starters stopped.)
     local held_g = R[g.k] or 0
-    local keep_low = p.loop_keep_first ~= false and p.loop_keep and p.loop_keep > 0 and held_g < p.loop_keep * (g.fuel and 1 or g.amt)
+    local keep_low = p.loop_keep_first == true and p.loop_keep and p.loop_keep > 0 and held_g < p.loop_keep * (g.fuel and 1 or g.amt)
     if g.loop_in and (short[g.k] or keep_low) and g.take and g.take > 0 then
       local made, span = made_since(p.loop_window or 1800)
       if made * g.amt < g.take * span then put(g.agg, 1) end
