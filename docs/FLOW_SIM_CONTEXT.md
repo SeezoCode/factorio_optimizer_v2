@@ -93,8 +93,10 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   logistic model still parts (water barrels, tar distillation at ~50 s: inserter and belt timing).
 - 21:00 UTC, more sandbox facts, in the model now:
   - **Inserter rates** (full research: hand 3, bulk 12; per 60 s): basic 2.55/s chest to chest, 2.25 belt to chest,
-    2.50 chest to belt; fast 7.5, 6.7, 6.9; long-handed 3.75, 3.4, 3.6; bulk 30, 17, **6.77** (a bulk inserter lets
-    items onto a belt one every 6.8 ticks; the model had it put 4 a step). The model's swing times are within 4%.
+    2.50 chest to belt; fast 7.5, 6.7, 6.9; long-handed 3.75, 3.4, 3.6; bulk 30, 17, and onto a belt **14.4 express,
+    11.3 fast, 6.9 yellow** (it lets items onto a belt one each 0.217 tiles the belt moves; swings 22 ticks there and
+    back; test/bulkdrop.lua, 2026-11-30). The 6.77 of 11-29 was wrong: that test's belt ended in one fast inserter,
+    which drained 6.9/s. The model's swing times are within 4%.
   - **How a segment shares fluid among its input boxes**: by creation order, not fill level: 200 water into 25
     pipes with four chemical plants went 71.9, 54.7, 41.6, 31.7 (each 0.76 of the one built before) whatever the
     boxes held; on 75 pipes 85, 78, 71.5, 65.5 (0.917); oil refineries 0.873 and 0.957. Modelled as weights
