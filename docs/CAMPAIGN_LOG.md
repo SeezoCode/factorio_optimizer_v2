@@ -990,3 +990,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   from the start: 100.0, 78.7 (seeds 1-2). No variant holds logistic on every seed: each dies on some seed, on a
   different loop. The py2 game build in the model: seed 1 92.8% (stops at hour 8), seed 2 100.0% but fails the
   kept-on rule (last three hours 4, 1, 4).
+- 16:12 UTC, sweep23: behind_slow on the py2 game build, seed 1: 58.5% (dies at hour 6; without it 92.8%): not for py2.
+  Logistic seed 2 with relief_keep alone (dies at hour 3, 5 h diagnosis): pack <- animal sample <- bones <- mukmoux
+  render <- caged mukmoux <- cage, and the whole factory holds 5 cages: from hour 2 all 5 stand as caged mukmoux
+  somewhere the renderers do not reach (they stand short of caged mukmoux). A 4 h --where on them running. The py2
+  game by hour so far: 5, 4, 6, 6, 8.
