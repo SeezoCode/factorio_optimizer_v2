@@ -857,3 +857,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   2, 0, 97.7% of plan (without relief_keep 70.8%); logistic seed 2 with relief_keep 84.9% (lives to hour 10; base died
   at 4). But the last three hours fall short of the game's "kept on to the end" rule, which the model now checks too
   (main.rs: 80% of plan over the last quarter of the measure).
+- 09:25 UTC, py2_g12 stopped at game hour 1.2 (the model's forecast: dead at hour 8); **py2_g12b started: py-2 L1c with
+  `--circuit-set gain_keep=true,relief_keep=true`**, 2 h + 10 h, the game check now.
