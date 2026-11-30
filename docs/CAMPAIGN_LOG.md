@@ -1016,3 +1016,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   renderer was not full by any cell product). sweep24 rk + behind_slow + clamped cap 4: 71.7, 99.4, 89.8 (mean 87.0):
   every rule mix sits at 85-89% mean with about one seed in three passing; the deaths are deadlocks like this one.
   Re-exporting logistic with the fix as logi_cx.
+- 17:15 UTC, **logistic with the catalyst-exit fix** (logi_cx, relief_keep, 8 h): seed 1 PASS 100.0%, seed 2 PASS 99.4%
+  (seed 2 died at hour 3 without the fix: 28.4%). Seeds 3-6 running. sweep24c: clamped cap 4 from 7,200 s on chem
+  seed 1: 32.0%.
