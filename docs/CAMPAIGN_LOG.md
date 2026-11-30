@@ -824,3 +824,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   base passed: the model's logistic is on a knife edge, single seeds flip with any change to the program.
 - 07:50 UTC, gain_keep_fluid (sweep12): logistic 2 of 3 (99.4, 106.2, 69.4%), chem m3 50.3% mean (47.6, 55.8, 47.6).
   The py2 game's own export (py2_g12, gain_keep in every cell) in the model over seeds 1-3 at 12 h: the forecast.
+- 08:00 UTC, gain_keep_fluid on py2_lr: 1 of 3 (100.0, 88.5, 88.5%), full gain_keep 2 of 3: the item gains (kicalk seeds,
+  moss coarse) count too; py2_g12 runs with full gain_keep.
