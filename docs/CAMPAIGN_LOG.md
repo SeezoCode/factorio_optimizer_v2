@@ -813,3 +813,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   gain_keep on py2_lr seed 2: **100.0% PASS over 10 h** (7, 6, 7, 5, 6, 3, 3, 2, 2, 0; base 88.5% FAIL); seeds 3, 4 and
   logistic/chem with it running.
 - 06:15 UTC, sweep7: loop_fluid_off on py2_lr 0 of 3 (73.2, 88.5, 88.5%; base 88.5 x 3): rejected.
+- 06:55 UTC, gain_keep (sweeps 8, 9): py2_lr 2 of 3 PASS (100.0, 88.5, 100.0%; base 0 of 3 at 88.5), chem m3 53.1% mean
+  (base ~35), but logistic 2 of 3 (99.4, 100.7, 49.0; base 4 of 4). gain_keep_fluid (fluid gains only: py2's and
+  chem's bacteria-1; logistic's only such machine is a moss farm, coarse): py2 seed 2 100.0% PASS; logistic and chem
+  in sweeps 11, 12.
