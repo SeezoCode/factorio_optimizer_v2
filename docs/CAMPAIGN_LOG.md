@@ -1124,3 +1124,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   at 4 runs gives about 2.5-3x this container's model throughput. Seed 1 gives the same packs by hour on both (8, 6):
   the model looks deterministic across x86 and arm64. sweep42 (chem_cx2, refined catalyst fix, 6 h): base 32.0, 32.0%
   (chem_m3s base 23.8); fill_cap_main 4 + behind_slow seed 1 40.8%.
+- 23:51 UTC, **py2_g12b (game, py-2 L1c, gain_keep + relief_keep, 12 h) FAILED**: 99.9% of plan at the port, but kept on to
+  the end only in part (5 pack crafts in the last 3 hours of 12.2 planned; by hour 5, 4, 6, 6, 8, 6, 5, 5, 4, 5, 0, 0).
+  The model forecast exactly this for the build (seed 2: 100.0% at the port, the kept-on rule failed). **logi_g12c
+  started** (logistic L1c, --exit-catalyst-all, relief_keep + free_keep; the model expects it to stop at hours 8-10).
