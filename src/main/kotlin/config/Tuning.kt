@@ -317,6 +317,15 @@ data class RouteTuning(
     @SerialName("endgame_time_factor") val endgameTimeFactor: Double = 2.0,
     /** A net's flow above this share of a belt is split over several belt chains. */
     @SerialName("chain_belt_share") val chainBeltShare: Double = 0.9,
+    /**
+     * An input port short of the next consumer it serves by at most this share of that consumer's need takes it whole
+     * (its chain runs that much short) rather than leave the rest to a chain from the block's producers: in the game a
+     * consumer on two belts takes from each as fast as its inserters go, not by the planned split (Py chemical
+     * science's block 14: lime took 1.32 of its 1.36 coke/s from the port's belt and its other 0.04 from coal-phenol's
+     * belt, which then fed lime as much as the three graphite makers it was planned for; the model found graphite
+     * starved). 0: split as before (the 1e-6/s crumb only).
+     */
+    @SerialName("port_whole_share") val portWholeShare: Double = 0.1,
     /** A chain may weave through the second underground tier while its flow (on a lane pair, each item's) fits this share of one of that tier's lanes. */
     @SerialName("weave_belt_share") val weaveBeltShare: Double = 0.98,
     /** How many tile conflicts one unrouted chain counts as when comparing routing iterations and rounds. */

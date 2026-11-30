@@ -2092,7 +2092,10 @@ class PathFinder(internal val p: RouteProblem) {
                 val c = need.filter { it.value > 1e-9 }.keys.minByOrNull { dist(center(it.base), at) } ?: break
                 // Short of the consumer's need by a rounding crumb (under 1e-6/s): the port serves it whole, rather
                 // than leave a crumb that becomes a chain with nothing to feed it (Py's lignin: 4.49e-6 of 4.5e-6/s).
-                val take = need.getValue(c).let { nd -> if (nd - left <= 1e-6) nd else min(left, nd) }
+                // Short by a small share of it ([Tuning.portWholeShare]): whole too, its chain that much short, rather
+                // than put the consumer on a producers' chain as well, from which it would take as fast as its
+                // inserters go (Py chemical science's lime on coal-phenol's coke belt, the graphite makers starved).
+                val take = need.getValue(c).let { nd -> if (nd - left <= max(1e-6, tun.portWholeShare * nd)) nd else min(left, nd) }
                 need[c] = need.getValue(c) - take
                 left -= take
                 mine += part(c, take, pickRate)
