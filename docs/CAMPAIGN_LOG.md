@@ -867,3 +867,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   Loop flags: tag.py flags an item only when it has users inside and outside its loop; the sap tree (one user, the
   mulch) never is, at any --loop-deep. Rust's HashMap order makes model runs differ slightly between processes even
   with one seed. Next: why the quota rule does not hold the over-plan side users.
+- 10:00 UTC, the bones in logi_g12 went by the old shares: the pack's animal sample on a belt with 33% of one render's
+  bones. logi_sh (balanced shares) gives it 67%. Testing balanced shares + relief_keep on logistic over 12 h, seeds 1-3
+  (sweep16): the candidate for the next logistic game.
