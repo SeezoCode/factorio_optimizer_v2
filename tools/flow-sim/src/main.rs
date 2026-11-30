@@ -476,7 +476,7 @@ fn main() {
     let mut kept = serde_json::Value::Null;
     if measured_h > 0.0 {
         let span = (2.0f64).max(measured_h / 4.0).ceil().min(measured_h.floor().max(1.0)) as usize;
-        let hrs = &w.target_crafts_by_hour;
+        let hrs = &by_hour;
         if hrs.len() >= span {
             let got: u64 = hrs[hrs.len() - span..].iter().sum();
             let want: f64 = w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>() * span as f64 * 3600.0;
