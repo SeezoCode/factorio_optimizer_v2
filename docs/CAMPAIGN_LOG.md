@@ -771,3 +771,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (fish loop holds: 1,103 fish at the end; bacteria-1 dies at hour 9). Single runs of py2 swing too much to rank the
   loop rules; sweep4 (py2_lr 10 h, seeds 2-4: base, loop_fluid_off, + loop_route) running at one job beside the chem
   m3 solve.
+- 03:40-04:05 UTC, the designer fix, second form: `route.port_one_chain` (PathFinder buildGeneralChains 0b): an item a
+  block gets through one input port (others at 0/s) and also makes, all on one belt, no output but an overflow, gets
+  one chain from the port past every consumer with the makers dropping onto it, instead of a port chain and a makers'
+  chain with a consumer on both. The 10% rule (`port_whole_share`) did not reach chem's case and is off by default.
+  Router, factory and fuzz tests pass. (I re-solved block 14 twice before finding the coke users are in block_15.json:
+  the resume files count from 1, split.json's block list from 0. A block search under the sweeps' load found no
+  routes at all; with the sweep paused (SIGSTOP) it routes as on the first day.)
