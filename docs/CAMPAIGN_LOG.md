@@ -778,3 +778,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   Router, factory and fuzz tests pass. (I re-solved block 14 twice before finding the coke users are in block_15.json:
   the resume files count from 1, split.json's block list from 0. A block search under the sweeps' load found no
   routes at all; with the sweep paused (SIGSTOP) it routes as on the first day.)
+- 04:01 UTC, **chemical-science-pack_m3 stitched, valid: 521 x 468** (m2 561 x 486), block 15 re-solved with
+  port_one_chain (inserters 111 -> 108). Exported as chem_m3s (today's builder): supply.py finds no graphite maker
+  short of planned coke any more (users 30%+ short: 33, chem_sh 42). In the model against chem_sh over seeds 1-2.
