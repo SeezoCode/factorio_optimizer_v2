@@ -979,3 +979,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   + fill_cap_main 4 59.9, 68.5, 66.9 (65.1); **+ behind_slow 71.7, 100.0, 84.2 (mean 85.3)**: the largest gain yet
   on logistic (behind_slow had been set aside on one non-deterministic seed). sweep22 adds seeds 4-6 for rk and
   rk + behind_slow.
+- 15:09 UTC, sweep22 so far: relief_keep alone on logistic seeds 4, 5: PASS 99.8%, PASS 100.0% (rk alone: 3 of 5 seeds
+  pass). sweep21: rk + fill cap 4 from 7,200 s on logistic: 88.0% (seed 1), 91.0% (seed 2): steady, never stopping
+  (5, 9, 1, 6, 6, 6, 6, 8 and 7, 7, 2, 8, 5, 5, 8, 7). sweep23: the py2 game build in the model, seed 1, 12 h
+  (deterministic): 92.8% FAIL, stops at hour 8 (7, 7, 6, 6, 4, 5, 5, 5, 1, 0, 0, 0); the game so far 5, 4, 6, 6.
