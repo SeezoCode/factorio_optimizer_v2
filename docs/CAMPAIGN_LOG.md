@@ -948,3 +948,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   0.46 made, 0.21 used, bones near plan. Where they stand: next, with --diagnose's new section. The py3 m3 block 10
   search started (12:33). sweep19 rk alone on logistic 8 h: 99.8, 28.4, 46.1% (seeds 1-3); sweep20 fill_cap_main 2 on
   chem seed 1: 28.9% (fcm4 38.1, base 19.7).
+- 13:13 UTC, **py-science-pack-3_m3 stitched, valid: 737 x 748** (m2 746 x 726): block 10 searched again under
+  route.last_user_below 0.5 (its first layout 174 x 258 in 7 min), the other blocks refined (7 and 9 a little smaller),
+  the stitch 21 min (its threads at nice 15 under the game's 10). Exporting as py3_m3s (today's builder). sweep19
+  rk + fill_cap_main 4 on logistic: 59.9% (seed 1; rk alone 99.8), 68.5% (seed 2; rk alone 28.4, and it never stops:
+  3, 2, 3, 4, 1, 4, 9, 4). sweep20: fill_cap_main 2 on chem 28.9, 31.0% (fcm4 39.5 mean, base 23.8).
