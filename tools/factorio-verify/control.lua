@@ -1553,28 +1553,34 @@ local function start(params)
           end
         end
       end
+      -- Users' intake of each item by belt network (only the networks the item comes along: a user taking six things
+      -- from six belts counted each one's whole intake on every belt).
+      local feeds_of = {}   -- item -> user unit -> { nets } and its intake
       for _, m in pairs(run.machines) do
         if m.e.valid then
           for name, rate in pairs((m.flow or {}).take or {}) do
-            -- (Only on the networks the item comes along, split between them: a user taking six things from six
-            -- belts counted each one's whole intake on every belt.)
             local nets = {}
             for net in pairs(run.feeds[m.e.unit_number] or {}) do
-              if run.params.share_flow == false or not arrives[net] or arrives[net][name] or next(arrives[net]) == nil then nets[#nets + 1] = net end
+              if not arrives[net] or arrives[net][name] or next(arrives[net]) == nil then nets[#nets + 1] = net end
             end
-            local k = run.params.share_flow == false and 1 or math.max(1, #nets)
-            for _, net in pairs(nets) do
-              use_rate[name] = use_rate[name] or {}
-              use_rate[name][net] = (use_rate[name][net] or 0) + rate / k
+            if #nets > 0 and rate > 0 then
+              feeds_of[name] = feeds_of[name] or {}
+              feeds_of[name][m.e.unit_number] = { nets = nets, rate = rate }
+              for _, net in pairs(nets) do
+                use_rate[name] = use_rate[name] or {}
+                use_rate[name][net] = (use_rate[name][net] or 0) + rate / #nets
+              end
             end
           end
         end
       end
       -- Plan shares across makers (params.share_flow, on unless false): what each maker of an item should put onto
-      -- each belt network it reaches, balanced over all the item's makers there (iterative proportional fitting of
-      -- the makers' planned output against the users' planned intake on each network). By one maker alone, py2's
-      -- fish breeder sent 38% of its fish to the fish loop's belt, the users' share of its two belts, while the other
-      -- breeder reached only its other belt: the loop's belt got 0.045 fish/s of the 0.081 its users take.
+      -- each belt network it reaches, from a flow of the item from its makers to its users through the networks they
+      -- share (iterative proportional fitting of the makers' planned output against the users' planned intake). By
+      -- one maker alone, py2's fish breeder sent 38% of its fish to the fish loop's belt, the users' share of its two
+      -- belts, while the other breeder reached only its other belt: the loop's belt got 0.045 fish/s of the 0.081 its
+      -- users take. A user taking an item from two networks takes it from the makers that reach them, by their output
+      -- (py2's fluidize-coke: from the coke makers' belt, not half from a by-product's belt).
       local share_flow = {}
       if run.params.share_flow ~= false then
         local supply, reach = {}, {}
@@ -1595,24 +1601,32 @@ local function start(params)
           end
         end
         for item, sup in pairs(supply) do
-          local dem, tot_d, tot_s = {}, 0, 0
-          for u, s in pairs(sup) do tot_s = tot_s + s; for net in pairs(reach[item][u]) do dem[net] = use_rate[item][net] end end
+          -- edges maker -> user with the networks they share
+          local edges, dem, tot_s, tot_d = {}, {}, 0, 0
+          for u, s in pairs(sup) do tot_s = tot_s + s end
+          for us, f in pairs(feeds_of[item] or {}) do
+            for mk in pairs(sup) do
+              local shared = {}
+              for _, net in pairs(f.nets) do if reach[item][mk][net] then shared[#shared + 1] = net end end
+              if #shared > 0 then edges[#edges + 1] = { p = mk, u = us, nets = shared, x = 1 }; dem[us] = f.rate end
+            end
+          end
           for _, d in pairs(dem) do tot_d = tot_d + d end
-          if tot_d > 0 and tot_s > 0 then
-            for net, d in pairs(dem) do dem[net] = d * tot_s / tot_d end
-            local f = {}
-            for u in pairs(sup) do f[u] = {}; for net in pairs(reach[item][u]) do f[u][net] = 1 end end
+          if tot_d > 0 and tot_s > 0 and #edges > 0 then
+            for us, d in pairs(dem) do dem[us] = d * tot_s / tot_d end
             for _ = 1, 100 do
               local col = {}
-              for u in pairs(sup) do for net, x in pairs(f[u]) do col[net] = (col[net] or 0) + x end end
-              for u in pairs(sup) do for net, x in pairs(f[u]) do if col[net] > 0 then f[u][net] = x * dem[net] / col[net] end end end
-              for u, s in pairs(sup) do
-                local t = 0
-                for _, x in pairs(f[u]) do t = t + x end
-                if t > 0 then for net, x in pairs(f[u]) do f[u][net] = x * s / t end end
-              end
+              for _, ed in pairs(edges) do col[ed.u] = (col[ed.u] or 0) + ed.x end
+              for _, ed in pairs(edges) do if col[ed.u] > 0 then ed.x = ed.x * dem[ed.u] / col[ed.u] end end
+              local row = {}
+              for _, ed in pairs(edges) do row[ed.p] = (row[ed.p] or 0) + ed.x end
+              for _, ed in pairs(edges) do if row[ed.p] > 0 then ed.x = ed.x * sup[ed.p] / row[ed.p] end end
             end
-            for u in pairs(sup) do share_flow[u] = share_flow[u] or {}; share_flow[u][item] = f[u] end
+            for _, ed in pairs(edges) do
+              share_flow[ed.p] = share_flow[ed.p] or {}
+              local t = share_flow[ed.p][item] or {}; share_flow[ed.p][item] = t
+              for _, net in pairs(ed.nets) do t[net] = (t[net] or 0) + ed.x / #ed.nets end
+            end
           end
         end
       end
