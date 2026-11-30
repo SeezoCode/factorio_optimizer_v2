@@ -692,7 +692,7 @@ impl World {
             Target::Belt(b) => {
                 // the first item on its tile the drop side wants
                 let mut cand: Vec<(Sig, i64)> = vec![];
-                let mut on = Inv::new();
+                let mut on = Inv::default();
                 self.belts.count_on(b, &mut on);
                 for (&s, _) in on.iter() {
                     let n = want(self, s).min(stack);
@@ -1051,7 +1051,7 @@ impl World {
 
     /// The makers of each overflow item: the machines whose recipe makes it, and burners whose fuel burns to it.
     fn build_makers(&mut self) {
-        let mut mk: std::collections::HashMap<Sig, Vec<usize>> = std::collections::HashMap::new();
+        let mut mk: HashMap<Sig, Vec<usize>> = HashMap::default();
         for (mi, m) in self.machines.iter().enumerate() {
             if let Some(r) = m.recipe {
                 for p in self.recipes[r].products.iter() {
@@ -1127,7 +1127,7 @@ impl World {
             }
         }
         if self.used_by.is_none() {
-            let mut u: std::collections::HashMap<Sig, usize> = std::collections::HashMap::new();
+            let mut u: HashMap<Sig, usize> = HashMap::default();
             for m in self.machines.iter() {
                 if let Some(r) = m.recipe {
                     for ing in self.recipes[r].ingredients.iter() {

@@ -1,0 +1,6 @@
+# LuaJIT with a fixed seed for its string hashes (LUAJIT_SECURITY_PRNG=0): `pairs` then visits a table in the same
+# order in every process, so one --seed gives one run. The cells' programs run in LuaJIT; the game's Lua visits in
+# insertion order, which no seed reproduces, but a fixed order makes sweeps compare variants on the same luck.
+# (After changing this: cargo clean -p mlua-sys.)
+[env]
+CFLAGS = "-DLUAJIT_SECURITY_PRNG=0"

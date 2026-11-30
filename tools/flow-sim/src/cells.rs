@@ -7,7 +7,6 @@ use crate::sim::*;
 use crate::world::*;
 use mlua::{Function, Lua, RegistryKey, Table, Value as LV};
 use serde_json::Value;
-use std::collections::HashMap;
 
 pub const PERIOD: u64 = 30;
 
@@ -137,7 +136,7 @@ impl Cells {
         // A driver: each cell's ctx and input tables live in Lua and are reused; outputs come back as numbers
         // (key index, value) in one buffer, the keys interned on the Lua side.
         lua.load(DRIVER).exec().expect("the driver");
-        let mut programs = HashMap::new();
+        let mut programs = HashMap::default();
         for name in ["flow", "share"] {
             let path = format!("{}/{}.lua", programs_dir, name);
             let src = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("read {}", path));
@@ -169,7 +168,7 @@ impl Cells {
                 (red, green)
             });
             let mut counts = vec![];
-            let mut acc = HashMap::new();
+            let mut acc = HashMap::default();
             for x in crate::load::arr(cfg.get("count")) {
                 if let Some(k) = x.as_str() {
                     let (col, key) = k.split_once(':').unwrap_or(("red", k));
@@ -178,8 +177,8 @@ impl Cells {
                     acc.insert(k.to_string(), prev);
                 }
             }
-            let mut last_red = HashMap::new();
-            let mut last_green = HashMap::new();
+            let mut last_red = HashMap::default();
+            let mut last_green = HashMap::default();
             if let Some(Value::Object(o)) = c.last.get("red") {
                 for (k, v) in o {
                     last_red.insert(k.clone(), v.as_f64().unwrap_or(0.0) as i64);
@@ -201,7 +200,7 @@ impl Cells {
                 w.combinators[comb].out_green.insert(s, *v);
             }
             rt.push(CellRt {
-                why: HashMap::new(),
+                why: HashMap::default(),
                 comb,
                 slot: c.unit % PERIOD,
                 ran: w.tick,
@@ -379,10 +378,10 @@ impl Cells {
         }
         let c = &self.rt[ci];
         // the outputs
-        let mut rmap = HashMap::new();
-        let mut gmap = HashMap::new();
-        let mut outr = HashMap::new();
-        let mut outg = HashMap::new();
+        let mut rmap = HashMap::default();
+        let mut gmap = HashMap::default();
+        let mut outr = HashMap::default();
+        let mut outg = HashMap::default();
         let mut j: i64 = 1;
         for side in 0..2 {
             let n: i64 = out.raw_get(j)?;
@@ -457,8 +456,8 @@ impl Cells {
             self.rt[ci].share = Some((hs, format!("green:{}", item), count_out.clone(), w.sig.id(&count_out)));
         }
         let (holds, key, cout, csig) = self.rt[ci].share.clone().unwrap();
-        let mut outg = HashMap::new();
-        let mut gmap = HashMap::new();
+        let mut outg = HashMap::default();
+        let mut gmap = HashMap::default();
         let same = conn.in_red.is_some() && conn.in_red == conn.out_red;
         for (h, hs) in holds.iter() {
             let mut v = conn.in_red.map(|n| w.nets[n].get(*hs)).unwrap_or(0);
@@ -474,8 +473,8 @@ impl Cells {
         if std::env::var("FLOW_SIM_DEBUG_COMB").ok().and_then(|x| x.parse::<u64>().ok()) == Some(w.combinators[comb].id) {
             eprintln!("share #{} t{} count {} holds in {:?} green net {:?} pulse {:?}", w.combinators[comb].id, tick - w.tick0, n, outg, conn.in_green, conn.in_green.map(|g| w.nets[g].pulse.clone()));
         }
-        let mut outr = HashMap::new();
-        let mut rmap = HashMap::new();
+        let mut outr = HashMap::default();
+        let mut rmap = HashMap::default();
         if n != 0 {
             outr.insert(csig, n);
             rmap.insert(cout.clone(), n);

@@ -4,7 +4,6 @@ use crate::belts::*;
 use crate::sim::*;
 use crate::world::*;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
 
 fn f(v: &Value, k: &str) -> f64 {
     v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0)
@@ -68,7 +67,7 @@ fn cond(sg: &mut Signals, v: Option<&Value>) -> Option<Cond> {
 }
 
 fn inv(sg: &mut Signals, v: Option<&Value>) -> Inv {
-    let mut out = Inv::new();
+    let mut out = Inv::default();
     if let Some(Value::Object(o)) = v {
         for (k, n) in o {
             let id = sg.item(k);
@@ -102,7 +101,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
             }
         }
     }
-    let mut recipe_ix: HashMap<String, usize> = HashMap::new();
+    let mut recipe_ix: HashMap<String, usize> = HashMap::default();
     if let Some(Value::Object(rs)) = m.get("recipes") {
         let mut names: Vec<&String> = rs.keys().collect();
         names.sort();
@@ -137,7 +136,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
 
     let ents = arr(m.get("entities"));
     // Circuit networks.
-    let mut net_ix: HashMap<i64, usize> = HashMap::new();
+    let mut net_ix: HashMap<i64, usize> = HashMap::default();
     for e in ents.iter() {
         if let Some(Value::Object(n)) = e.get("nets") {
             for (_, id) in n {
@@ -164,18 +163,18 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     };
 
     // Entities by kind.
-    let mut machine_of: HashMap<u64, usize> = HashMap::new();
-    let mut belt_of: HashMap<u64, usize> = HashMap::new();
-    let mut cont_of: HashMap<u64, usize> = HashMap::new();
-    let mut splitter_of: HashMap<u64, usize> = HashMap::new();
-    let mut loader_of: HashMap<u64, usize> = HashMap::new();
-    let mut by_id: HashMap<u64, &Value> = HashMap::new();
+    let mut machine_of: HashMap<u64, usize> = HashMap::default();
+    let mut belt_of: HashMap<u64, usize> = HashMap::default();
+    let mut cont_of: HashMap<u64, usize> = HashMap::default();
+    let mut splitter_of: HashMap<u64, usize> = HashMap::default();
+    let mut loader_of: HashMap<u64, usize> = HashMap::default();
+    let mut by_id: HashMap<u64, &Value> = HashMap::default();
     for e in ents.iter() {
         let id = e.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
         by_id.insert(id, e);
     }
-    let mut seg_cap: HashMap<i64, f64> = HashMap::new();
-    let mut seg_amount: HashMap<i64, (Option<Sig>, f64, f64)> = HashMap::new();
+    let mut seg_cap: HashMap<i64, f64> = HashMap::default();
+    let mut seg_amount: HashMap<i64, (Option<Sig>, f64, f64)> = HashMap::default();
 
     for e in ents.iter() {
         let id = e.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -463,7 +462,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                         last: e.get("flow_out").cloned().unwrap_or(Value::Null),
                     });
                 }
-                w.combinators.push(Combinator { id, kind, conn, out_red: HashMap::new(), out_green: HashMap::new(), pos: pos(e) });
+                w.combinators.push(Combinator { id, kind, conn, out_red: HashMap::default(), out_green: HashMap::default(), pos: pos(e) });
             }
             "valve" => {
                 // (its box is in its input segment; it links on to what it overflows into)
@@ -502,7 +501,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     }
 
     // Fluid segments.
-    let mut seg_ix: HashMap<i64, usize> = HashMap::new();
+    let mut seg_ix: HashMap<i64, usize> = HashMap::default();
     let mut segs: Vec<i64> = seg_cap.keys().cloned().collect();
     segs.sort();
     for sid in segs {
@@ -663,15 +662,15 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                 mixed: b(&sv, "mixed"),
                 local: b(&sv, "local"),
                 target: b(&sv, "target"),
-                taken: Inv::new(),
-                taken_measure: Inv::new(),
+                taken: Inv::default(),
+                taken_measure: Inv::default(),
                 belt: sv.get("belt").and_then(|x| x.as_u64()).and_then(|i| belt_of.get(&i).cloned()),
             });
         }
     }
     // The check's belt networks: belts joined through their outputs, undergrounds and splitters.
     {
-        let mut parent: HashMap<u64, u64> = HashMap::new();
+        let mut parent: HashMap<u64, u64> = HashMap::default();
         fn find(p: &mut HashMap<u64, u64>, x: u64) -> u64 {
             let mut r = x;
             while let Some(&q) = p.get(&r) {
@@ -861,7 +860,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     w.t0 = f(&m, "t0") as u64;
     w.warm_end = w.t0 + f(&m, "warmup") as u64;
     w.seed_stop = (fo(&w.params, "seed_stop").unwrap_or(0.0) * 60.0) as u64;
-    let _ = HashSet::<u64>::new();
+    let _ = HashSet::<u64>::default();
     let _ = lua_dir;
     w
 }

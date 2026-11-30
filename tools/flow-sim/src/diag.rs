@@ -12,7 +12,6 @@
 use crate::cells::Cells;
 use crate::sim::*;
 use crate::world::*;
-use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 #[derive(Default)]
@@ -47,7 +46,7 @@ impl Diag {
         let mut used_recipes: Vec<usize> = w.machines.iter().filter_map(|m| m.recipe).collect();
         used_recipes.sort();
         used_recipes.dedup();
-        let mut next: HashMap<Sig, HashSet<Sig>> = HashMap::new();
+        let mut next: HashMap<Sig, HashSet<Sig>> = HashMap::default();
         for &r in used_recipes.iter() {
             for ing in w.recipes[r].ingredients.iter().filter(|i| !i.fluid) {
                 for p in w.recipes[r].products.iter().filter(|p| !p.fluid && p.sig != ing.sig) {
@@ -64,7 +63,7 @@ impl Diag {
             }
         }
         li.sort_by_key(|s| w.sig.name(*s).to_string());
-        Diag { loop_stock: vec![], temp_blocked: HashMap::new(), loop_items: li, unheard: HashMap::new(), makers_of: None, user_item: HashMap::new(), short_of: HashMap::new() }
+        Diag { loop_stock: vec![], temp_blocked: HashMap::default(), loop_items: li, unheard: HashMap::default(), makers_of: None, user_item: HashMap::default(), short_of: HashMap::default() }
     }
 
     /// Everything of one item in the factory: machines (in, out), belts, chests, hands.
@@ -94,7 +93,7 @@ impl Diag {
     pub fn snapshot(&mut self, w: &World, cells: &Cells, hour: f64) {
         // unheard waits: a cell posting "waiting" on a channel no maker answers
         if self.makers_of.is_none() {
-            let mut mk: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+            let mut mk: HashMap<String, Vec<(usize, String)>> = HashMap::default();
             for (ci, c) in w.cells.iter().enumerate() {
                 let p = match c.cfg.get("params") {
                     Some(p) => p,
@@ -220,7 +219,7 @@ impl Diag {
 
         // 0. what the model could not resolve from the export
         let _ = writeln!(out, "== model gaps (what the loader could not resolve)");
-        let mut gaps: HashMap<String, Vec<u64>> = HashMap::new();
+        let mut gaps: HashMap<String, Vec<u64>> = HashMap::default();
         for (id, what) in w.unresolved.iter() {
             gaps.entry(what.clone()).or_default().push(*id);
         }
@@ -231,7 +230,7 @@ impl Diag {
         }
         js.insert("gaps".into(), serde_json::json!(gv.iter().map(|(k, v)| serde_json::json!({"what": k, "ids": v})).collect::<Vec<_>>()));
         // 1. machines mostly not working, and why their cells decided so
-        let mut cell_of: HashMap<usize, usize> = HashMap::new();
+        let mut cell_of: HashMap<usize, usize> = HashMap::default();
         for (ci, c) in cells.rt.iter().enumerate() {
             if c.program.as_deref() != Some("flow") {
                 continue;
@@ -297,8 +296,8 @@ impl Diag {
             let t = (i.t_ready + i.t_swing + i.t_drop + i.t_off).max(1e-9);
             (i.t_swing / t, i.t_ready / t, i.t_drop / t)
         };
-        let mut ins_in: HashMap<usize, Vec<usize>> = HashMap::new();
-        let mut ins_out: HashMap<usize, Vec<usize>> = HashMap::new();
+        let mut ins_in: HashMap<usize, Vec<usize>> = HashMap::default();
+        let mut ins_out: HashMap<usize, Vec<usize>> = HashMap::default();
         for (ii, i) in w.inserters.iter().enumerate() {
             if let Target::Machine(m) = i.drop {
                 ins_in.entry(m).or_default().push(ii);
@@ -446,7 +445,7 @@ impl Diag {
 
         // 3. stranded items: queues on belts no inserter picks from
         let _ = writeln!(out, "== stranded on belts (queued where no inserter picks; dead ends, past the last user)");
-        let mut pick_paths: HashMap<usize, Vec<(f32, f32)>> = HashMap::new();
+        let mut pick_paths: HashMap<usize, Vec<(f32, f32)>> = HashMap::default();
         for ins in w.inserters.iter() {
             if let Target::Belt(b) = ins.pickup {
                 for l in 0..2 {
@@ -484,8 +483,8 @@ impl Diag {
             }
             // downstream users or a port (through splitters: users past either side count)
             let mut todo = vec![p.exit.clone()];
-            let mut seen = HashSet::new();
-            let mut ends: HashSet<&'static str> = HashSet::new();
+            let mut seen = HashSet::default();
+            let mut ends: HashSet<&'static str> = HashSet::default();
             while let Some(cur) = todo.pop() {
                 match cur {
                     crate::belts::Exit::Path(n, _) => {
@@ -523,7 +522,7 @@ impl Diag {
             if end == "users downstream" {
                 continue;
             }
-            let mut what: HashMap<Sig, i64> = HashMap::new();
+            let mut what: HashMap<Sig, i64> = HashMap::default();
             for &(s, _) in p.items.iter() {
                 *what.entry(s).or_insert(0) += 1;
             }
@@ -599,8 +598,8 @@ impl Diag {
 
         // 6. item balance
         let _ = writeln!(out, "== item balance over the run (made, used, ports took, sources gave, relieved, seeded+kit, now)");
-        let mut made: HashMap<Sig, f64> = HashMap::new();
-        let mut used: HashMap<Sig, f64> = HashMap::new();
+        let mut made: HashMap<Sig, f64> = HashMap::default();
+        let mut used: HashMap<Sig, f64> = HashMap::default();
         for m in w.machines.iter() {
             if let Some(r) = m.recipe {
                 let n = m.finished as f64;
@@ -612,7 +611,7 @@ impl Diag {
                 }
             }
         }
-        let mut taken = Inv::new();
+        let mut taken = Inv::default();
         for k in w.sinks.iter() {
             for (&a, &b) in k.taken.iter() {
                 inv_add(&mut taken, a, b);
@@ -680,7 +679,7 @@ pub fn chain(w: &World, cells: &Cells, max_depth: usize) -> String {
             cells.rt.iter().position(|c| m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow")).map(|ci| (mi, ci))
         })
         .collect();
-    let mut makers: HashMap<Sig, Vec<usize>> = HashMap::new();
+    let mut makers: HashMap<Sig, Vec<usize>> = HashMap::default();
     for (mi, m) in w.machines.iter().enumerate() {
         if let Some(r) = m.recipe {
             for p in w.recipes[r].products.iter() {
@@ -688,7 +687,7 @@ pub fn chain(w: &World, cells: &Cells, max_depth: usize) -> String {
             }
         }
     }
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::default();
     let mut stack: Vec<(usize, usize)> = w.machines.iter().enumerate().filter(|(_, m)| m.target).map(|(i, _)| (i, 0)).collect();
     stack.reverse();
     while let Some((mi, d)) = stack.pop() {

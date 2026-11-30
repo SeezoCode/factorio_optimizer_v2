@@ -184,6 +184,13 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   7 leaks (what ports and relief exits took of an item while machines stood short of it); loop items include
   two- and three-recipe loops, those that ran dry first. `--where a,b`, `--seed N`; `sweep.py --models run:h,...
   --seeds 1,2,3 --variant base --variant 'name:old=>new;;old=>new'` (flow.lua variants over models and seeds).
+  `--flow a,b` (2026-11-30): every maker and user of an item or fluid over the run, planned and actual rate, the
+  share of plan and the status it stood in most (chem's ammonia: one by-product maker for 11 users).
+- **Deterministic since 2026-11-30 10:40**: maps use a fixed hasher (world.rs `HashMap`/`HashSet` aliases: SipHash
+  with zero keys; write `HashMap::default()`, not `new()`), and LuaJIT is built with `LUAJIT_SECURITY_PRNG=0`
+  (tools/flow-sim/.cargo/config.toml, read only when cargo runs in tools/flow-sim; after changing it `cargo clean -p
+  mlua-sys`), so its string hashes and `pairs` order are the same in every process. One `--seed` gives one run
+  (py1_x1 3 h: identical reports). Results before that differed between processes with one seed.
 - Found with them on 2026-11-29 night, fixed in the check's builder: (a) a raw source's belt network had unknown
   arrivals, so every user taking from it got a channel there for each ingredient (chem's nas-battery waited for
   pbsb-alloy on the sulfur feed); (b) a product the recipe also takes with a gain (oleochemicals from skin,

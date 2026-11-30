@@ -1438,8 +1438,9 @@ python3 tools/flow-sim/replay.py <run> [--hours H]                            # 
 `--chain` prints what each stopped machine down the target's chain lacks at the end, with what its flow combinator
 decided (`--chain-every H` every H game hours); `--where ITEM[,ITEM]` where items sit (machines, belts, chests);
 `--trace-machine ID` what a machine's flow combinator read and decided each period; `--trace-seg ID` a fluid
-segment; `--dump` every machine, segment and inserter; `--seed N` another start for the inserters' shuffle and random
-products. The report has crafts by game hour, each recipe against plan, what ports took and sources gave, what was
+segment; `--dump` every machine, segment and inserter; `--flow ITEM[,ITEM]` each maker and user of an item or fluid against its
+plan; `--seed N` another start for the inserters' shuffle and random products (one seed gives one run: the maps and
+LuaJIT's string hashes have fixed seeds; build in tools/flow-sim so cargo reads its .cargo/config.toml). The report has crafts by game hour, each recipe against plan, what ports took and sources gave, what was
 voided, relieved, seeded and handed in.
 
 `--diagnose` lists what holds a factory back: machines mostly idle and why their combinators kept them off (waiting

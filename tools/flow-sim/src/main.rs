@@ -15,7 +15,6 @@ mod sim;
 mod step;
 mod world;
 
-use std::collections::HashMap;
 use std::time::Instant;
 use world::*;
 
@@ -99,7 +98,7 @@ fn main() {
     };
     // targets and their planned rates
     let mut targets: Vec<Sig> = vec![];
-    let mut target_rate: HashMap<Sig, f64> = HashMap::new();
+    let mut target_rate: HashMap<Sig, f64> = HashMap::default();
     for t in load::arr(w.params.get("targets")) {
         if let Some(n) = t.as_str() {
             let s = w.sig.item(n);
@@ -333,6 +332,42 @@ fn main() {
         }
         }
     }
+    if let Some(i) = args.iter().position(|a| a == "--flow") {
+        // each maker and user of an item (or fluid) over the whole run: planned and actual rate, the share of plan, the
+        // status it stood in most and its cell's usual decision (--flow ammonia,cyanic-acid)
+        let run_s = ((w.tick - w.tick0) as f64 / 60.0).max(1.0);
+        for name in args.get(i + 1).cloned().unwrap_or_default().split(',').map(|x| x.to_string()).collect::<Vec<_>>() {
+            let (si, sf) = (w.sig.item(&name), w.sig.fluid(&name));
+            let mut rows: Vec<(bool, String)> = vec![];
+            let (mut mk_plan, mut mk_run, mut us_plan, mut us_run) = (0.0, 0.0, 0.0, 0.0);
+            for m in w.machines.iter() {
+                let Some(r) = m.recipe else { continue };
+                let rec = &w.recipes[r];
+                let plan_c = m.plan_crafts.unwrap_or(0.0);
+                let run_c = m.finished as f64 / run_s;
+                let tot: f64 = m.status_ticks.iter().sum::<f64>().max(1e-9);
+                let best = (0..8).max_by(|a, b| m.status_ticks[*a].partial_cmp(&m.status_ticks[*b]).unwrap()).unwrap_or(0);
+                let st = format!("{} {:.0}%", STATUSES[best].name(), 100.0 * m.status_ticks[best] / tot);
+                for p in rec.products.iter().filter(|p| p.sig == si || p.sig == sf) {
+                    let amt = (if p.amount > 0.0 { p.amount } else { (p.amount_min + p.amount_max) / 2.0 }) * p.probability;
+                    let k = amt * (1.0 + m.prod * (1.0 - p.ignored_by_productivity.min(1.0)));
+                    mk_plan += plan_c * k;
+                    mk_run += run_c * k;
+                    rows.push((true, format!("make #{} [{}] {:.4}/s of {:.4}/s planned ({:.0}%), {}", m.id, rec.name, run_c * k, plan_c * k, if plan_c > 0.0 { 100.0 * run_c / plan_c } else { 0.0 }, st)));
+                }
+                for g in rec.ingredients.iter().filter(|g| g.sig == si || g.sig == sf) {
+                    us_plan += plan_c * g.amount;
+                    us_run += run_c * g.amount;
+                    rows.push((false, format!("use  #{} [{}] {:.4}/s of {:.4}/s planned ({:.0}%), {}", m.id, rec.name, run_c * g.amount, plan_c * g.amount, if plan_c > 0.0 { 100.0 * run_c / plan_c } else { 0.0 }, st)));
+                }
+            }
+            println!("flow {} over {:.1} h: made {:.4}/s of {:.4}/s planned, used {:.4}/s of {:.4}/s planned", name, run_s / 3600.0, mk_run, mk_plan, us_run, us_plan);
+            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            for (_, r) in rows {
+                println!("  {}", r);
+            }
+        }
+    }
     if let Some(i) = args.iter().position(|a| a == "--belt") {
         // a belt entity's lanes at the end: path, offset, length, and the items of each path with positions
         let id: u64 = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(0);
@@ -396,7 +431,7 @@ fn main() {
         };
         out.insert("bootstrapped".into(), serde_json::Value::Object(named(&w.bootstrapped)));
         out.insert("seeded".into(), serde_json::Value::Object(named(&w.seeded)));
-        let mut taken = Inv::new();
+        let mut taken = Inv::default();
         for k in w.sinks.iter() {
             for (&a, &b) in k.taken.iter() {
                 inv_add(&mut taken, a, b);
@@ -406,7 +441,7 @@ fn main() {
         out.insert("relieved".into(), serde_json::Value::Object(named(&w.relieved)));
         out.insert("given".into(), serde_json::Value::Object(named(&w.given)));
         out.insert("given_measure".into(), serde_json::Value::Object(named(&w.given_measure)));
-        let mut tm = Inv::new();
+        let mut tm = Inv::default();
         for k in w.sinks.iter() {
             for (&a, &b) in k.taken_measure.iter() {
                 inv_add(&mut tm, a, b);
@@ -431,7 +466,7 @@ fn main() {
     }
     out.insert("ports".into(), serde_json::Value::Object(ports));
     // recipes against plan over the measured window
-    let mut recipes: HashMap<String, (f64, f64, [f64; 8], usize)> = HashMap::new();
+    let mut recipes: HashMap<String, (f64, f64, [f64; 8], usize)> = HashMap::default();
     if let Some(start) = &measured_start_crafts {
         for (mi, m) in w.machines.iter().enumerate() {
             if let Some(r) = m.recipe {

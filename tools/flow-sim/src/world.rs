@@ -1,7 +1,11 @@
 //! The model's state: signals, circuit networks, machines, inserters, belts, fluids, containers, combinators.
 //! Built by `load.rs` from the check's export; advanced by `sim.rs`.
 
-use std::collections::HashMap;
+/// Maps with a fixed hash (SipHash with zero keys, not the per-process random one): one seed gives one run, so
+/// sweeps compare rule variants on the same luck. (Before 2026-11-30 runs of one seed differed between processes.)
+pub type DetHasher = std::hash::BuildHasherDefault<std::collections::hash_map::DefaultHasher>;
+pub type HashMap<K, V> = std::collections::HashMap<K, V, DetHasher>;
+pub type HashSet<K> = std::collections::HashSet<K, DetHasher>;
 
 /// A signal or an item/fluid name, interned: "item/iron-plate", "fluid/water", "virtual/signal-A".
 pub type Sig = u32;

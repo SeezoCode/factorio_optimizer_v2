@@ -3,7 +3,6 @@
 use crate::belts::*;
 use crate::world::*;
 use serde_json::Value;
-use std::collections::HashMap;
 
 pub struct Cell {
     pub comb: usize,
@@ -59,7 +58,7 @@ pub struct World {
     pub valves: Vec<Valve>,
     pub voids: Vec<usize>,
     /// What the voids took, by fluid.
-    pub voided: std::collections::HashMap<Sig, f64>,
+    pub voided: HashMap<Sig, f64>,
     /// What the sources gave (measured window: given_measure).
     pub given: Inv,
     pub given_measure: Inv,
@@ -87,7 +86,7 @@ pub struct World {
     pub drops: HashMap<usize, Vec<usize>>,
     // relief
     pub rx_chests: Vec<usize>,
-    pub rx_done: std::collections::HashSet<usize>,
+    pub rx_done: HashSet<usize>,
     pub void_except: Vec<Sig>,
     pub used_by: Option<HashMap<Sig, usize>>,
     pub relieved: Inv,
@@ -244,7 +243,7 @@ impl World {
             }
         }
         // belts reading
-        let mut line_counts: HashMap<usize, Inv> = HashMap::new();
+        let mut line_counts: HashMap<usize, Inv> = HashMap::default();
         for bi in 0..self.belts.ents.len() {
             let be = &self.belts.ents[bi];
             let mode = match be.read {
@@ -252,11 +251,11 @@ impl World {
                 None => continue,
             };
             let conn = be.conn;
-            let mut cnt = Inv::new();
+            let mut cnt = Inv::default();
             if mode == 2 {
                 let line = be.line;
                 if !line_counts.contains_key(&line) {
-                    let mut lc = Inv::new();
+                    let mut lc = Inv::default();
                     for bj in 0..self.belts.ents.len() {
                         if self.belts.ents[bj].line == line {
                             self.belts.count_on(bj, &mut lc);
@@ -369,8 +368,8 @@ impl World {
             if !conds.is_empty() && group {
                 result = true;
             }
-            let mut outr = HashMap::new();
-            let mut outg = HashMap::new();
+            let mut outr = HashMap::default();
+            let mut outg = HashMap::default();
             if result {
                 for o in outputs.iter() {
                     if let Some(SigRef::One(s)) = o.sig {
