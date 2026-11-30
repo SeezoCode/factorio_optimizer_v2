@@ -1086,3 +1086,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   rule did not hold it: a user over its quota still put "want" on its channels (only its aggregate wait was dropped),
   so its makers kept making. New opt-in quota_hold (over its quota a user asks for nothing more); sweep36: rk +
   free_keep + quota_hold on logi_cx, 12 h, seeds 3-5.
+- 21:23 UTC, py2_cx2 seed 2 barrels (9.5 h): the animal recipes that give an empty barrel back as a by-product ran at
+  4-8x plan (mukmoux calf 692%, mukmoux 796%, ulric 379-586%), mostly "wait item/barrel": users of empty barrels (the
+  korlex milk maker, waiting for barrels 74% of the time; the water-barrel filler at 170%) ask, and those recipes run
+  for the barrel, eating animals; 250 empty barrels stand on belts elsewhere. The same over-plan pull as logistic's.
+  sweep37: py2_cx2 12 h seeds 1-2 with free_keep + quota_hold.
