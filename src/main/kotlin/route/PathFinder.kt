@@ -2055,6 +2055,18 @@ class PathFinder(internal val p: RouteProblem) {
         // An overflow (a 0/s output, plan.overflowItems) is no chain of its own, which nothing would feed: it ends a
         // chain from the producers past the consumers (step 3), taking what they leave.
         val overflowOuts = ArrayDeque(outputs.filter { it.rate <= 1e-9 })
+        // 0b. One input port and makers here, no output but an overflow, all of it on one belt: one chain from the port
+        // past every consumer, the makers dropping onto it too ([Tuning.portOneChain]). Split into a chain from the
+        // port and one from the makers, a consumer on both took from each as fast as its inserters go, not by the
+        // planned split: Py chemical science's block 14 put lime (1.36 coke/s) on the port's coke belt and on
+        // coal-phenol's, planned for three graphite makers, and lime drained it (the simulator: graphite starved).
+        val soleSrc = sources.singleOrNull()?.takeIf { it.rate > 1e-9 }
+        if (tun.portOneChain && soleSrc != null && producers.isNotEmpty() && consumers.isNotEmpty() && outputs.all { it.rate <= 1e-9 } &&
+            net.item !in plan.seedCarriers && soleSrc.rate + producers.sumOf { it.rate } <= beltCap + 1e-9 &&
+            chainsOf(consumers + producers).size == 1) {
+            addChain(net, consumers + producers, soleSrc, soleSrc.rate, overflowOuts.removeFirstOrNull(), 0.0, rectOf)
+            return
+        }
         // A loop's carrier (Py's barrels) going on to one other block: one chain from every maker here past every user
         // here and on to that port, so whatever the makers have to spare goes on. Chains by planned shares fed the port
         // from makers that only run once the loop does (Py logistic science: block 3's link to the water-barrel filler

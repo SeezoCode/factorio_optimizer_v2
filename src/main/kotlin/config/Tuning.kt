@@ -323,9 +323,15 @@ data class RouteTuning(
      * consumer on two belts takes from each as fast as its inserters go, not by the planned split (Py chemical
      * science's block 14: lime took 1.32 of its 1.36 coke/s from the port's belt and its other 0.04 from coal-phenol's
      * belt, which then fed lime as much as the three graphite makers it was planned for; the model found graphite
-     * starved). 0: split as before (the 1e-6/s crumb only).
+     * starved). 0 (the default): split as before (the 1e-6/s crumb only); port_one_chain covers the case.
      */
-    @SerialName("port_whole_share") val portWholeShare: Double = 0.1,
+    @SerialName("port_whole_share") val portWholeShare: Double = 0.0,
+    /**
+     * An item a block gets through one input port and also makes, all of it fitting one belt and no output port but an
+     * overflow: one chain from the port past every consumer with the makers dropping onto it, not a chain from the port
+     * and another from the makers (a consumer on both drained the makers' belt, see PathFinder buildGeneralChains 0b).
+     */
+    @SerialName("port_one_chain") val portOneChain: Boolean = true,
     /** A chain may weave through the second underground tier while its flow (on a lane pair, each item's) fits this share of one of that tier's lanes. */
     @SerialName("weave_belt_share") val weaveBeltShare: Double = 0.98,
     /** How many tile conflicts one unrouted chain counts as when comparing routing iterations and rounds. */
