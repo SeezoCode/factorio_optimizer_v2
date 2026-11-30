@@ -801,8 +801,12 @@ impl World {
             Target::Belt(b) => {
                 let lane = self.inserters[ii].drop_lane;
                 if self.inserters[ii].bulk {
-                    // (one item every 6.8 ticks)
-                    let c = (self.inserters[ii].drop_credit + dt / 6.8).min(n as f64 + 1.0);
+                    // (One item each time the belt has moved 0.217 tiles: 2.3 ticks on an express belt, 3.5 on a
+                    // fast one, 6.9 on a yellow one. Sandbox, hand 12 from a chest onto a belt ending in a loader:
+                    // 14.4, 11.3 and 6.9 items/s; swings 22 ticks there and back. The 6.8 ticks of 11-29 were a belt
+                    // drained by one fast inserter at its end, 6.9/s, not the bulk inserter's own rate.)
+                    let speed = self.belts.ents[b].speed.max(0.01) as f64;
+                    let c = (self.inserters[ii].drop_credit + dt * speed / 0.217).min(n as f64 + 1.0);
                     let m = (c.floor() as i64).min(n).max(0);
                     let put = if m > 0 { self.belts.put_n(b, lane, s, m, dt as f32) } else { 0 };
                     self.inserters[ii].drop_credit = c - put as f64;
