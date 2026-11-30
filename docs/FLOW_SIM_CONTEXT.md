@@ -181,6 +181,9 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   picks from (through splitters; queues at ports' closed gates only counted); 4 machines standing full and their
   takers; 5 loop items by hour; 6 item balance. `--chain` / `--chain-every H`: the pack's shortage chain, each machine
   with its cell's decision.
+  7 leaks (what ports and relief exits took of an item while machines stood short of it); loop items include
+  two- and three-recipe loops, those that ran dry first. `--where a,b`, `--seed N`; `sweep.py --models run:h,...
+  --seeds 1,2,3 --variant base --variant 'name:old=>new;;old=>new'` (flow.lua variants over models and seeds).
 - Found with them on 2026-11-29 night, fixed in the check's builder: (a) a raw source's belt network had unknown
   arrivals, so every user taking from it got a channel there for each ingredient (chem's nas-battery waited for
   pbsb-alloy on the sulfur feed); (b) a product the recipe also takes with a gain (oleochemicals from skin,

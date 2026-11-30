@@ -1435,10 +1435,21 @@ python3 tools/flow-sim/compare.py <run> [--hours H]                           # 
 python3 tools/flow-sim/replay.py <run> [--hours H]                            # a past run, rebuilt with the code of its day
 ```
 
-`--chain` prints what each stopped machine down the target's chain lacks at the end; `--where ITEM` where an item
-sits (machines, belts, chests); `--trace-machine ID` what a machine's flow combinator read and decided each period;
-`--trace-seg ID` a fluid segment; `--dump` every machine, segment and inserter. The report has crafts by game hour,
-each recipe against plan, what ports took and sources gave, what was voided, relieved, seeded and handed in.
+`--chain` prints what each stopped machine down the target's chain lacks at the end, with what its flow combinator
+decided (`--chain-every H` every H game hours); `--where ITEM[,ITEM]` where items sit (machines, belts, chests);
+`--trace-machine ID` what a machine's flow combinator read and decided each period; `--trace-seg ID` a fluid
+segment; `--dump` every machine, segment and inserter; `--seed N` another start for the inserters' shuffle and random
+products. The report has crafts by game hour, each recipe against plan, what ports took and sources gave, what was
+voided, relieved, seeded and handed in.
+
+`--diagnose` lists what holds a factory back: machines mostly idle and why their combinators kept them off (waiting
+for nobody, at their rate cap, ...); machines bound by their inserters (starved or full while their inserters swing
+all the time: a layout fault); machines that stopped for good; waits no maker answers (a wiring gap of the check's
+builder, or a loop of its own); fluids at the wrong temperature; belt queues no inserter takes from; machines
+standing full and who takes their products; the stock of every loop item by hour, with the loops that ran dry; what
+ports and relief exits took while machines stood short of it; each item's balance. `tools/flow-sim/sweep.py` runs
+variants of the flow program (literal edits of flow.lua) over several models and seeds and prints each variant's
+verdicts and share of plan, so that a rule change is judged on more than one run's luck.
 
 How close it is (2026-11-29): every past check run replayed with the code of its day gets the game's verdict, 10
 of 10 (automation and military at L0, L1 and L1c, Py science 1 at L1 and L1c, one of them a fail in both, and
