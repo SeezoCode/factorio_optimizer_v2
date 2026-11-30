@@ -876,3 +876,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 10:30 UTC, balanced shares + relief_keep on logistic (model, 12 h): seed 1 96.1% (5, 9, 6, 1, 10, 8, 9, 9, 9, 6, 0, 0),
   seed 2 77.4% (dead at hour 9): both short of the kept-on rule (its first version in the model read an empty list:
   fixed). Logistic and py2 now both last to hours 9-11 in the model, not to 12.
+- 10:40 UTC, sweep16 (logistic, balanced shares + relief_keep, 12 h): 96.1, 77.4, 76.8%, all ending at hours 9-11.
+  12 h diagnoses running for logistic (seed 3) and py2's game build (seed 2) to find the next limit.
