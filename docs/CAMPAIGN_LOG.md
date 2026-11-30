@@ -767,3 +767,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 03:15 UTC, the silicate chain gap was timing, not a fault: over the whole 3 h the model made 222 salt-solution
   (game 330), 219 sb-silicate (332), 418 silicate-solution (333); compare.py's window (hours 1-2) caught the model
   doing them earlier. The model stays pessimistic on chemical (49% against 85%), from many smaller differences.
+- 03:20 UTC, py2 (balanced shares) seed 1 over 10 h: + loop_fluid_off + loop_route 6, 7, 6, 4, 3, 2, 4, 3, 2, 0, 88.5%
+  (fish loop holds: 1,103 fish at the end; bacteria-1 dies at hour 9). Single runs of py2 swing too much to rank the
+  loop rules; sweep4 (py2_lr 10 h, seeds 2-4: base, loop_fluid_off, + loop_route) running at one job beside the chem
+  m3 solve.
