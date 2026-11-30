@@ -1080,3 +1080,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 21:02 UTC, sweep35 rk + free_keep on logi_cx (12 h): seed 3 100.0% at the port but stops at hour 9 (rk alone: hour 7),
   seed 4 74.9%, stops at hour 8 (rk alone: hour 6): the sap extractor buys 1-2 hours, not the whole run. Diagnosing
   seed 4 with it (9 h).
+- 21:22 UTC, logi_cx seed 4 with rk + free_keep (9 h): the sap extractor ran (125-166% of plan), the sap trees lasted to
+  hour 9; the pack stopped at hour 8 on another loop (mukmoux food <- starch <- guar seeds). The whole animal web ran at
+  2-4.5x its plan (caged mukmoux 349% in hour 7, bonemeal 363%, mukmoux food 454%), draining loop after loop. The quota
+  rule did not hold it: a user over its quota still put "want" on its channels (only its aggregate wait was dropped),
+  so its makers kept making. New opt-in quota_hold (over its quota a user asks for nothing more); sweep36: rk +
+  free_keep + quota_hold on logi_cx, 12 h, seeds 3-5.
