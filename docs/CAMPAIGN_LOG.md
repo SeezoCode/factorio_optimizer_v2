@@ -873,3 +873,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 10:10 UTC, relief_keep with gain_keep on the py2 game's build (model, 12 h): seeds 1, 2 at 97.7% and 100.0% of plan,
   but the pack ends at hours 10-11 (seed 2: 7, 6, 6, 6, 6, 6, 4, 6, 5, 3, 0, 0), short of the kept-on rule. A 12 h
   diagnosis of seed 2 running. py2_g12b (the game) is likely to do the same: near plan but stopping before its end.
+- 10:30 UTC, balanced shares + relief_keep on logistic (model, 12 h): seed 1 96.1% (5, 9, 6, 1, 10, 8, 9, 9, 9, 6, 0, 0),
+  seed 2 77.4% (dead at hour 9): both short of the kept-on rule (its first version in the model read an empty list:
+  fixed). Logistic and py2 now both last to hours 9-11 in the model, not to 12.
