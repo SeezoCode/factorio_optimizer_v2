@@ -295,7 +295,8 @@ fn main() {
     if let Some(i) = args.iter().position(|a| a == "--where") {
         // where an item is at the end: machines, belts (by path, with the belt entity at each path's end), chests,
         // inserter hands
-        let name = args.get(i + 1).cloned().unwrap_or_default();
+        // (several items: --where fish,fish-egg)
+        for name in args.get(i + 1).cloned().unwrap_or_default().split(',').map(|x| x.to_string()).collect::<Vec<_>>() {
         let sig = w.sig.item(&name);
         let mut rows: Vec<(i64, String)> = vec![];
         for (mi, m) in w.machines.iter().enumerate() {
@@ -324,6 +325,7 @@ fn main() {
         println!("where {}: {} in all ({} in hands)", name, total, hands);
         for (n, r) in rows.iter().take(30) {
             println!("  {:6} {}", n, r);
+        }
         }
     }
     if let Some(i) = args.iter().position(|a| a == "--belt") {
