@@ -1556,10 +1556,63 @@ local function start(params)
       for _, m in pairs(run.machines) do
         if m.e.valid then
           for name, rate in pairs((m.flow or {}).take or {}) do
+            -- (Only on the networks the item comes along, split between them: a user taking six things from six
+            -- belts counted each one's whole intake on every belt.)
+            local nets = {}
             for net in pairs(run.feeds[m.e.unit_number] or {}) do
-              use_rate[name] = use_rate[name] or {}
-              use_rate[name][net] = (use_rate[name][net] or 0) + rate
+              if run.params.share_flow == false or not arrives[net] or arrives[net][name] or next(arrives[net]) == nil then nets[#nets + 1] = net end
             end
+            local k = run.params.share_flow == false and 1 or math.max(1, #nets)
+            for _, net in pairs(nets) do
+              use_rate[name] = use_rate[name] or {}
+              use_rate[name][net] = (use_rate[name][net] or 0) + rate / k
+            end
+          end
+        end
+      end
+      -- Plan shares across makers (params.share_flow, on unless false): what each maker of an item should put onto
+      -- each belt network it reaches, balanced over all the item's makers there (iterative proportional fitting of
+      -- the makers' planned output against the users' planned intake on each network). By one maker alone, py2's
+      -- fish breeder sent 38% of its fish to the fish loop's belt, the users' share of its two belts, while the other
+      -- breeder reached only its other belt: the loop's belt got 0.045 fish/s of the 0.081 its users take.
+      local share_flow = {}
+      if run.params.share_flow ~= false then
+        local supply, reach = {}, {}
+        for _, m in pairs(run.machines) do
+          local r = m.e.valid and recipe_of(m)
+          local fl = m.flow or {}
+          if r and fl.crafts and fl.crafts > 0 then
+            local u = m.e.unit_number
+            for net, its in pairs((run.onto or {})[u] or {}) do
+              for _, pr in pairs(r.products) do
+                if pr.type == "item" and (its[pr.name] or its["*"]) and (use_rate[pr.name] or {})[net] then
+                  local amt = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
+                  supply[pr.name] = supply[pr.name] or {}; supply[pr.name][u] = fl.crafts * amt
+                  reach[pr.name] = reach[pr.name] or {}; reach[pr.name][u] = reach[pr.name][u] or {}; reach[pr.name][u][net] = true
+                end
+              end
+            end
+          end
+        end
+        for item, sup in pairs(supply) do
+          local dem, tot_d, tot_s = {}, 0, 0
+          for u, s in pairs(sup) do tot_s = tot_s + s; for net in pairs(reach[item][u]) do dem[net] = use_rate[item][net] end end
+          for _, d in pairs(dem) do tot_d = tot_d + d end
+          if tot_d > 0 and tot_s > 0 then
+            for net, d in pairs(dem) do dem[net] = d * tot_s / tot_d end
+            local f = {}
+            for u in pairs(sup) do f[u] = {}; for net in pairs(reach[item][u]) do f[u][net] = 1 end end
+            for _ = 1, 100 do
+              local col = {}
+              for u in pairs(sup) do for net, x in pairs(f[u]) do col[net] = (col[net] or 0) + x end end
+              for u in pairs(sup) do for net, x in pairs(f[u]) do if col[net] > 0 then f[u][net] = x * dem[net] / col[net] end end end
+              for u, s in pairs(sup) do
+                local t = 0
+                for _, x in pairs(f[u]) do t = t + x end
+                if t > 0 then for net, x in pairs(f[u]) do f[u][net] = x * s / t end end
+              end
+            end
+            for u in pairs(sup) do share_flow[u] = share_flow[u] or {}; share_flow[u][item] = f[u] end
           end
         end
       end
@@ -1964,7 +2017,7 @@ local function start(params)
                 local group, total = {}, 0
                 for _, o in pairs(q.outs) do
                   if o.only and o.net and out_ents[o] and #out_ents[o] > 0 then
-                    local rate = (use_rate[item] or {})[o.net] or 0
+                    local rate = ((share_flow[e.unit_number] or {})[item] or {})[o.net] or (use_rate[item] or {})[o.net] or 0
                     group[#group + 1] = { o = o, rate = rate }
                     total = total + rate
                   end
