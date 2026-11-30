@@ -942,3 +942,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   from block 15 into block 10 through a port (0.05/s), past the hot-air maker to the acetylene maker. Snapshot
   /opt/fo/1130-1228 is `current`. py-science-pack-3_m3 = m2 with block 10 re-searched under last_user_below 0.5
   (resume/job.json tuning), then the stitch: starts when a core is free.
+- 12:35 UTC, py3's psc (model, 4.5 h, `--flow`): the small stem-cell maker (stem-cell-recycle-2, planned 1.8
+  crafts/h) at 1145% of its plan made most of the psc; the main one (stem-cell-recycle-1, 50.6/h) at 29%, short of
+  items half the time, though its inputs are made: chitin 0.054/s made, 0.019 used (it is the only user), mukmoux fat
+  0.46 made, 0.21 used, bones near plan. Where they stand: next, with --diagnose's new section. The py3 m3 block 10
+  search started (12:33). sweep19 rk alone on logistic 8 h: 99.8, 28.4, 46.1% (seeds 1-3); sweep20 fill_cap_main 2 on
+  chem seed 1: 28.9% (fcm4 38.1, base 19.7).
