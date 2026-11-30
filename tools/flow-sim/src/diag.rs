@@ -129,7 +129,16 @@ impl Diag {
                     if makers.is_empty() && raw {
                         continue; // (a raw input: the sources bring it, no cell makes it)
                     }
-                    let why = if makers.is_empty() { "no maker on this channel (a wiring gap?)".to_string() } else { whys.join(", ") };
+                    // (The asker's own recipe gives the item back: a loop of its own, nobody else makes it there.)
+                    let own = makers.is_empty()
+                        && w.combinators[rt.comb].conn.in_red.and_then(|red| w.machines.iter().find(|m| m.conn.red == Some(red))).and_then(|m| m.recipe).map(|r| w.recipes[r].products.iter().any(|p| w.sig.name(p.sig) == item.as_str())).unwrap_or(false);
+                    let why = if own {
+                        "its own return only (a loop of its own)".to_string()
+                    } else if makers.is_empty() {
+                        "no maker on this channel (a wiring gap?)".to_string()
+                    } else {
+                        whys.join(", ")
+                    };
                     let e = self.unheard.entry((ci, ch.clone())).or_insert((0, item, String::new()));
                     e.0 += 1;
                     e.2 = why;
@@ -353,6 +362,12 @@ impl Diag {
             let red = w.combinators[cells.rt[ci].comb].conn.in_red?;
             w.machines.iter().find(|m| m.conn.red == Some(red))
         };
+        // (Makers off by their rate cap while the user is within its own plan: the rule as meant; counted only.)
+        let n_cap = uh.iter().filter(|x| x.1 .2.split(", ").all(|w| w == "cap")).count();
+        if n_cap > 0 {
+            let _ = writeln!(out, "  ({} waits answered by makers at their rate cap only, the users within their plan: not listed)", n_cap);
+        }
+        uh.retain(|x| !x.1 .2.split(", ").all(|w| w == "cap"));
         for ((ci, ch), (n, item, why)) in uh.iter().take(30) {
             let m = mach_of_cell(*ci);
             let (mid, mr) = m.map(|m| (m.id, rname(m))).unwrap_or((0, "-".into()));

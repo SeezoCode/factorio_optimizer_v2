@@ -1585,7 +1585,16 @@ local function start(params)
                 for net in pairs(run.feeds[e.unit_number] or {}) do
                   if not arrives[net] or arrives[net][ing.name] or next(arrives[net]) == nil then keys[#keys + 1] = channel("i:" .. ing.name .. ":" .. net, true) end
                 end
-                for maker in pairs(hands_to[e.unit_number] or {}) do keys[#keys + 1] = channel("h:" .. ing.name .. ":" .. maker, true) end
+                -- (A machine handing to it: a channel for what that machine makes only (chem_s1: a ball mill handing
+                -- gravel gave the filtration-media maker a channel for its sand, carbon and cellulose too).)
+                for maker in pairs(hands_to[e.unit_number] or {}) do
+                  local mm = by_unit[maker]
+                  local mr = mm and recipe_of(mm)
+                  local makes = not mr
+                  for _, pr in pairs(mr and mr.products or {}) do if pr.name == ing.name then makes = true end end
+                  if mm and mr and burnt_of(mm, mr)[ing.name] then makes = true end
+                  if makes then keys[#keys + 1] = channel("h:" .. ing.name .. ":" .. maker, true) end
+                end
               end
             end)
             if not ok then cfail("channels", err) end
