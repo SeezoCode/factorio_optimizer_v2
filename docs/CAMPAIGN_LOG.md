@@ -1064,3 +1064,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   seeds 3-5, rk vs rk + behind_slow) running; a 12 h diagnosis of py2_cx2 seed 2 (its last hours thin: 3, 0, 2).
 - 20:27 UTC, sweep34 (logi_cx, rk, 12 h): seeds 3, 4: 68.3, 56.9% (dead from hours 6-7: the sap-tree loop); the
   rk + behind_slow runs next. py2_g12b (game) by hour: 5, 4, 6, 6, 8, 6, 5, 5, 4, then 0 so far in hour 9.
+- 20:30 UTC, py2_cx2 seed 2 (12 h diagnosis): 6, 5, 7, 5, 5, 2, 3, 6, 3, 3, 0, 2 (95.3%, kept-on fails). The pack's
+  chain from hour 9: casein <- casein pulp <- casein mixture <- milk <- empty milk barrel <- barrel of milk <- korlex
+  milk <- korlex food, short of meat; the milk-barrel loop ran dry at hour 9. A 10 h --flow on meat running.
