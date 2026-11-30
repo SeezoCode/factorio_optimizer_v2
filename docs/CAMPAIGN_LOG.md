@@ -848,3 +848,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 08:50 UTC, **relief_keep on logistic (logi_g12, model, seed 1, 8 h): 7, 6, 7, 7, 8, 9, 7, 3, 100.0% PASS** (the same
   seed without it 8, 5, 9, 6, 2, 0, 0, 0, 48.5%); sap trees hold, guar seeds dumped 1,737 (was 7,044). Over the full
   window next: 12 h, seeds 1-3 (sweep14).
+- 09:00 UTC, the py2 game's forecast (py2_g12's export with gain_keep, model, 12 h): seeds 1, 2 both 70.8%, the pack
+  dead at hour 8: the game will most likely fail. relief_keep on that build in test (sweep15).
