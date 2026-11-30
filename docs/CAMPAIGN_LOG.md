@@ -1027,3 +1027,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   94.8, 100.0, 98.9% (mean 98.9; before the fix 77.7)**, 3 of 6 pass; seeds 3, 4, 5 stop in hours 7-8 and fail the
   kept-on rule: the last limit. Without relief_keep the fixed build dies on seed 4 at hour 3 (guar seeds -> starch ->
   mukmoux food; a mistyped program copy ran it so). Seed 4's hour-7 death with relief_keep in diagnosis.
+- 18:04 UTC, logi_cx seed 4 (relief_keep, the hour-7 death): sap trees ran dry at hour 4.5. The whole animal loop ran at
+  about twice its plan (mukmoux food 2-3x, calves, mukmoux, caged mukmoux, renders 2x) and the sap-tree mulch at 3-7x
+  (the tree gen 2.5x): the over-plan cascade again, the slow machines "behind" over ten minutes lifting their makers'
+  caps. sweep29: relief_keep + behind_slow on logi_cx seeds 3-5 (the late deaths). py2_cx and chem_cx exported
+  (catalyst fix); sweep27 (py2_cx 12 h) and sweep28 (chem_cx: base, cap 4 + behind_slow, relief_keep) running.
