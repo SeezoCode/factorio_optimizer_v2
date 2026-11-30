@@ -1096,3 +1096,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   seeds 3-5). The py2 game by hour: 5, 4, 6, 6, 8, 6, 5, 5, 4, 5 (hour 10 of 12).
 - 21:46 UTC, quota_hold (rk + free_keep + quota_hold) on logi_cx seed 3: 22.9%, near dead from hour 1: users run over
   their quota while refilling, and silencing them starves the pack's chain. Rejected; sweeps 36-38 stopped.
+- 22:16 UTC, **the user's Mac can serve this session** (Remote Control folders online: IdeaProjects, remarkable,
+  factorio_optimizer on Filips-MacBook-Air-2); not attached yet: the user will say when it may be used (first use: the
+  model's sweeps). To allow it, the three keep-alive scheduled tasks were deleted on the user's OK (a computer cannot
+  be attached while scheduled tasks are pending); the session stays awake on its own monitors (30-minute expiries).
+  sweep39 rk + free_keep on logi_cx 12 h seeds 1, 2, 6: 78.1, 99.8, 81.4% (all stop at hours 8-10): with seeds 3-5,
+  0 of 6 pass at 12 h.
