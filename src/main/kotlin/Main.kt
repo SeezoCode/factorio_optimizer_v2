@@ -29,6 +29,8 @@ import java.time.format.DateTimeFormatter
  *                                 again (the job is the one saved there unless --config is given); a bare --resume
  *                                 continues the run in --out
  *   --compact=<s>                 seconds to compact a factory of blocks (blocks.compact_s), e.g. with --resume
+ *   --keep-plan                   with --resume: the saved plan even if the job, tuning or planner changed (delete
+ *                                 a block's resume/block_N.json to search that block again with today's router)
  *   --until-stopped               factory of blocks: search blocks until stopped (q in the live view, or
  *                                 `echo stop > <out>/control`) instead of until the time budget
  *   --plain                       factory of blocks: line-by-line output instead of the live view (the default
@@ -42,7 +44,7 @@ fun main(args: Array<String>) {
         val eq = it.indexOf('=')
         if (eq < 0) it.removePrefix("--") to "true" else it.substring(2, eq) to it.substring(eq + 1)
     }
-    val known = setOf("config", "tuning", "engine", "out", "calibrate", "budget", "verify-kit", "print-tuning", "render", "resume", "compact", "plain", "until-stopped", "ui", "port", "test-copy", "render-blocks")
+    val known = setOf("config", "tuning", "engine", "out", "calibrate", "budget", "verify-kit", "print-tuning", "render", "resume", "compact", "plain", "until-stopped", "ui", "port", "test-copy", "render-blocks", "keep-plan")
     (flags.keys - known).takeIf { it.isNotEmpty() }?.let { error("Unknown flags: $it (known: $known)") }
 
     flags["render"]?.let { dir -> renderOutput(java.io.File(dir)); return }
@@ -97,9 +99,12 @@ fun main(args: Array<String>) {
     // A resumed run reuses the plan it saved when what planning reads is unchanged (the job but its search and blocks
     // sections, the tuning, the data file): planning a Py science takes up to a quarter of an hour.
     val planKey = planKey(config, tuning, config0.data ?: "recipes.json")
-    val savedPlan = resume?.let { java.io.File(it) }?.takeIf { d -> java.io.File(d, "plan.key").let { it.exists() && it.readText() == planKey } }
+    // (--keep-plan: the saved plan whatever changed, to re-solve some of a factory's blocks with new routing or
+    // tuning (a planner that changed since would plan another factory, and the saved split would not fit it).)
+    val keepPlan = flags.containsKey("keep-plan")
+    val savedPlan = resume?.let { java.io.File(it) }?.takeIf { d -> java.io.File(d, "plan.key").let { it.exists() && (keepPlan || it.readText() == planKey) } }
         ?.let { d -> runCatching { strictJson.decodeFromString(plan.ProductionPlan.serializer(), java.io.File(d, "plan.json").readText()) }.getOrNull() }
-    if (savedPlan != null) println("resume: the saved plan (job, tuning and data unchanged)")
+    if (savedPlan != null) println(if (keepPlan) "resume: the saved plan (--keep-plan)" else "resume: the saved plan (job, tuning and data unchanged)")
     val plan = savedPlan ?: buildPlan(data, config, tuning)
     java.io.File(out).mkdirs()
     java.io.File(out, "plan.key").writeText(planKey)
