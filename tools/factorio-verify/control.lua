@@ -2293,7 +2293,15 @@ local function start(params)
                 -- at a product's limit takes no more in, so its input does not fill: logistic's mukmoux renderer held
                 -- 1 speaker in and 2 out, 3 under the old limit of 4 (a full input and output), took no more caged
                 -- mukmoux, and the factory's five cages stood in front of it from hour 3 (the model, seed 2).)
-                if own[p.name] then c.limit = c.limit + (own_amount[p.name] or 1); c.catalyst = true end
+                -- (Only for a pure catalyst, as much back as in: a breeder's own item with a gain (fish in, more fish
+                -- out) keeps the full input's worth, its input does fill; with the lower limit py2's exits took
+                -- breeding stock, 70.8% where it made 92.8% (the model, seed 1).)
+                if own[p.name] then
+                  local net = (amount * (p.probability or 1)) - (own_amount[p.name] or 0)
+                  if math.abs(net) < 1e-9 then c.limit = c.limit + (own_amount[p.name] or 1)
+                  else c.limit = c.limit + relief_limit(e, r) * (own_amount[p.name] or 1) end
+                  c.catalyst = true
+                end
                 items[#items + 1] = c
               else
                 for i = 1, (e.fluids_count or 0) do

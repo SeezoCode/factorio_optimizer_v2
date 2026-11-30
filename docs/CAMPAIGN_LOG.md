@@ -1032,3 +1032,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (the tree gen 2.5x): the over-plan cascade again, the slow machines "behind" over ten minutes lifting their makers'
   caps. sweep29: relief_keep + behind_slow on logi_cx seeds 3-5 (the late deaths). py2_cx and chem_cx exported
   (catalyst fix); sweep27 (py2_cx 12 h) and sweep28 (chem_cx: base, cap 4 + behind_slow, relief_keep) running.
+- 18:23 UTC, the catalyst fix leaked: py2_cx seed 1 70.8% (without it 92.8%), chem_cx seed 1 9.5% (19.7%). The builder
+  counts every item a recipe both takes and gives as a catalyst, breeders too (fish in, more fish out), and with the
+  lower limit their exits took breeding stock. Refined: the lower limit (output limit + one craft) only for a pure
+  catalyst (as much back as in: the renderer's speaker); items with a gain keep the old one. Re-exporting py2, chem
+  and logistic with it (py2_cx2, chem_cx2, logi_cx2); sweeps 27-28 (the leaky exports) stopped. sweep29 rk +
+  behind_slow on logi_cx seed 3: 92.8% (kept on to the end; the start slow).
