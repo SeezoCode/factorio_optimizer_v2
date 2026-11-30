@@ -878,7 +878,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   fixed). Logistic and py2 now both last to hours 9-11 in the model, not to 12.
 - 10:40 UTC, sweep16 (logistic, balanced shares + relief_keep, 12 h): 96.1, 77.4, 76.8%, all ending at hours 9-11.
   12 h diagnoses running for logistic (seed 3) and py2's game build (seed 2) to find the next limit.
-- 10:35 UTC, the py2 12 h diagnosis (game build, gain_keep + relief_keep, seed 2): 7, 6, 6, 6, 6, 4, 4, 6, 5, 4, 4, 4,
+- 10:30 UTC, the py2 12 h diagnosis (game build, gain_keep + relief_keep, seed 2): 7, 6, 6, 6, 6, 4, 4, 6, 5, 4, 4, 4,
   100.0% of plan and kept on to the end (the same seed in sweep15 ended at hour 10: HashMap order, so near the line).
   The pack waits mostly on plastic (melamine ← phenol ← lignin ← sodium hydroxide ← saline water) and in hours 8-9 on
   flasks, casein, zipir eggs. The cage loops (caged ulric, xeno, mukmoux, simik) stop at hour 2, when seeding ends:
@@ -887,7 +887,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 10:40 UTC, the model is deterministic now (fixed hasher for its maps, LuaJIT built with a fixed PRNG seed): one
   --seed gives one run in every process, so sweeps compare variants on the same luck. New `--flow ITEM`: every maker
   and user of an item against plan.
-- 10:55 UTC, chem m3 (model, 4 h, `--flow`): ammonia is not short overall (its one maker, organic solvent 2, at 234%
+- 10:50 UTC, chem m3 (model, 4 h, `--flow`): ammonia is not short overall (its one maker, organic solvent 2, at 234%
   of plan), but every ammonia user runs at 1.5-3.6x its plan, and the melamine maker planned at 0.0001 crafts/s ran at
   83-177x its plan on cyanic acid and ammonia: it shares a channel with plastic from melamine (0.43/s planned), and
   while that user is behind, the fill rule lifts the rate cap for a main product without limit. Hour 3: cobalt
@@ -900,43 +900,43 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   loop). Barrels are not lost: 1,669 water barrels and 684 empty ones stand in the factory at the end, while the barrel
   makers ran at 339% of plan (steel plate 313%) and water barrels at 189%. A 9.5 h run with `--where`/`--flow` on
   barrels to find where they stand.
-- 11:15 UTC, sweep17: relief_keep + gain_keep on chem m3 (6 h): 15.3, 15.7% (seeds 1, 2), far below base: not for
+- 11:10 UTC, sweep17: relief_keep + gain_keep on chem m3 (6 h): 15.3, 15.7% (seeds 1, 2), far below base: not for
   chem as they are. A py3 6 h diagnosis with `--flow` on the gas-bladder chain running.
-- 11:35 UTC, logistic barrels (model, seed 3, relief_keep, 9.5 h; this deterministic run died at hour 5, 36.8%: the
+- 11:20 UTC, logistic barrels (model, seed 3, relief_keep, 9.5 h; this deterministic run died at hour 5, 36.8%: the
   seed is chaotic): 1,726 empty barrels stand on three long belts from the two barrel makers (to crude-oil / tall-oil /
   oleochemicals barrels, ~950; to TBP; to a water-barrel maker), saturated to their dead ends. Barrels made 0.18/s,
   used 0.13/s; barrel maker #42397 at 460% of plan, steel plate at 293% of plan, while the pack's NaS battery waits on
   steel. Same disease as chem's melamine: a maker far over its plan on a scarce shared input. `--flow` rows now show
   each cell's decisions (mem.why shares); a 5 h run to see what keeps #42397 on.
-- 11:35 UTC, sweep18 base (deterministic) on chem m3 seed 1: 19.7% (7, 8, 0, 1, 0, 1); so rkgk's 15.3/15.7% is not
+- 11:20 UTC, sweep18 base (deterministic) on chem m3 seed 1: 19.7% (7, 8, 0, 1, 0, 1); so rkgk's 15.3/15.7% is not
   far below base on this layout: both fail by hour 3.
-- 11:45 UTC, why the over-plan runs (logistic, 5 h, `--flow` with cell decisions): nitrogen barrel at 1169% of plan,
+- 11:33 UTC, why the over-plan runs (logistic, 5 h, `--flow` with cell decisions): nitrogen barrel at 1169% of plan,
   yaedols hot air 1249%, oleochemicals barrel 1256%, the barrel makers 154-292%; their cells mostly "wait" or "cap",
   and the cap does not hold. `behind` is judged over ten minutes: a slow machine planned for under one craft in ten
   minutes is behind whenever it has not just crafted, whatever its rate over hours; short, it puts "behind" on its
   channels and the fill lifts its makers' rate cap. The opt-in behind_slow (the window three planned crafts take, at
   most 4 h) is the rule for that; it was judged on one non-deterministic seed before. sweep19: logistic 8 h, seeds
   1-3, relief_keep alone / + fill_cap_main 4 / + behind_slow. sweep18 base on chem m3 seed 2: 27.9%.
-- 12:00 UTC, py3 (model, 6 h, the current flow program): 6, 9, 5, 2, 0, 0, 7.1%. `--flow`: the one hot-air maker
+- 11:40 UTC, py3 (model, 6 h, the current flow program): 6, 9, 5, 2, 0, 0, 7.1%. `--flow`: the one hot-air maker
   (from gas bladders) at 28% of plan for 24 users all under theirs; it and the empty-petri-dish maker (19%) stand
   switched off 55% and 89% of the time while the petri-dish chain to the pack runs at 13-19%. Gas bladders made at
   64-75% of plan, of which the deuterium maker takes 247% of its plan. A 3 h run with the cells' decisions running.
-- 12:15 UTC, py3 hot air (model, 3 h, cells' decisions): in the first hours the petri-dish chain is mostly idle
+- 11:58 UTC, py3 hot air (model, 3 h, cells' decisions): in the first hours the petri-dish chain is mostly idle
   (petri dish 50%, empty petri dish 81%, hot air 88%: nobody asks); at hour 4 the hot-air maker stands short of gas
   bladders while 292 bladders queue on its own belt (the hot-air / acetylene belt, saturated to its end). Its one
   inserter is a plain (yellow) inserter. A 4.3 h dump of that belt and inserter running. sweep18: fill_cap_main 4 on
   chem m3 seed 1 38.1% (base 19.7%). sweep19: relief_keep alone on logistic 8 h seed 1 PASS 99.8%.
-- 12:20 UTC, sweep18 (chem m3, 6 h, deterministic): base 19.7, 27.9% (mean 23.8); **fill_cap_main 4: 38.1, 40.8%
+- 12:18 UTC, sweep18 (chem m3, 6 h, deterministic): base 19.7, 27.9% (mean 23.8); **fill_cap_main 4: 38.1, 40.8%
   (mean 39.5)**, both seeds up, still failing. sweep19 so far: relief_keep alone on logistic 8 h seed 1 PASS 99.8%,
   seed 2 FAIL 28.4% (dead at hour 4). sweep20: chem with fill_cap_main 2, behind_slow, fill_cap_main 4 + behind_slow.
-- 12:30 UTC, py3's gas bladders (4.3 h dump): both bladder printers drop at the head of one belt; the hot-air maker
+- 12:20 UTC, py3's gas bladders (4.3 h dump): both bladder printers drop at the head of one belt; the hot-air maker
   picks at hop 18 of 26, the acetylene maker (1 bladder per craft, 25/h planned) at its end. Bladders the hot-air
   inserter does not take as they pass queue at the end: 292 there at hour 6, and the queue must grow to about 390
   (two hours of the plan's bladders) before it reaches the hot-air maker. A layout fact the game shares (a long belt's
   dead stock, large for a slow item), and a designer point: the biggest user of a slow item last on its belt, or the
   belt short. At hour 4.3 the printers themselves stood short of psc (stem cells from bones, chitin, mukmoux fat,
   oxygen); a 4.5 h `--flow` on those running.
-- 12:40 UTC, **designer: `route.last_user_below`** (opt-in, PathFinder claimable/markLastUsers): a chain carrying
+- 12:28 UTC, **designer: `route.last_user_below`** (opt-in, PathFinder claimable/markLastUsers): a chain carrying
   less than that many items/s past two or more consumers visits its biggest consumer last, so the queue at the belt's
   end forms where the most is needed; a chain that cannot route so routes again without it. py3's gas bladders come
   from block 15 into block 10 through a port (0.05/s), past the hot-air maker to the acetylene maker. Snapshot
