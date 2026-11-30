@@ -983,3 +983,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   pass). sweep21: rk + fill cap 4 from 7,200 s on logistic: 88.0% (seed 1), 91.0% (seed 2): steady, never stopping
   (5, 9, 1, 6, 6, 6, 6, 8 and 7, 7, 2, 8, 5, 5, 8, 7). sweep23: the py2 game build in the model, seed 1, 12 h
   (deterministic): 92.8% FAIL, stops at hour 8 (7, 7, 6, 6, 4, 5, 5, 5, 1, 0, 0, 0); the game so far 5, 4, 6, 6.
+- 15:49 UTC, logistic 8 h (deterministic), so far: relief_keep alone seeds 1-6: 99.8, 28.4, 46.1, 99.8, 100.0, 91.9
+  (3 of 6 pass; seed 6 failed on one slow measured hour); + behind_slow seeds 1-5: 71.7, 100.0, 84.2, 68.5, 96.2
+  (1 of 5; seed 5 stopped in its last hours); + cap 4 from 7,200 s: 88.0, 91.0, 78.7 (0 of 3, each dipping at hour 2
+  when the cap began: its window reached back into the warm-up; fixed in flow.lua, retest queued as sweep24); + cap 8
+  from the start: 100.0, 78.7 (seeds 1-2). No variant holds logistic on every seed: each dies on some seed, on a
+  different loop. The py2 game build in the model: seed 1 92.8% (stops at hour 8), seed 2 100.0% but fails the
+  kept-on rule (last three hours 4, 1, 4).
