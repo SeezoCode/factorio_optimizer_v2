@@ -1870,7 +1870,7 @@ local function start(params)
               end
             end
             -- (A product the recipe also takes, more of it out than in, and others use (Py's moss farm's coarse, the
-            -- bacteria-1 of oleochemicals from skin, 10 in and 11 out): the gain is what it was planned for, but as its
+            -- bacteria-1 of oleochemicals from skin, 10 in and 11 out): the gain is what others plan on, but as its
             -- own ingredient it was no product and no user's wait reached it (chem_s1: the resilin reactor waited for
             -- bacteria-1 on a channel no maker heard). It listens: its users' waits on the belts and pipes it reaches
             -- turn it on; its exits and limits stay as they were (a catalyst entry, outs without inserters).)
@@ -1881,7 +1881,9 @@ local function start(params)
                 local a = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
                 local others = false
                 for u in pairs(used_by[pr.name] or {}) do if u ~= e.unit_number then others = true end end
-                if own_in[pr.name] and a > own_in[pr.name] and others and (not purpose or purpose[pr.name]) then
+                -- (Whatever it was planned for: py3's maggots come from the 0.5 a craft naphtha-arqad gains, planned
+                -- for its naphtha; the egg nests waited for maggots no cell answered and the pack stopped after 1 h.)
+                if own_in[pr.name] and a > own_in[pr.name] and others then
                   local k = (pr.type == "fluid" and "fluid/" or "item/") .. pr.name
                   local have = false
                   for _, q in pairs(prods) do if q.k == k and not q.catalyst then have = true end end
