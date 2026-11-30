@@ -723,3 +723,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - Model checks of the night's rule ideas on logistic (baseline 7, 6, 6 PASS): loop-keep claim 4, 0 (off); fill
   only for main products 3, 3, 5 (off); fill for by-products up to 10x plan (`fill_cap`) 5, 7, 6 PASS, chem 4, 5, 3,
   4 against 3, 6, 5, 2 (no gain; off).
+- 01:30-02:15 UTC, **the plan shares balanced over all makers** (control.lua share_flow: a flow of each item from its
+  makers to its users through the belt networks they share, by iterative proportional fitting): py2's fish breeder
+  now sends 71% of its fish to the fish loop's belt (was 38%). supply.py (an export's planned supply per network
+  against its users' intake) counts users 30%+ short: py2 185 -> 63, chem 190 -> 42, logistic 120 -> 34 (approximate).
+  **py2 in the model with it (seed 1): 7, 6, 6, 5, 5, 3, 0, 0, 97.5% of plan over 6 measured hours, PASS at 8 h**; the
+  fish loop holds (728 fish at the end, was dying). What ends it now is bacteria-1: oleochemicals from skin gains 1 a
+  craft (0.0087/s planned), resilin on the same pipe segment takes 0.0083/s, and with no inserters to hold the
+  loop-first rule never held resilin back. `loop_fluid_off` (opt-in: such a user stops while the loop is short) in
+  test. The old shares over seeds 1, 2: 89.4% and 77.1%, both dying at hours 5-6.
