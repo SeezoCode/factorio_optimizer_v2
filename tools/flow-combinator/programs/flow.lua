@@ -189,8 +189,13 @@ return function(ctx)
     -- (Fill for a by-product only up to fill_cap times the plan: chem's melamine, planned at 0.0001 crafts/s, made
     -- CO2 and sludge on the side and ran at 150 times its plan for an acetic acid plant behind on CO2, on scarce
     -- ammonia. Without the fill for by-products logistic fell to half in the model.)
-    local fill = p.fill and (for_behind_main or (for_behind and not (p.fill_cap and p.fill_cap > 0
-      and made > p.crafts * span * p.fill_cap + slack)))
+    -- (Fill for the main product only up to fill_cap_main times the plan, when set: chem's melamine maker, planned at
+    -- 0.0001 crafts/s, shares a channel with plastic from melamine (0.43/s); while that user was behind it ran at 177
+    -- times its plan, on the cyanic acid and ammonia the pack's cobalt extract waited for. params.fill_cap_main.)
+    local fcm = p.fill_cap_main or 0
+    local over_main = fcm > 0 and made > p.crafts * span * fcm + slack
+    local fill = p.fill and ((for_behind_main and not over_main) or (for_behind and not for_behind_main
+      and not (p.fill_cap and p.fill_cap > 0 and made > p.crafts * span * p.fill_cap + slack)))
     if made > p.crafts * span * p.rate_cap + slack and not fill then wanted = false; why = "cap" end
   end
   local on = wanted

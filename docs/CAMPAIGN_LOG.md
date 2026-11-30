@@ -884,3 +884,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   flasks, casein, zipir eggs. The cage loops (caged ulric, xeno, mukmoux, simik) stop at hour 2, when seeding ends:
   they never ran on their own, but the pack does not need them at plan. py2_g12b (the game) at game hour 1 (0.9x real
   time, ends ~22:30 UTC).
+- 10:40 UTC, the model is deterministic now (fixed hasher for its maps, LuaJIT built with a fixed PRNG seed): one
+  --seed gives one run in every process, so sweeps compare variants on the same luck. New `--flow ITEM`: every maker
+  and user of an item against plan.
+- 10:55 UTC, chem m3 (model, 4 h, `--flow`): ammonia is not short overall (its one maker, organic solvent 2, at 234%
+  of plan), but every ammonia user runs at 1.5-3.6x its plan, and the melamine maker planned at 0.0001 crafts/s ran at
+  83-177x its plan on cyanic acid and ammonia: it shares a channel with plastic from melamine (0.43/s planned), and
+  while that user is behind, the fill rule lifts the rate cap for a main product without limit. Hour 3: cobalt
+  extract back at plan, but TPA 78%, kevlar coating 48%, the pack 49%. New opt-in `fill_cap_main` (a main product's
+  fill stops at that many times the plan); sweep18 (chem, base against 4x, seeds 1-2, 6 h). sweep17: relief_keep +
+  gain_keep on chem seed 1: 15.3% (worse than base).
