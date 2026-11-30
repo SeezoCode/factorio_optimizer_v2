@@ -1059,3 +1059,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   breaks the factory (many Py machines run for their by-products as planned); stopped, rejected. sweep32 done: rk +
   target_cap 100.0, 100.0, 97.3% (seeds 3-5; 1 pass, seeds 4-5 stop at the end). logi_cx2 seed 5: 100.0% but stops
   at the end.
+- 20:00 UTC, sweep31 done: logi_cx2 (refined fix, rk) 90.3, 97.5, 100.0, 69.2, 100.0, 99.8 (3 of 6, mean 92.8); logi_cx
+  (the lower limit for all own items) 3 of 6, mean 98.9: for logistic --exit-catalyst-all. sweep34 (logi_cx 12 h,
+  seeds 3-5, rk vs rk + behind_slow) running; a 12 h diagnosis of py2_cx2 seed 2 (its last hours thin: 3, 0, 2).
