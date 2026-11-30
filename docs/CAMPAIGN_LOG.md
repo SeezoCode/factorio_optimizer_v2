@@ -929,3 +929,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 12:20 UTC, sweep18 (chem m3, 6 h, deterministic): base 19.7, 27.9% (mean 23.8); **fill_cap_main 4: 38.1, 40.8%
   (mean 39.5)**, both seeds up, still failing. sweep19 so far: relief_keep alone on logistic 8 h seed 1 PASS 99.8%,
   seed 2 FAIL 28.4% (dead at hour 4). sweep20: chem with fill_cap_main 2, behind_slow, fill_cap_main 4 + behind_slow.
+- 12:30 UTC, py3's gas bladders (4.3 h dump): both bladder printers drop at the head of one belt; the hot-air maker
+  picks at hop 18 of 26, the acetylene maker (1 bladder per craft, 25/h planned) at its end. Bladders the hot-air
+  inserter does not take as they pass queue at the end: 292 there at hour 6, and the queue must grow to about 390
+  (two hours of the plan's bladders) before it reaches the hot-air maker. A layout fact the game shares (a long belt's
+  dead stock, large for a slow item), and a designer point: the biggest user of a slow item last on its belt, or the
+  belt short. At hour 4.3 the printers themselves stood short of psc (stem cells from bones, chitin, mukmoux fat,
+  oxygen); a 4.5 h `--flow` on those running.
