@@ -1108,3 +1108,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   rate cap 1.5 (rk + free_keep). The py2 game made nothing in hours 10-11 (stopped, as the model said). Next game
   check queued after it: logi_g12c (logistic L1c, logi_sh layout, --exit-catalyst-all, relief_keep + free_keep), the
   catalyst fix's first game test.
+- 23:23 UTC, sweep41 rate cap 1.5 (rk + free_keep, logi_cx 12 h seeds 3-5): 32.4, 76.8, 33.8% (mean 47.7): worse;
+  rejected. Tighter caps (rate 1.5, fill 2, quota hold, by-product cap) all starve the factory; looser ones let the
+  animal web drain its loops by hours 8-10. The loops have almost no margin in the plan (the sap-seed loop needs its
+  idle extractor to close at all), so the next step may be the plan: spare capacity on the loops' makers.
