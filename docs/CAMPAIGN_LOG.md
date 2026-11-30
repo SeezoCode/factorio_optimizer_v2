@@ -859,3 +859,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (main.rs: 80% of plan over the last quarter of the measure).
 - 09:25 UTC, py2_g12 stopped at game hour 1.2 (the model's forecast: dead at hour 8); **py2_g12b started: py-2 L1c with
   `--circuit-set gain_keep=true,relief_keep=true`**, 2 h + 10 h, the game check now.
+- 09:50 UTC, logistic with relief_keep (model, 10 h, seed 1: 7, 5, 8, 5, 5, 6, then none): the animal loop now runs near
+  plan for six hours (render 96%, calves 89%, food 110%, sap-tree gen 121%), but the sap-tree mulch runs at 148% (its
+  saps in demand) and eats the trees faster than they grow (the gen held by bonemeal at 75%). Bones: the render made
+  1,524 (plan 1,587), but the pack's animal sample got 240 of 510 planned while fungal-substrate-03 took 46 (plan 6,
+  7.7x) and cottongut food 90 (plan 41): side users far over their plan on a scarce shared item, as chem's melamine.
+  Loop flags: tag.py flags an item only when it has users inside and outside its loop; the sap tree (one user, the
+  mulch) never is, at any --loop-deep. Rust's HashMap order makes model runs differ slightly between processes even
+  with one seed. Next: why the quota rule does not hold the over-plan side users.
