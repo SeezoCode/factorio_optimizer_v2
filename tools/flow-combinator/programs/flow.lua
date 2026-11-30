@@ -209,6 +209,13 @@ return function(ctx)
       and not (p.fill_cap and p.fill_cap > 0 and made > p.crafts * span * p.fill_cap + slack)))
     if made > p.crafts * span * p.rate_cap + slack and not fill then wanted = false; why = "cap" end
   end
+  -- (A target over target_cap times its plan in the last hour waits, when set: its port takes the plan and no more,
+  -- and logistic's pack, uncapped, ran at 130% of plan, pulling the animal loop to twice its plan and the sap-tree
+  -- mulch to 3-7 times, until the trees ran out at hour 4.5 and the pack stopped at hour 7. params.target_cap.)
+  if p.target and p.target_cap and p.target_cap > 0 and p.crafts and p.crafts > 0 then
+    local made, span = made_since(3600)
+    if span >= 600 and made > p.crafts * span * p.target_cap + 1 then wanted = false; why = "target cap" end
+  end
   local on = wanted
   mem.on = on
   mem.why = why or "idle"
