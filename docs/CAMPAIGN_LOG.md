@@ -910,3 +910,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   each cell's decisions (mem.why shares); a 5 h run to see what keeps #42397 on.
 - 11:35 UTC, sweep18 base (deterministic) on chem m3 seed 1: 19.7% (7, 8, 0, 1, 0, 1); so rkgk's 15.3/15.7% is not
   far below base on this layout: both fail by hour 3.
+- 11:45 UTC, why the over-plan runs (logistic, 5 h, `--flow` with cell decisions): nitrogen barrel at 1169% of plan,
+  yaedols hot air 1249%, oleochemicals barrel 1256%, the barrel makers 154-292%; their cells mostly "wait" or "cap",
+  and the cap does not hold. `behind` is judged over ten minutes: a slow machine planned for under one craft in ten
+  minutes is behind whenever it has not just crafted, whatever its rate over hours; short, it puts "behind" on its
+  channels and the fill lifts its makers' rate cap. The opt-in behind_slow (the window three planned crafts take, at
+  most 4 h) is the rule for that; it was judged on one non-deterministic seed before. sweep19: logistic 8 h, seeds
+  1-3, relief_keep alone / + fill_cap_main 4 / + behind_slow. sweep18 base on chem m3 seed 2: 27.9%.
