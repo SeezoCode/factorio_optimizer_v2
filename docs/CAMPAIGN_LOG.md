@@ -1164,3 +1164,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   factories die early). M5 on the idle Mac cores: py2_cx2 + loop_quiet seeds 14-21.
 - 02:43 UTC, sweep46 (py2_cx2 + loop_quiet, 12 h): seed 11 PASS 100.0%, seeds 12, 13: 70.8, 70.8% (dead at hour 7):
   loop_quiet on py2 so far 2 of 5 (seeds 1, 2, 11-13). Diagnosing seed 12 (8 h).
+- 03:09 UTC, py2 + loop_quiet seed 12 (8 h diagnosis): dies at hour 7 on bacteria-1 (oleochemicals from skin holds 8 of the
+  10 a craft takes: the 10-in-11-out loop drained), plastic also short (salt -> saline water -> chlorine -> NaOH). The
+  same shape as logistic: Py's breeding loops have almost no margin in the plan (BELT_FACTORY_PLAN.md found it in
+  phase 1: "loops are planned with no margin and the other users drain them"; a 2% margin "did not stop the stalls").
+  **Structure change: logistic re-planned with a 15% planner margin** (every item made with a surplus, makers slow and
+  users fast by the margin; carriers balanced exactly): solve.sh m15 0.15 3 logistic-science-pack, started (the m2
+  solve took 45 min; its threads at nice 15 under the game).
