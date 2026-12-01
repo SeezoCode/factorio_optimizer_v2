@@ -1184,3 +1184,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   and the sap-seed loop carry the margin. Exported as solves/logi_m15 (--exit-catalyst-all), model in
   tools/flow-sim/bench/models/logi_m15.json.gz; on the Mac by git show of that blob (no checkout there). Mac M7:
   logi_m15 12 h, seeds 1-4, relief_keep and relief_keep + free_keep.
+- 03:45 UTC, **why logistic's loops die (logi_cx seed 4, relief_keep + free_keep, 8 h diagnosis)**: a self-feeding
+  over-plan cycle on fluids. Rare-earth beneficiation ran at 378x its plan, rare-earth slurry 237x, prepared nickel pulp
+  107x, crusher/milling REE 350x, rich-dust separation 34x, chromium 31x, sulfuric acid from petgas 45x, cobalt extract
+  30x (most of their rare-earth mud and slurry voided at the fluid ports). They all take sulfuric acid off one pipe
+  network; processed ash stood short of it at 74% of its plan, its "behind" lifted the acid maker's cap, the acid maker
+  short of chromium passed "behind" to chromium, chromite sand and the rare-earth chain that makes the sand, which took
+  the acid again. The rare-earth chain also took cyanic acid at 24-30x (ree-concentrate2, cobalt extract), so
+  meat-to-cyanic ran 3.3x, the mukmoux web about 3x, its food and starch 3-5x, and starch drained the guar seeds. The
+  quota rule holds items at the inserters but nothing held a fluid user. New opt-in rule quota_fluid_off: a fluid user
+  over its quota stops while a user within its quota is short of that fluid. Test here: logi_cx seed 4, 8 h.
