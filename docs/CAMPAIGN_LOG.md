@@ -1229,3 +1229,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   crafts **100.0% at the port, alive to the end** (5, 6, 5, 6, 5, 7, 4, 3, 2, 2, 2, 4; kept-on just short: 8 of about
   10 crafts in the last 3 hours); keep 5: dead in hour 1 (the keep holds every loop item's outside users). sweep52: the
   keep-2 mix on py2 seeds 1 and 3.
+- 06:39 UTC, **sweep51 (logi_cx 12 h): relief_keep + fb_cap 8 + target_cap 1.1 PASS on both seeds** (5: 100.0%, 4, 10, 8,
+  8, 8, 9, 9, 9, 8, 9, 7, 3; 6: 99.9%, 8, 7, 8, 5, 8, 6, 8, 9, 8, 9, 8, 2), the first 12 h logistic passes in the
+  model since the catalyst fix; the last hour thins on both. Mac M10: the same on seeds 1-4, 7-8. **Second game check
+  logi_g12d started** (logi_sh layout as logi_g12c, L1c + --exit-catalyst-all, --circuit-set
+  relief_keep=true,fb_cap=8,target_cap=1.1; the mod's flow.lua carries fb_cap), beside logi_g12c.
