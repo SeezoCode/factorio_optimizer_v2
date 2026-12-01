@@ -1214,3 +1214,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   hour 11), 84.4% (alive to the end: 7, 7, 9, 9 packs in hours 8-11) but slow in hours 2-5 (3-4 packs an hour while
   the belts fill). sweep48 (py2_cx2 seed 2, fb_cap 4 + loop_quiet): 80.6%, dead from hour 9 (loop_quiet alone: hour
   7). New opt-in fb_cap_after; sweep49: fb_cap 4 from 2 h, and fb_cap 8 (seeds 5-6).
+- 05:30 UTC, sweep49 fb_cap 4 from 2 h (logi_cx 12 h): seed 5 100.0% but thinning at the end (7, 3, 0: kept-on fails),
+  seed 6 71.6% (dead from hour 9). Mac M9 (chem_cx2 6 h): fb_cap 4 27.9, 23.8% (base 32.0); with relief_keep 16.3:
+  fb_cap does not help chemical. py2_cx2 seed 2 (fb_cap 4 + loop_quiet, 9 h, --flow bacteria-1): the 10-in 11-out
+  loop's maker (oleochemicals from skin) ran at 33% of plan, short of bacteria-1 74% of the time; resilin took 159 over
+  the run, the loop gained 94: the starters ran down and a starved loop cannot grow back. sweep50: resilin off until
+  the maker holds 2 or 5 crafts' worth (loop_fluid_off + loop_keep_first at 2 and 5; with relief_keep, fb_cap 4,
+  loop_quiet), py2 seed 2.
