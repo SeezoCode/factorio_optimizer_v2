@@ -128,7 +128,9 @@ return function(ctx)
     end
     -- (Quotas: one short of the item and within its own quota counts as waiting for it: those over theirs give way.
     -- One over its quota never counts: two users over theirs held each other, logi_c1's gear and stick makers.)
-    if short[g.k] and not over[g.k] and not (g.loop_out and field(bus(g.agg), 0) > 0) then put(g.agg, F10) end
+    -- (Under quota_fluid_off a fluid's user outside its loop counts too: see the rule at the inserters below.)
+    local fq = p.quota_fluid_off == true and g.k:sub(1, 6) == "fluid/"
+    if short[g.k] and not over[g.k] and not (g.loop_out and field(bus(g.agg), 0) > 0 and not fq) then put(g.agg, F10) end
     -- (A loop's own user short of its item, and below its plan over the loop window: the loop comes first. Short or
     -- holding less than its keep, on or off: py2's fish-egg breeder stood off 45% of the time, the renderers took
     -- every fish meanwhile, and the fish loop died when its starters stopped.)
@@ -283,14 +285,18 @@ return function(ctx)
     if held_back and p.loop_fluid_off == true and g.k:sub(1, 6) == "fluid/" and g.loop_out and red[p.go] then
       red[p.go] = nil; mem.on = false; mem.why = "loop " .. g.k
     end
-    -- (Likewise a user over its quota of a fluid while one within its quota is short of it: logistic's rare-earth
-    -- beneficiation, rare-earth slurry and nickel pulp took sulfuric acid at 100-380 times their plan off the one pipe
-    -- network, processed ash stood short at 74% of its plan, and its "behind" lifted the caps of the acid maker, the
-    -- chromium and the chromite sand it needs, and the rare-earth chain that makes the sand, which took the acid again;
-    -- the cyanic acid the rare-earth chain took drew meat, the mukmoux web and the guar seeds after it.
-    -- params.quota_fluid_off.)
-    if held_back and p.quota_fluid_off == true and g.k:sub(1, 6) == "fluid/" and red[p.go] then
-      red[p.go] = nil; mem.on = false; mem.why = "quota " .. g.k
+    -- (A user over its quota of a fluid stops while another within its quota is short of it, inside the fluid's loop
+    -- or not: logistic's rare-earth beneficiation, rare-earth slurry and nickel pulp took sulfuric acid at 100-380
+    -- times their plan off the one pipe network, processed ash stood short at 74% of its plan, and its "behind"
+    -- lifted the caps of the acid maker, the chromium and the chromite sand it needs, and the rare-earth chain that
+    -- makes the sand, which took the acid again; the cyanic acid the rare-earth chain took drew meat, the mukmoux web
+    -- and the guar seeds after it. The acid counts as a loop item there (acid, rare earths, chromite sand, chromium,
+    -- acid), and processed ash, outside it, never counted as waiting while a loop user was short. Not what a full
+    -- maker pushes to it. params.quota_fluid_off.)
+    if p.quota_fluid_off == true and g.k:sub(1, 6) == "fluid/" and over[g.k] and field(a, 1) > 0 and red[p.go] then
+      local pushed = false
+      for _, c in pairs(g.ch) do if field(bus(c), 2) > 0 then pushed = true end end
+      if not pushed then red[p.go] = nil; mem.on = false; mem.why = "quota " .. g.k end
     end
   end
 
