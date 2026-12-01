@@ -1239,3 +1239,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   pass** (none passed at 12 h before). Diagnosis of seeds 3, 7, 8 (12 h) on the Mac; of passing seed 5 here.
   sweep52 (py2_cx2 seed 1, the bacteria keep mix): 100.0% at the port but thinning (3, 4, 2, 4, 1 at the end):
   kept-on fails, where loop_quiet alone passed this seed.
+- 07:10 UTC, passing seed 5 (fb_cap 8 + target_cap 1.1, 12 h diagnosis) is near the edge too: the pack still ran at
+  130-150% of plan (8-9 crafts an hour: the cap's slack and window let it), alien sample at 190-280%, the mukmoux web
+  about 250%, guar seeds 35,100 made against 40,614 used (7,163 starters), sap seeds 94 -> 18 and the sap trees dry
+  at hour 12. Mac M11 on the failing seeds 3, 7, 8: fb_cap 4 or 8, target_cap 1.0 or 1.1, rate_cap 1.5. Here sweep53:
+  py2_cx2 seed 2 with the bacteria keep (loop_quiet, loop_fluid_off, loop_keep_first) + target_cap 1.1, no fb_cap.
