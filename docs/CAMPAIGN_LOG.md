@@ -1297,3 +1297,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   --exit-catalyst-all, --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5,catalyst_fill=true; the
   mod's flow.lua carries fb_cap and catalyst_fill). Ends about 10:00-10:30 UTC on 12-02; the session is kept awake with
   a Monitor re-armed every 30 minutes until then. Nothing else started.
+- 22:10 UTC, the user: "please run everything you need to on your instance". sweep56: logi_cx 12 h, the full mix
+  (relief_keep, fb_cap 8, target_cap 1.1, rate_cap 1.5, catalyst_fill) on seeds 1, 3-10, 12; a 6 h diagnosis of
+  chem_cx2 seed 1 under the mix. Variant pieces in the scratchpad's vars.sh.
