@@ -1250,3 +1250,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   seeds still short too (34-35k made, 40-42k used, 7.4-7.8k starters). Tracing the farm's cell to hour 6 (seed 8).
   Mac M11 so far: fb_cap 4 + target_cap 1.1 seed 3 PASS 95.6, seed 7 76.6. sweep52 py2 seed 3 (bacteria keep):
   70.8%, dead from hour 7.
+- 07:59 UTC, the moondrop death traced (seed 8, fb_cap 8 + target_cap 1.1): from hour 5.3 the moondrop farm's cell kept
+  it off with one craft of seeds in it: no one waited on its moondrop channels; the seed maker, far over its small
+  plan (0.0003 crafts/s), stood at its rate cap and asked for nothing, while the cottongut users drew moondrop at 2-2.5x
+  plan (the pack ran 130-150% of plan under target_cap 1.1: the cap's one-craft slack over an hour lets 8 of 6.1).
+  The same over-plan draw as before, so sweep54 here: target_cap 1.0 with no slack (seeds 7, 8). sweep53 (py2 seed 2,
+  bacteria keep + target_cap 1.1, no fb_cap): 95.3%, dead from hour 9 (with fb_cap 4: alive). M11 so far: fb_cap 4 +
+  target_cap 1.1 seed 3 PASS 95.6, seed 7 76.6.
