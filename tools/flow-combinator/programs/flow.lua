@@ -138,8 +138,13 @@ return function(ctx)
     -- draining one loop after another (sap trees, then guar seeds) until the pack stopped at hours 7-9.
     -- params.quota_hold.)
     local held_q = p.quota_hold == true and over[g.k]
+    -- (Short of a catalyst it gets back, it waits as one behind its plan, when set: without it the machine cannot
+    -- work at all, whatever its plan. Logistic's mukmoux renderers, at twice their plan, ran out of speakers: the
+    -- relief exits took 130-138 of the 1-3 that went round in 12 h, and the speaker maker, held to 1.5x its plan of
+    -- 0.7 an hour, made 49-63; the mukmoux web stopped at hour 10 (the model, seed 2). params.catalyst_fill.)
+    local cbehind = behind or (p.catalyst_fill == true and g.given)
     if want[g.k] and not quiet and not held_q then
-      for _, c in pairs(g.ch) do put(c, 1 + ((short[g.k] and behind) and F10 or 0)) end
+      for _, c in pairs(g.ch) do put(c, 1 + ((short[g.k] and cbehind) and F10 or 0)) end
     end
     -- (Quotas: one short of the item and within its own quota counts as waiting for it: those over theirs give way.
     -- One over its quota never counts: two users over theirs held each other, logi_c1's gear and stick makers.)
