@@ -1244,3 +1244,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   about 250%, guar seeds 35,100 made against 40,614 used (7,163 starters), sap seeds 94 -> 18 and the sap trees dry
   at hour 12. Mac M11 on the failing seeds 3, 7, 8: fb_cap 4 or 8, target_cap 1.0 or 1.1, rate_cap 1.5. Here sweep53:
   py2_cx2 seed 2 with the bacteria keep (loop_quiet, loop_fluid_off, loop_keep_first) + target_cap 1.1, no fb_cap.
+- 07:41 UTC, M10's failing seeds (3, 7, 8; fb_cap 8 + target_cap 1.1, 12 h diagnoses on the Mac): a new death, the
+  moondrop/cottongut loop at hours 5-8: the moondrop seed maker stands full of seeds while the moondrop farm it hands
+  them to directly stands short of seeds (then cottongut, the cottongut seeds for solidified sarcorus, the pack). Guar
+  seeds still short too (34-35k made, 40-42k used, 7.4-7.8k starters). Tracing the farm's cell to hour 6 (seed 8).
+  Mac M11 so far: fb_cap 4 + target_cap 1.1 seed 3 PASS 95.6, seed 7 76.6. sweep52 py2 seed 3 (bacteria keep):
+  70.8%, dead from hour 7.
