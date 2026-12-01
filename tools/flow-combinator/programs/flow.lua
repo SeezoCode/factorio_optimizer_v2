@@ -418,6 +418,15 @@ return function(ctx)
         if asked then red[q.k] = (red[q.k] or 0) - 100000 end
       end
     end
+    -- (A catalyst it gets back too (an ingredient marked given), when set: its exit opens only once the machine has
+    -- stood full past relief_keep_s. Logistic's mukmoux renderers held 1 speaker in and 2 out on ordinary passes,
+    -- the exit's count (input and output as one) reached its limit of 3, and the exits took 130-138 of the 1-3
+    -- speakers going round in 12 h; the web stopped at hour 10 (the model, seed 2). params.relief_keep_catalyst.)
+    if p.relief_keep_catalyst == true then
+      for _, g in pairs(p.ings) do
+        if g.given and g.k:sub(1, 5) == "item/" then red[g.k] = (red[g.k] or 0) - 100000 end
+      end
+    end
   end
   for s in pairs(hold) do red[s] = 1 end
   mem.held = 0
