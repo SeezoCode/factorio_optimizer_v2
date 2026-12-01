@@ -1155,3 +1155,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   as verify_lost_at_2.4h.out) and sweep46 was lost. Restarted both: logi_g12c from the start (ends about 14:30 UTC),
   sweep46 (py2_cx2 + loop_quiet seeds 11-13). The Mac's sweeps were not affected. The Mac's classifier refused a
   command that stopped one of its own waiting scripts: not worked around; M2 starts there when M1 ends.
+- 02:09 UTC, the Mac: two runs of M1 (logi_cx rk + free_keep + loop_keep_first) ran for 1.6-1.9 h (the others 25-40 min)
+  and hold the queue (M2, M3 wait for M1). The Mac's classifier refused stopping them (kill by pid): not worked
+  around; asking the user. Meanwhile M4 on the 8 idle cores: logi_cx 12 h seeds 1-4, rk + free_keep + loop_out_cap
+  1.5 / 2.0.
