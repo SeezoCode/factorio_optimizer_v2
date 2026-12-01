@@ -19,10 +19,10 @@ SIM = os.path.join(ROOT, "tools/flow-sim/target/release/flow-sim")
 PROGS = os.path.join(ROOT, "tools/flow-combinator/programs")
 
 
-def make_variant(spec, base_dir):
+def make_variant(spec, base_dir, progs=None):
     name, _, reps = spec.partition(":")
     d = os.path.join(base_dir, name)
-    shutil.copytree(PROGS, d)
+    shutil.copytree(progs or PROGS, d)
     if reps:
         p = os.path.join(d, "flow.lua")
         s = open(p).read()
@@ -35,10 +35,18 @@ def make_variant(spec, base_dir):
     return name, d
 
 
+# (A run's wall-clock limit: game hours x 3600 / LIMIT_SPEED seconds, 15 minutes at least. Runs go 25-115x real
+# time; some rule variants put the model into a state where it crawls, and two such runs held Mac cores for 5 hours.)
+LIMIT_SPEED = 12.0
+
+
 def run_one(variant, vdir, run, hours, seed):
     model = os.path.join(ROOT, "solves", run, "flow_sim_model.json")
     cmd = [SIM, model, "--hours", str(hours), "--quiet", "--programs", vdir, "--seed", str(seed)]
-    out = subprocess.run(cmd, capture_output=True, text=True, timeout=hours * 3600).stdout
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=max(900.0, hours * 3600 / LIMIT_SPEED)).stdout
+    except subprocess.TimeoutExpired:
+        return {"variant": variant, "run": run, "hours": hours, "seed": seed, "by_hour": [], "pct": None, "verdict": "TIMEOUT"}
     m = re.search(r"pack crafts by game hour: \[([^\]]*)\]", out)
     hours_l = [int(x) for x in m.group(1).split(",")] if m and m.group(1).strip() else []
     m = re.search(r"planned \(([\d.]+)%\)", out)
@@ -54,11 +62,15 @@ def main():
     ap.add_argument("--variant", action="append", default=[])
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--out")
+    ap.add_argument("--progs", help="the programs to vary (default tools/flow-combinator/programs)")
+    ap.add_argument("--limit-speed", type=float, default=LIMIT_SPEED,
+                    help="kill a run slower than this many times real time (default %(default)s)")
     a = ap.parse_args()
+    globals()["LIMIT_SPEED"] = a.limit_speed
     models = [(x.split(":")[0], float(x.split(":")[1])) for x in a.models.split(",")]
     seeds = [int(x) for x in a.seeds.split(",")]
     tmp = tempfile.mkdtemp(prefix="sweep_", dir=os.environ.get("FLOW_SIM_SCRATCH"))
-    variants = [make_variant(v, tmp) for v in (a.variant or ["base"])]
+    variants = [make_variant(v, tmp, a.progs) for v in (a.variant or ["base"])]
     jobs = [(vn, vd, r, h, s) for vn, vd in variants for r, h in models for s in seeds]
     res = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
