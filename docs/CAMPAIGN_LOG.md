@@ -1300,3 +1300,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 22:10 UTC, the user: "please run everything you need to on your instance". sweep56: logi_cx 12 h, the full mix
   (relief_keep, fb_cap 8, target_cap 1.1, rate_cap 1.5, catalyst_fill) on seeds 1, 3-10, 12; a 6 h diagnosis of
   chem_cx2 seed 1 under the mix. Variant pieces in the scratchpad's vars.sh.
+- 22:28 UTC, **chem_cx2 seed 1 under the mix (6 h diagnosis): 23.8%, dead at hour 2-3, where the starters stop**:
+  (1) the barrel ring: 142-165 empty barrels in the factory, but 131 of them queued past the tall-oil barrel filler
+  (the main user, short of barrels) at the belt's dead end before the wax-barrel filler (planned 1 craft in 6 h); they
+  piled up there in the warm-up and cannot come back; (2) the bacteria-1 loop (olechemicals from skin, 10 in 11 out)
+  dies at once, as in py2. Designer fix for (1): **chemical-science-pack_m4** = m3 with block 7 (the barrel fillers)
+  searched again under route.last_user_below 0.5 (the biggest consumer last on a slow chain), plan kept, then the
+  stitch (resume.sh --keep-plan, 2 threads at nice 10 beside the game check and sweep56).
