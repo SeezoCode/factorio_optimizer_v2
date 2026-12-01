@@ -1234,3 +1234,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   model since the catalyst fix; the last hour thins on both. Mac M10: the same on seeds 1-4, 7-8. **Second game check
   logi_g12d started** (logi_sh layout as logi_g12c, L1c + --exit-catalyst-all, --circuit-set
   relief_keep=true,fb_cap=8,target_cap=1.1; the mod's flow.lua carries fb_cap), beside logi_g12c.
+- 07:03 UTC, Mac M10 (logi_cx 12 h, relief_keep + fb_cap 8 + target_cap 1.1): seeds 1 PASS 95.0, 2 PASS 100.0, 3 85.3
+  (dead from hour 9), 4 PASS 100.0, 7 89.4 (dead from hour 9), 8 68.9 (dead from hour 8). With sweep51: **5 of 8 seeds
+  pass** (none passed at 12 h before). Diagnosis of seeds 3, 7, 8 (12 h) on the Mac; of passing seed 5 here.
+  sweep52 (py2_cx2 seed 1, the bacteria keep mix): 100.0% at the port but thinning (3, 4, 2, 4, 1 at the end):
+  kept-on fails, where loop_quiet alone passed this seed.
