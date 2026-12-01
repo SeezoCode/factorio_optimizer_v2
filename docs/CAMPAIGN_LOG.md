@@ -1307,3 +1307,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   dies at once, as in py2. Designer fix for (1): **chemical-science-pack_m4** = m3 with block 7 (the barrel fillers)
   searched again under route.last_user_below 0.5 (the biggest consumer last on a slow chain), plan kept, then the
   stitch (resume.sh --keep-plan, 2 threads at nice 10 beside the game check and sweep56).
+- 23:00 UTC, sweep56 (the full mix with catalyst_fill, logi_cx 12 h): seed 1 PASS 99.8, seed 3 75.8 (dead from hour 8;
+  PASS 100.0 without it), seed 4 86.0 (PASS 100.0 without it), seed 5 PASS 100.0; stopped there: catalyst_fill
+  fixes seeds 2 and 11 but breaks 3 and 4 (letting catalyst makers fill past their caps brings back over-plan draw).
+  **New opt-in relief_keep_catalyst** instead (stop the leak, not refill it): a catalyst the machine gets back is
+  kept from its relief exit until the machine has stood full past relief_keep_s. sweep57: the rate-cap mix +
+  relief_keep_catalyst (no catalyst_fill) on seeds 2, 11, 3, 4. The game check logi_g12f carries catalyst_fill.
