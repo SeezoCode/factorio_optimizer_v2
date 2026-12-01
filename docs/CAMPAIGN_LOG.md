@@ -1257,3 +1257,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   The same over-plan draw as before, so sweep54 here: target_cap 1.0 with no slack (seeds 7, 8). sweep53 (py2 seed 2,
   bacteria keep + target_cap 1.1, no fb_cap): 95.3%, dead from hour 9 (with fb_cap 4: alive). M11 so far: fb_cap 4 +
   target_cap 1.1 seed 3 PASS 95.6, seed 7 76.6.
+- 08:30 UTC, **Mac M11 (logi_cx 12 h, M10's failing seeds 3, 7, 8): relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap
+  1.5 passes all three** (100.0, 97.5, 100.0%; 7-8 packs an hour to the end, no thinning). Others: fb_cap 4 +
+  target_cap 1.1 1/3; fb_cap 8 + target_cap 1.0 1/3; fb_cap 6 + target_cap 1.0 + rate_cap 1.5 2/3. Rate cap 1.5 had
+  starved the factory before (47.7%); with fb_cap it holds. Game check logi_g12d (no rate cap, at game hour 1.2)
+  stopped and restarted as **logi_g12e** with rate_cap=1.5 added. Mac M12: the same setting on logistic seeds 1, 2, 4,
+  5, 6, 9-12, then py2 (seeds 1-3, alone and with the bacteria keep) and chemical (6 h, seeds 1-2).
