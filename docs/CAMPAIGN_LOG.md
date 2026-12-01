@@ -1137,3 +1137,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 00:19 UTC (2026-12-01), chem_cx2 seed 1 (6 h diagnosis): 8, 7, 2, 2, 0, 1 (32.0%): the same chain as before: pack <-
   optical fiber <- nbfe coating <- kevlar coating <- kevlar <- TPA <- cobalt extract <- cyanic acid <- ammonia (54-90 held
   of 100 a craft).
+- 00:23 UTC, **py2_cx2 + loop_quiet, seed 1, 12 h: PASS 100.0%**, kept on to the end (6, 7, 6, 4, 6, 5, 5, 4, 5, 6, 5, 4;
+  without loop_quiet 100.0% but stopped in the last hour). Mac sweep M1 (logi_cx 12 h, rk + free_keep + loop_quiet):
+  seeds 1-3 61.8, 88.3, 89.6% (still stopping at hours 7-9): loop_quiet helps py2, not logistic.
