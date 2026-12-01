@@ -1151,3 +1151,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   at f5b1517.
 - 01:49 UTC, sweep45 (py2_cx2 12 h): loop_quiet + free_keep 70.8, 58.5%; loop_quiet + loop_keep_first 100.0, 95.3% (both
   fail the kept-on rule). loop_quiet alone stays the py2 candidate; sweep46: its seeds 11-13 here (M2 on the Mac: 3-10).
+- 02:07 UTC, **the container restarted (about 02:06 UTC)**: logi_g12c died at game hour 2.4 (20 pack crafts; its output kept
+  as verify_lost_at_2.4h.out) and sweep46 was lost. Restarted both: logi_g12c from the start (ends about 14:30 UTC),
+  sweep46 (py2_cx2 + loop_quiet seeds 11-13). The Mac's sweeps were not affected. The Mac's classifier refused a
+  command that stopped one of its own waiting scripts: not worked around; M2 starts there when M1 ends.
