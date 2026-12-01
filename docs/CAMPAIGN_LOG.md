@@ -1171,3 +1171,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **Structure change: logistic re-planned with a 15% planner margin** (every item made with a surplus, makers slow and
   users fast by the margin; carriers balanced exactly): solve.sh m15 0.15 3 logistic-science-pack, started (the m2
   solve took 45 min; its threads at nice 15 under the game).
+- 03:33 UTC, Mac M5 (py2_cx2 + loop_quiet, 12 h, seeds 14-21): 1 of 8 pass (seed 15), mean 79.3% (70.8, 100.0, 51.2, 92.8,
+  100.0 but stops late, 90.4, 70.8, 58.5). loop_quiet on py2 overall: 3 of 13 seeds. Not a fix. The m15 plan's carriers
+  (balanced exactly, no margin) include the whole mukmoux web and the pack itself: a breeding loop of k items can carry a
+  margin d only if its gain is at least ((1+d)/(1-d))^k (1.35 for one item at 15%), so a margin cannot reach py2's
+  bacteria-1 loop (gain 1.1) above about 4.5%. The guar and sap-seed loops do get the 15% margin. The solver now also
+  builds on the Mac (fo_bench at f5b1517, same source as here). Mac M6 (8 cores): logi_cx 12 h, seeds 1-4, relief_keep
+  plus each loop rule (loop_quiet, loop_out_one, loop_route, gain_keep, loop_fluid_off, and two mixes). Here: an 8 h
+  diagnosis of logi_cx seed 4 (relief_keep + free_keep) for the item balance of the over-plan makers.
