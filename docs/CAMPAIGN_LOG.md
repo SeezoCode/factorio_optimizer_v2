@@ -1268,3 +1268,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (2 in hour 11), 11 50.2 (dead from hour 6), 12 PASS 99.9. With M11: **9 of 12 seeds pass**. sweep54 (target_cap 1.0,
   no slack, no rate cap): seed 7 100.0% but dead in hour 10, seed 8 PASS. Diagnoses of seeds 2 and 5 here (12 h), of
   seed 11 on the Mac (8 h).
+- 09:35 UTC, why the rate-cap mix still fails some logistic seeds (12 h diagnoses here): seed 2: the mukmoux renderers ran
+  out of programmable speakers (a catalyst, 1-3 going round): the relief exits took 130 in 12 h, the speaker maker
+  (held to 1.5x its plan of 0.7 an hour) made 49, the five cages stood as caged mukmoux before the renderers, the web
+  stopped at hour 10. Seed 5: the same speaker losses (138) but the renderers kept going; the plasmids stopped at
+  hour 9 (the flask maker idle since hour 3.6, lab instruments short of rubber queued past them). **New opt-in
+  catalyst_fill**: a user short of a catalyst it gets back waits as one behind its plan, so the catalyst's maker may
+  fill past its cap. sweep55: the mix + catalyst_fill on seeds 2 and 11. Mac M12b (py2_cx2 12 h, the mix): 90.9,
+  100.0, 99.6%, alive to the end but thinning (kept-on fails on all three); with the bacteria keep seed 1 PASS 100.0.
