@@ -1221,3 +1221,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the run, the loop gained 94: the starters ran down and a starved loop cannot grow back. sweep50: resilin off until
   the maker holds 2 or 5 crafts' worth (loop_fluid_off + loop_keep_first at 2 and 5; with relief_keep, fb_cap 4,
   loop_quiet), py2 seed 2.
+- 06:00 UTC, sweep49 fb_cap 8 (logi_cx 12 h, seeds 5-6): 100.0, 99.9% at the port, 7-9 packs an hour through hour 9, then
+  dead in hour 10 on both: the pack itself ran at about 150% of its plan (9 an hour of 6.1), drawing the factory
+  above plan. sweep51 here (seeds 5-6) and Mac M10 (seeds 1-4, 7-8): fb_cap 8 + target_cap 1.1 (the pack held to 1.1x
+  its plan over the last hour).
