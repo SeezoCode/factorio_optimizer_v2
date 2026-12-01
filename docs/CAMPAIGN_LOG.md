@@ -1293,3 +1293,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   logi_g12e (the rate-cap mix) at game hour 1.2. Lesson: a game check needs the session kept active (a Monitor re-armed
   every 30 minutes) until it ends. Mac M12b (py2_cx2 12 h, the mix + the bacteria keep): seed 1 PASS 100.0, seed 3
   100.0% but thinning (kept-on fails), seed 2 lost (no result).
+- 21:53 UTC, game check **logi_g12f** started at the user's request (logi_sh layout as logi_g12c; L1c +
+  --exit-catalyst-all, --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5,catalyst_fill=true; the
+  mod's flow.lua carries fb_cap and catalyst_fill). Ends about 10:00-10:30 UTC on 12-02; the session is kept awake with
+  a Monitor re-armed every 30 minutes until then. Nothing else started.
