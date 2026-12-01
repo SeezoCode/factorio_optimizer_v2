@@ -1140,3 +1140,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 00:23 UTC, **py2_cx2 + loop_quiet, seed 1, 12 h: PASS 100.0%**, kept on to the end (6, 7, 6, 4, 6, 5, 5, 4, 5, 6, 5, 4;
   without loop_quiet 100.0% but stopped in the last hour). Mac sweep M1 (logi_cx 12 h, rk + free_keep + loop_quiet):
   seeds 1-3 61.8, 88.3, 89.6% (still stopping at hours 7-9): loop_quiet helps py2, not logistic.
+- 00:54 UTC, sweep44 (py2_cx2 12 h): loop_quiet 100.0 PASS, 83.0 (seed 2 stalls at hour 7); loop_keep_first 92.8, 100.0
+  (both stop late). Mac M2 queued after M1: py2_cx2 + loop_quiet seeds 3-10. sweep45 here: py2 loop_quiet + free_keep,
+  loop_quiet + loop_keep_first (seeds 1-2). A py2 game check with loop_quiet (py2_g12c) is ready, not started.
