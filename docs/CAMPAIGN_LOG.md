@@ -1149,3 +1149,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   of a loop's item from outside the loop: at most that many times its plan, no fill; 107 logistic cells have such an
   ingredient); Mac M3 queued after M2: logi_cx 12 h seeds 1-10, rk + free_keep + loop_out_cap 1.5 / 2.0. The Mac copy
   at f5b1517.
+- 01:49 UTC, sweep45 (py2_cx2 12 h): loop_quiet + free_keep 70.8, 58.5%; loop_quiet + loop_keep_first 100.0, 95.3% (both
+  fail the kept-on rule). loop_quiet alone stays the py2 candidate; sweep46: its seeds 11-13 here (M2 on the Mac: 3-10).
