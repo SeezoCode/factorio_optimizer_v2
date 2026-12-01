@@ -1208,3 +1208,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   01 short 99% of the time (bones, meat, plasmids, blood: the mukmoux web is balanced exactly in that plan, no margin),
   and the margin inflates the per-machine plans (iron plate 0.39 crafts/s a machine against 0.035), so every rate cap
   and quota is about 8 times looser. The circuits work there (traced: the pack's waits reach its makers).
+- 05:06 UTC, Mac M6 (logi_cx 12 h, seeds 1-4, relief_keep + one loop rule): rk 84.7, 89.8, 68.3, 56.9 (all dead by hours
+  7-9); + loop_quiet 91.2, 91.6, 68.3, 94.5 (the best, still dead by hours 8-10); + loop_out_one 32-43; + loop_route
+  47-85; + gain_keep 36-93; + loop_fluid_off 37-86. No pass. Here sweep47 (fb_cap 4, seeds 5-6): 86.8% (dead in
+  hour 11), 84.4% (alive to the end: 7, 7, 9, 9 packs in hours 8-11) but slow in hours 2-5 (3-4 packs an hour while
+  the belts fill). sweep48 (py2_cx2 seed 2, fb_cap 4 + loop_quiet): 80.6%, dead from hour 9 (loop_quiet alone: hour
+  7). New opt-in fb_cap_after; sweep49: fb_cap 4 from 2 h, and fb_cap 8 (seeds 5-6).
