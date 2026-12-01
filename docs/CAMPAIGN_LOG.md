@@ -1287,3 +1287,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   that is 11 of 12 seeds passing (seed 5, the plasmid chain, not yet run with catalyst_fill). No new runs started
   (easing out); the next step when resumed: catalyst_fill on all seeds, then a game check with
   --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5,catalyst_fill=true.
+- 21:50 UTC, **both game checks lost**: with no work of mine in progress after easing out (no monitor re-armed after
+  10:36 UTC), the session's container was reclaimed for inactivity and restarted only when the user wrote at 21:49 UTC.
+  logi_g12c (relief_keep + free_keep) stopped at game hour 7.2 with 63 pack crafts (on plan, 44 planned by then);
+  logi_g12e (the rate-cap mix) at game hour 1.2. Lesson: a game check needs the session kept active (a Monitor re-armed
+  every 30 minutes) until it ends. Mac M12b (py2_cx2 12 h, the mix + the bacteria keep): seed 1 PASS 100.0, seed 3
+  100.0% but thinning (kept-on fails), seed 2 lost (no result).
