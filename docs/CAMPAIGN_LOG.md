@@ -1179,3 +1179,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   builds on the Mac (fo_bench at f5b1517, same source as here). Mac M6 (8 cores): logi_cx 12 h, seeds 1-4, relief_keep
   plus each loop rule (loop_quiet, loop_out_one, loop_route, gain_keep, loop_fluid_off, and two mixes). Here: an 8 h
   diagnosis of logi_cx seed 4 (relief_keep + free_keep) for the item balance of the over-plan makers.
+- 03:37 UTC, logistic m15 (15% margin) solved: 422 machines in 15 blocks, factory 460 x 449 valid (the m2 plan: 386
+  machines). Its carriers (no margin): the mukmoux web, bio-ore, petri dishes, plasmids and the pack itself; guar seeds
+  and the sap-seed loop carry the margin. Exported as solves/logi_m15 (--exit-catalyst-all), model in
+  tools/flow-sim/bench/models/logi_m15.json.gz; on the Mac by git show of that blob (no checkout there). Mac M7:
+  logi_m15 12 h, seeds 1-4, relief_keep and relief_keep + free_keep.
