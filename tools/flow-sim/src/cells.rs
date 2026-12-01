@@ -81,6 +81,13 @@ pub struct CellRt {
     pub lkeys_green: Vec<(Sig, String)>,
     pub lkeys_count: Vec<String>,
     pub registered: bool,
+    /// The flow program in Rust (--native), and its scratch: read values, last outputs by signal, why counts.
+    pub native: Option<Box<crate::native::Flow>>,
+    nv_red: Vec<f64>,
+    nv_green: Vec<f64>,
+    nlast_red: Vec<(Sig, i64)>,
+    nlast_green: Vec<(Sig, i64)>,
+    nwhy: HashMap<crate::native::Why, u32>,
 }
 
 pub struct Cells {
@@ -96,6 +103,10 @@ pub struct Cells {
     pub programs: HashMap<String, RegistryKey>,
     pub rt: Vec<CellRt>,
     pub runs: u64,
+    /// Keep native cells' last outputs as strings too (rt.last_red/last_green), for --diagnose.
+    pub keep_strings: bool,
+    /// Cells run by the native flow program.
+    pub native_cells: usize,
 }
 
 fn json_to_lua(lua: &Lua, v: &Value) -> mlua::Result<LV> {
@@ -131,7 +142,7 @@ fn colour_net(c: &Conn, red: bool) -> Option<usize> {
 }
 
 impl Cells {
-    pub fn new(w: &mut World, programs_dir: &str) -> Cells {
+    pub fn new(w: &mut World, programs_dir: &str, native: bool) -> Cells {
         let lua = Lua::new();
         // A driver: each cell's ctx and input tables live in Lua and are reused; outputs come back as numbers
         // (key index, value) in one buffer, the keys interned on the Lua side.
@@ -222,9 +233,118 @@ impl Cells {
                 lkeys_green: vec![],
                 lkeys_count: vec![],
                 registered: false,
+                native: None,
+                nv_red: vec![],
+                nv_green: vec![],
+                nlast_red: vec![],
+                nlast_green: vec![],
+                nwhy: HashMap::default(),
             });
         }
-        Cells { key_sig: vec![None], trace: None, trace_sig: None, trace_until: 216000, lua, programs, rt, runs: 0 }
+        // (--native: a flow cell with a reads list and no memory from the game runs the program in Rust)
+        let mut native_cells = 0;
+        if native {
+            for ci in 0..rt.len() {
+                let empty_mem = match &w.cells[ci].mem {
+                    Value::Object(o) => o.is_empty(),
+                    _ => true,
+                };
+                if rt[ci].program.as_deref() != Some("flow") || !empty_mem || rt[ci].reads.is_none() {
+                    continue;
+                }
+                let params = w.cells[ci].cfg.get("params").cloned().unwrap_or(Value::Null);
+                let (rr, gg) = rt[ci].reads.clone().unwrap();
+                let reds: Vec<String> = rr.iter().map(|x| x.0.clone()).collect();
+                let greens: Vec<String> = gg.iter().map(|x| x.0.clone()).collect();
+                if let Some(f) = crate::native::Flow::new(w, &params, &reds, &greens) {
+                    rt[ci].native = Some(Box::new(f));
+                    native_cells += 1;
+                }
+            }
+        }
+        Cells { key_sig: vec![None], trace: None, trace_sig: None, trace_until: 216000, lua, programs, rt, runs: 0, keep_strings: false, native_cells }
+    }
+
+    /// Native cells' why counts into rt[..].why (as the Lua program's mem.why strings), for reports.
+    pub fn sync_why(&mut self) {
+        for c in self.rt.iter_mut() {
+            if let Some(f) = &c.native {
+                for (k, v) in c.nwhy.drain() {
+                    *c.why.entry(f.why_str(k)).or_insert(0) += v;
+                }
+            }
+        }
+    }
+
+    /// The flow program natively (--native): the same reads and outputs as the Lua path.
+    fn run_native(&mut self, w: &mut World, ci: usize, tick: u64) -> mlua::Result<()> {
+        let comb = self.rt[ci].comb;
+        let conn = w.combinators[comb].conn;
+        let keep_strings = self.keep_strings;
+        let tracing = self.trace == Some(comb) && tick < w.tick0 + self.trace_until;
+        let c = &mut self.rt[ci];
+        {
+            let (rr, gg) = c.reads.as_ref().unwrap();
+            let same_r = conn.in_red.is_some() && conn.in_red == conn.out_red;
+            let same_g = conn.in_green.is_some() && conn.in_green == conn.out_green;
+            c.nv_red.clear();
+            for (_, sg) in rr.iter() {
+                let mut v = conn.in_red.map(|n| w.nets[n].get(*sg)).unwrap_or(0);
+                if same_r {
+                    if let Some(x) = c.nlast_red.iter().find(|x| x.0 == *sg) {
+                        v -= x.1;
+                    }
+                }
+                c.nv_red.push(v as f64);
+            }
+            c.nv_green.clear();
+            for (_, sg) in gg.iter() {
+                let mut v = conn.in_green.map(|n| w.nets[n].get(*sg)).unwrap_or(0);
+                if same_g {
+                    if let Some(x) = c.nlast_green.iter().find(|x| x.0 == *sg) {
+                        v -= x.1;
+                    }
+                }
+                c.nv_green.push(v as f64);
+            }
+        }
+        let f = c.native.as_mut().unwrap();
+        let crafts = *c.acc.get(&f.f_key).unwrap_or(&0.0);
+        let mut red = vec![];
+        let mut green = vec![];
+        f.run(tick as f64, &c.nv_red, &c.nv_green, crafts, &mut red, &mut green);
+        if let Some(wy) = f.mem.why {
+            *c.nwhy.entry(wy).or_insert(0) += 1;
+        }
+        let mut outr = HashMap::default();
+        let mut outg = HashMap::default();
+        c.nlast_red.clear();
+        c.nlast_green.clear();
+        for &(i, v) in red.iter() {
+            let sg = f.red_slots[i as usize].1;
+            outr.insert(sg, v);
+            c.nlast_red.push((sg, v));
+        }
+        for &(i, v) in green.iter() {
+            let sg = f.green_slots[i as usize].1;
+            outg.insert(sg, v);
+            c.nlast_green.push((sg, v));
+        }
+        if keep_strings || tracing {
+            c.last_red = red.iter().map(|&(i, v)| (f.red_slots[i as usize].0.clone(), v)).collect();
+            c.last_green = green.iter().map(|&(i, v)| (f.green_slots[i as usize].0.clone(), v)).collect();
+        }
+        if tracing {
+            let (rr, gg) = c.reads.as_ref().unwrap();
+            let rin: Vec<String> = rr.iter().zip(c.nv_red.iter()).filter(|(_, v)| **v != 0.0).map(|((k, _), v)| format!("{}={}", k, v)).collect();
+            let gin: Vec<String> = gg.iter().zip(c.nv_green.iter()).filter(|(_, v)| **v != 0.0).map(|((k, _), v)| format!("{}={}", k, v)).collect();
+            eprintln!("cell t{} <- red [{}] green [{}] count [{}]", tick - w.tick0, rin.join(" "), gin.join(" "), crafts);
+            eprintln!("cell t{} -> red {:?} green {:?}", tick - w.tick0, c.last_red, c.last_green);
+        }
+        w.combinators[comb].out_red = outr;
+        w.combinators[comb].out_green = outg;
+        c.ran = tick;
+        Ok(())
     }
 
     /// Counted signals over the last `dt` ticks (held values every tick, pulses as they came).
@@ -264,6 +384,9 @@ impl Cells {
     fn run_one(&mut self, w: &mut World, ci: usize, tick: u64) -> mlua::Result<()> {
         if self.rt[ci].program.as_deref() == Some("share") {
             return self.run_share(w, ci, tick);
+        }
+        if self.rt[ci].native.is_some() {
+            return self.run_native(w, ci, tick);
         }
         let prog_name = match &self.rt[ci].program {
             Some(p) => p.clone(),
@@ -432,12 +555,18 @@ impl Cells {
 
     /// A cell's memory field as a string (for reports), e.g. "why".
     pub fn mem_str(&self, ci: usize, key: &str) -> Option<String> {
+        if let Some(f) = &self.rt[ci].native {
+            return if key == "why" { f.mem.why.map(|w| f.why_str(w)) } else { None };
+        }
         let t: Table = self.lua.registry_value(&self.rt[ci].mem).ok()?;
         t.get::<Option<String>>(key).ok().flatten()
     }
 
     /// A cell's memory field as a number (for reports), e.g. "on".
     pub fn mem_bool(&self, ci: usize, key: &str) -> Option<bool> {
+        if let Some(f) = &self.rt[ci].native {
+            return if key == "on" { f.mem.on } else { None };
+        }
         let t: Table = self.lua.registry_value(&self.rt[ci].mem).ok()?;
         t.get::<Option<bool>>(key).ok().flatten()
     }

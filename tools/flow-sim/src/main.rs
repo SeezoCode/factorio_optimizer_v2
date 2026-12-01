@@ -11,6 +11,7 @@ mod belts;
 mod cells;
 mod diag;
 mod load;
+mod native;
 mod sim;
 mod step;
 mod world;
@@ -116,7 +117,29 @@ fn main() {
         }
     }
     w.target_items = targets.clone();
-    let mut cells = cells::Cells::new(&mut w, &programs);
+    // (--set k=v[,k=v...]: settings of every flow cell, as the check's --circuit-set gives them: true/false or a number)
+    if let Some(i) = args.iter().position(|a| a == "--set") {
+        for kv in args.get(i + 1).map(|x| x.as_str()).unwrap_or("").split(',').filter(|x| !x.is_empty()) {
+            let (k, v) = kv.split_once('=').expect("--set k=v");
+            let val = match v {
+                "true" => serde_json::Value::Bool(true),
+                "false" => serde_json::Value::Bool(false),
+                _ => serde_json::json!(v.parse::<f64>().expect("--set: true, false or a number")),
+            };
+            for c in w.cells.iter_mut() {
+                if c.cfg.get("program").and_then(|x| x.as_str()) == Some("flow") {
+                    if let Some(serde_json::Value::Object(p)) = c.cfg.get_mut("params") {
+                        p.insert(k.to_string(), val.clone());
+                    }
+                }
+            }
+        }
+    }
+    let native = args.iter().any(|a| a == "--native");
+    let mut cells = cells::Cells::new(&mut w, &programs, native);
+    if native && !quiet {
+        eprintln!("native flow program: {} of {} cells", cells.native_cells, cells.rt.len());
+    }
     if let Some(i) = args.iter().position(|a| a == "--trace-until") {
         cells.trace_until = (args.get(i + 1).and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0) * 216000.0) as u64;
     }
@@ -166,6 +189,7 @@ fn main() {
     // (--diagnose: hourly snapshots and a report at the end; --diagnose-every H for denser snapshots)
     let diagnose = args.iter().any(|a| a == "--diagnose");
     let mut dg = if diagnose { Some(diag::Diag::new(&w)) } else { None };
+    cells.keep_strings = diagnose;
     let diag_every: u64 = args.iter().position(|a| a == "--diagnose-every").and_then(|i| args.get(i + 1)).and_then(|x| x.parse::<f64>().ok()).map(|h| (h * 216000.0) as u64).unwrap_or(216000).max(600);
     let mut next_diag = t0 + diag_every;
     // (--chain-every H: the target's chain of shortages every H game hours)
@@ -191,6 +215,7 @@ fn main() {
         }
         if w.tick >= next_diag {
             if let Some(d) = dg.as_mut() {
+                cells.sync_why();
                 d.snapshot(&w, &cells, (w.tick - t0) as f64 / 216000.0);
             }
             next_diag += diag_every;
@@ -290,6 +315,7 @@ fn main() {
         }
     }
     let secs = t_run.elapsed().as_secs_f64();
+    cells.sync_why();
     if !quiet {
         eprintln!("time: nets {:.1}s, count+conditions {:.1}s, cells {:.1}s, deciders+ports+relief+fluids+machines {:.1}s, inserters {:.1}s, belts {:.1}s", prof[0], prof[1], prof[2], prof[3], prof[4], prof[5]);
     }
