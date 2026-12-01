@@ -135,7 +135,7 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-**The user's Mac (from 2026-12-01 00:50 UTC, all 10 cores until the user says stop)**: attached via Remote Control
+**The user's Mac (from 2026-11-30 23:50 UTC, all 10 cores until the user says stop)**: attached via Remote Control
 (folder IdeaProjects; Bash/Read with `_host: filips-macbook-air-2`, zsh, 10 min per foreground command; background jobs
 there never notify: start them with nohup and read their output files). Work copy: ~/IdeaProjects/fo_bench, a clone of
 this branch (push here, then on the Mac `git fetch --no-tags --depth 1 origin <branch>`, rev-parse, `git diff --raw HEAD

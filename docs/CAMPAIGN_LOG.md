@@ -1134,3 +1134,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   Here sweep44: the same two loop rules on py2_cx2 (12 h, seeds 1-2).
 - 00:01 UTC, sweep42 done (chem_cx2, 6 h): base 32.0, 32.0% (chem_m3s base 23.8: the refined catalyst fix helps chem a
   little); fill_cap_main 4 + behind_slow 40.8, 24.8 (mean 32.8). A 6 h diagnosis of chem_cx2 seed 1 running.
+- 00:19 UTC (2026-12-01), chem_cx2 seed 1 (6 h diagnosis): 8, 7, 2, 2, 0, 1 (32.0%): the same chain as before: pack <-
+  optical fiber <- nbfe coating <- kevlar coating <- kevlar <- TPA <- cobalt extract <- cyanic acid <- ammonia (54-90 held
+  of 100 a craft).
