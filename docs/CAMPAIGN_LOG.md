@@ -1159,3 +1159,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   and hold the queue (M2, M3 wait for M1). The Mac's classifier refused stopping them (kill by pid): not worked
   around; asking the user. Meanwhile M4 on the 8 idle cores: logi_cx 12 h seeds 1-4, rk + free_keep + loop_out_cap
   1.5 / 2.0.
+- 02:38 UTC, Mac M4: loop_out_cap is a disaster on logistic (rk + free_keep, 12 h, seeds 1-4): 1.5x 11.4, 6.5, 19.6,
+  32.7% (mean 17.6); 2.0x 35.9, 26.1, 26.1, 33.2 (30.3): rejected (the queued M3 repeats it; it runs fast since the
+  factories die early). M5 on the idle Mac cores: py2_cx2 + loop_quiet seeds 14-21.
