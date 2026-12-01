@@ -1194,3 +1194,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   meat-to-cyanic ran 3.3x, the mukmoux web about 3x, its food and starch 3-5x, and starch drained the guar seeds. The
   quota rule holds items at the inserters but nothing held a fluid user. New opt-in rule quota_fluid_off: a fluid user
   over its quota stops while a user within its quota is short of that fluid. Test here: logi_cx seed 4, 8 h.
+- 04:32 UTC, logi_m15 in the model (Mac M7, rk, 12 h): 0% on all four seeds (3 packs in hour 0, then nothing); to be
+  diagnosed. quota_fluid_off (logi_cx seed 4, 8 h): processed ash back to its plan, but the rare-earth chain still ran
+  at 70-500x: it is pulled by "wait tailings" and "wait rich dust" (fill for a user behind its plan), not by the acid.
+  The fill's "behind" passes up the whole chain however far ahead each maker is (mem.fb), so one machine behind its
+  plan lifts every cap above it. **New opt-in fb_cap**: a maker past fb_cap x its plan (the rate cap's window and
+  slack) passes no "behind" up; it still fills for its own users. fb_cap 4 (seed 4, 8 h): rare-earth beneficiation
+  5-12x (was 300-500x), slurry 7-13x, nickel pulp 3-10x, acid 2.5-4x, meat-to-cyanic 1-2x, the mukmoux web 1.5-1.9x;
+  the port 99.8%. Guar seeds still short (18,500 made, 24,226 used): starch at 3.7x, its users at about 2.2x, the rest
+  on belts. Mac M8: logi_cx 12 h seeds 1-4, fb_cap 4, fb_cap 2, fb_cap 4 + quota_fluid_off, fb_cap 4 + loop_quiet. Here
+  sweep47 (fb_cap 4, seeds 5-6) and sweep48 (py2_cx2 seed 2, fb_cap 4 + loop_quiet).
