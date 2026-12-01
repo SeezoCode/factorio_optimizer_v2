@@ -1162,3 +1162,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 02:38 UTC, Mac M4: loop_out_cap is a disaster on logistic (rk + free_keep, 12 h, seeds 1-4): 1.5x 11.4, 6.5, 19.6,
   32.7% (mean 17.6); 2.0x 35.9, 26.1, 26.1, 33.2 (30.3): rejected (the queued M3 repeats it; it runs fast since the
   factories die early). M5 on the idle Mac cores: py2_cx2 + loop_quiet seeds 14-21.
+- 02:43 UTC, sweep46 (py2_cx2 + loop_quiet, 12 h): seed 11 PASS 100.0%, seeds 12, 13: 70.8, 70.8% (dead at hour 7):
+  loop_quiet on py2 so far 2 of 5 (seeds 1, 2, 11-13). Diagnosing seed 12 (8 h).
