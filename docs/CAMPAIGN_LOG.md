@@ -1143,3 +1143,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 00:54 UTC, sweep44 (py2_cx2 12 h): loop_quiet 100.0 PASS, 83.0 (seed 2 stalls at hour 7); loop_keep_first 92.8, 100.0
   (both stop late). Mac M2 queued after M1: py2_cx2 + loop_quiet seeds 3-10. sweep45 here: py2 loop_quiet + free_keep,
   loop_quiet + loop_keep_first (seeds 1-2). A py2 game check with loop_quiet (py2_g12c) is ready, not started.
+- 01:25 UTC, Mac M1 (logi_cx 12 h, rk + free_keep + loop_quiet): 0 of 10 pass (61.8, 88.3, 89.6, 84.7, 64.9, 100.0, 64.0,
+  99.6, 99.6, 75.8%: every seed stops between hours 7 and 11); + loop_keep_first seeds 1-2: 76.5, 47.4. sweep45 py2
+  loop_quiet + free_keep seed 1: 70.8% (loop_quiet alone 100.0): free_keep hurts py2. New opt-in loop_out_cap (a user
+  of a loop's item from outside the loop: at most that many times its plan, no fill; 107 logistic cells have such an
+  ingredient); Mac M3 queued after M2: logi_cx 12 h seeds 1-10, rk + free_keep + loop_out_cap 1.5 / 2.0. The Mac copy
+  at f5b1517.
