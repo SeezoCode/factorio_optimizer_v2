@@ -1132,3 +1132,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   IdeaProjects/fo_bench at 4592c317 (models unpacked by tools/flow-sim/bench/unpack.sh), sweep M1: logi_cx 12 h seeds
   1-10, rk + free_keep + loop_quiet and rk + free_keep + loop_keep_first (20 runs), output in fo_bench/sweeps/m1.txt.
   Here sweep44: the same two loop rules on py2_cx2 (12 h, seeds 1-2).
+- 00:01 UTC, sweep42 done (chem_cx2, 6 h): base 32.0, 32.0% (chem_m3s base 23.8: the refined catalyst fix helps chem a
+  little); fill_cap_main 4 + behind_slow 40.8, 24.8 (mean 32.8). A 6 h diagnosis of chem_cx2 seed 1 running.
