@@ -1225,3 +1225,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   dead in hour 10 on both: the pack itself ran at about 150% of its plan (9 an hour of 6.1), drawing the factory
   above plan. sweep51 here (seeds 5-6) and Mac M10 (seeds 1-4, 7-8): fb_cap 8 + target_cap 1.1 (the pack held to 1.1x
   its plan over the last hour).
+- 06:24 UTC, sweep50 (py2_cx2 seed 2, 12 h; relief_keep, fb_cap 4, loop_quiet, loop_fluid_off, loop_keep_first): keep 2
+  crafts **100.0% at the port, alive to the end** (5, 6, 5, 6, 5, 7, 4, 3, 2, 2, 2, 4; kept-on just short: 8 of about
+  10 crafts in the last 3 hours); keep 5: dead in hour 1 (the keep holds every loop item's outside users). sweep52: the
+  keep-2 mix on py2 seeds 1 and 3.
