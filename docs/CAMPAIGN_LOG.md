@@ -1282,3 +1282,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   refused to let me stop its three queue wrappers (queue_m2.sh, queue_m3.sh, m12.sh, which would start M2, M3 and
   M12c later); the user can stop them. Since the Mac attached (23:47 UTC): 103 sweep runs there (mostly 12 h) plus 4
   diagnoses; here 34 sweep runs and about 21 diagnosis, trace and flow runs, beside one or two game checks.
+- 10:09 UTC, **sweep55: the rate-cap mix + catalyst_fill passes logistic seeds 2 and 11** (100.0%: 7, 7, 8, 7, 7, 5, 5,
+  8, 6, 8, 8, 8 and 4, 9, 7, 8, 7, 6, 6, 6, 7, 5, 9, 8; without catalyst_fill 75.0% and 50.2%). With the rate-cap mix
+  that is 11 of 12 seeds passing (seed 5, the plasmid chain, not yet run with catalyst_fill). No new runs started
+  (easing out); the next step when resumed: catalyst_fill on all seeds, then a game check with
+  --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5,catalyst_fill=true.
