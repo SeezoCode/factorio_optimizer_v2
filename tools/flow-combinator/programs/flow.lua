@@ -78,7 +78,9 @@ return function(ctx)
   -- cyanic acid the guar-seed loop's meat makes in the end. Its window and slack as the rate cap's. params.fb_cap.)
   if mem.fb and tick - mem.fb <= (p.fb_ticks or 180) then
     local inherit = true
-    if p.fb_cap and p.fb_cap > 0 and p.crafts and p.crafts > 0 then
+    -- (From fb_cap_after seconds after the cell's first run, when set: with fb_cap 4 from the start logistic made 3-4
+    -- packs an hour in hours 2-5 while its belts and stocks filled, 84-87% of plan over 12 h on two seeds.)
+    if p.fb_cap and p.fb_cap > 0 and p.crafts and p.crafts > 0 and (tick - mem.t0) / 60 >= (p.fb_cap_after or 0) then
       local win, slack = 600, p.slack or 3
       if p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
       local made, span = made_since(win)
