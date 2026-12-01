@@ -1204,3 +1204,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the port 99.8%. Guar seeds still short (18,500 made, 24,226 used): starch at 3.7x, its users at about 2.2x, the rest
   on belts. Mac M8: logi_cx 12 h seeds 1-4, fb_cap 4, fb_cap 2, fb_cap 4 + quota_fluid_off, fb_cap 4 + loop_quiet. Here
   sweep47 (fb_cap 4, seeds 5-6) and sweep48 (py2_cx2 seed 2, fb_cap 4 + loop_quiet).
+- 04:41 UTC, logi_m15 (15% margin) set aside: the model's pack makes 3 crafts in hour 0 and none after: animal sample
+  01 short 99% of the time (bones, meat, plasmids, blood: the mukmoux web is balanced exactly in that plan, no margin),
+  and the margin inflates the per-machine plans (iron plate 0.39 crafts/s a machine against 0.035), so every rate cap
+  and quota is about 8 times looser. The circuits work there (traced: the pack's waits reach its makers).
