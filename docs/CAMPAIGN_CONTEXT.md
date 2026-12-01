@@ -143,6 +143,12 @@ this branch (push here, then on the Mac `git fetch --no-tags --depth 1 origin <b
 `FLOW_SIM_SCRATCH=.../fo_bench/tmp nohup python3 tools/flow-sim/sweep.py ... --jobs 10 > sweeps/mN.txt &`. Speed: 4 runs at
 once 76x each (303x together), 10 at once about 35-47x each; one seed gives the same run there as here.
 
+As of 2026-12-01 09:50 UTC: **eased out at the user's request (no new runs)**. Still running: game checks logi_g12c
+(ends ~14:30 UTC) and logi_g12e (ends ~21:00 UTC, the rate-cap mix); sweep55 (catalyst_fill, logistic seeds 2, 11).
+Logistic 12 h model with relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5: 9 of 12 seeds pass. New opt-in
+catalyst_fill (speaker losses at the mukmoux renderers' relief exits). On the Mac the queue wrappers queue_m2.sh,
+queue_m3.sh and m12.sh are left for the user to stop (the classifier refused kill).
+
 As of 2026-12-01 08:40 UTC:
 
 - **Logistic's late deaths found and (in the model) mostly fixed.** The cause was an over-plan cascade. "Behind"

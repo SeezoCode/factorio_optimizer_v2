@@ -1276,3 +1276,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   catalyst_fill**: a user short of a catalyst it gets back waits as one behind its plan, so the catalyst's maker may
   fill past its cap. sweep55: the mix + catalyst_fill on seeds 2 and 11. Mac M12b (py2_cx2 12 h, the mix): 90.9,
   100.0, 99.6%, alive to the end but thinning (kept-on fails on all three); with the bacteria keep seed 1 PASS 100.0.
+- 09:47 UTC, **easing out at the user's request: no new runs.** Still running: the game checks logi_g12c (ends ~14:30
+  UTC) and logi_g12e (ends ~21:00 UTC), sweep55 here (catalyst_fill, seeds 2 and 11), and on the Mac the rest of M12b
+  (py2 with the bacteria keep, seeds 2-3), the seed-11 diagnosis, M8 and M1's two slow runs. The Mac's classifier
+  refused to let me stop its three queue wrappers (queue_m2.sh, queue_m3.sh, m12.sh, which would start M2, M3 and
+  M12c later); the user can stop them. Since the Mac attached (23:47 UTC): 103 sweep runs there (mostly 12 h) plus 4
+  diagnoses; here 34 sweep runs and about 21 diagnosis, trace and flow runs, beside one or two game checks.
