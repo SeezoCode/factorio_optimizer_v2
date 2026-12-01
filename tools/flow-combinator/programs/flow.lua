@@ -72,7 +72,20 @@ return function(ctx)
   end
   -- (Waited on in the last seconds by a user behind its own plan: behind too, so the leave passes up the chain to the
   -- makers of what the pack's chain lacks, however far ahead of its own plan each of them is.)
-  if mem.fb and tick - mem.fb <= (p.fb_ticks or 180) then behind = true end
+  -- (Not past fb_cap times its own plan, when set: a maker that far ahead has made plenty, and what its user still
+  -- lacks went elsewhere. Logistic's rich-dust separation ran at 34x its plan, passed "behind" to the rich dust,
+  -- and rare-earth beneficiation ran at 200-500x for it, its rare-earth mud voided, taking sulfuric acid and the
+  -- cyanic acid the guar-seed loop's meat makes in the end. Its window and slack as the rate cap's. params.fb_cap.)
+  if mem.fb and tick - mem.fb <= (p.fb_ticks or 180) then
+    local inherit = true
+    if p.fb_cap and p.fb_cap > 0 and p.crafts and p.crafts > 0 then
+      local win, slack = 600, p.slack or 3
+      if p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
+      local made, span = made_since(win)
+      if made > p.crafts * span * p.fb_cap + slack then inherit = false end
+    end
+    if inherit then behind = true end
+  end
 
   -- What it is short of. A machine we switched off waits for nothing (its ingredients' makers should not run for it),
   -- unless it keeps a stock (rule: stock crafts' worth, switched off or not).
