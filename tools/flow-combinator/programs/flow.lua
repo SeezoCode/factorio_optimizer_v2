@@ -235,6 +235,20 @@ return function(ctx)
     local made, span = made_since(win)
     if made > p.crafts * span * p.byproduct_cap + slack then wanted = false; why = "by cap" end
   end
+  -- (A user of a loop's item from outside the loop runs at most loop_out_cap times its plan, no fill, when set: the loop
+  -- breeds its item at its plan's rate, and logistic's starch took guar seeds at up to 4.5 times its plan for mukmoux
+  -- food; the 7,349 seeds handed out in the warm-up covered the loss until hour 8, then the loop died (sap trees the
+  -- same way). params.loop_out_cap.)
+  if wanted and not p.target and p.loop_out_cap and p.loop_out_cap > 0 and p.crafts and p.crafts > 0 then
+    local lo = false
+    for _, g in pairs(p.ings) do if g.loop_out then lo = true end end
+    if lo then
+      local win, slack = 600, p.slack or 3
+      if p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
+      local made, span = made_since(win)
+      if made > p.crafts * span * p.loop_out_cap + slack then wanted = false; why = "loop-out cap" end
+    end
+  end
   -- (A target over target_cap times its plan in the last hour waits, when set: its port takes the plan and no more,
   -- and logistic's pack, uncapped, ran at 130% of plan, pulling the animal loop to twice its plan and the sap-tree
   -- mulch to 3-7 times, until the trees ran out at hour 4.5 and the pack stopped at hour 7. params.target_cap.)
