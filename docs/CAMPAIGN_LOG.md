@@ -1263,3 +1263,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   starved the factory before (47.7%); with fb_cap it holds. Game check logi_g12d (no rate cap, at game hour 1.2)
   stopped and restarted as **logi_g12e** with rate_cap=1.5 added. Mac M12: the same setting on logistic seeds 1, 2, 4,
   5, 6, 9-12, then py2 (seeds 1-3, alone and with the bacteria keep) and chemical (6 h, seeds 1-2).
+- 09:31 UTC, Mac M12 (logi_cx 12 h, relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5): seeds 1 PASS 99.1, 2 75.0
+  (dead from hour 10), 4 PASS 100.0, 5 79.8 (dead from hour 9), 6 PASS 99.9, 9 PASS 99.1 (0 in hour 11), 10 PASS 100.0
+  (2 in hour 11), 11 50.2 (dead from hour 6), 12 PASS 99.9. With M11: **9 of 12 seeds pass**. sweep54 (target_cap 1.0,
+  no slack, no rate cap): seed 7 100.0% but dead in hour 10, seed 8 PASS. Diagnoses of seeds 2 and 5 here (12 h), of
+  seed 11 on the Mac (8 h).
