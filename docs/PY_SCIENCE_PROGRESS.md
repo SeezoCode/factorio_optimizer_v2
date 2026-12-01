@@ -40,7 +40,7 @@ blocked maker.
 |---|---|
 | Automation | short test: **98%** (pass) |
 | Py science 1 | **pass** (py1_circ, 2026-11-29 13:25 UTC): 99.9% of plan at the port over 10 measured hours, 73 of 73.5 packs in the last 3 hours, no starters after the warm-up |
-| Logistic | **pass** over 4 h (logi_x1, logi_x3). 12 h: logi_g12 (old shares) stalled at hour 5. Model (2026-11-30): a speaker-catalyst deadlock fixed in the builder (--exit-catalyst-all); 8 h 98.9% mean over 6 seeds, but at 12 h every seed stops at hours 8-10 (the animal loops run at 2-4x plan and use their seed stocks up). Game check **logi_g12c** running (relief_keep + free_keep) |
+| Logistic | **pass** over 4 h (logi_x1, logi_x3). 12 h model (2026-12-01): the late deaths came from an over-plan cascade (a sulfuric-acid / rare-earth / chromium cycle at 100-500x plan, drawing the animal web and the guar seeds); with the new fb_cap rule + target_cap 1.1 + rate_cap 1.5 the model passes the 3 seeds that failed before (more seeds on the Mac). Game checks: logi_g12c (older rules, running), **logi_g12e** (the new setting, ends ~21:00 UTC) |
 | Py science 2 | **py2_g12b** (2026-11-30, 12 h, gain_keep + relief_keep): 99.9% of plan at the port, **fail** on "kept on to the end" (5 pack crafts in the last 3 hours of 12.2 planned), as the model forecast. The model now finds the late thinning in the milk-barrel / animal chains |
 | Chemical | model (m3 layout): dies at hour 3; a 0.0001 crafts/s melamine maker runs at up to 177x its plan on the cyanic acid and ammonia the pack's chain needs (the uncapped fill for a main product); fill_cap_main in test |
 | Py science 3 | model: lives to hour 4 (after a model fix for splitters feeding splitters); next limit the gas bladders for hot air |

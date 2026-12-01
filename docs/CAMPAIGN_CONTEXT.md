@@ -143,6 +143,29 @@ this branch (push here, then on the Mac `git fetch --no-tags --depth 1 origin <b
 `FLOW_SIM_SCRATCH=.../fo_bench/tmp nohup python3 tools/flow-sim/sweep.py ... --jobs 10 > sweeps/mN.txt &`. Speed: 4 runs at
 once 76x each (303x together), 10 at once about 35-47x each; one seed gives the same run there as here.
 
+As of 2026-12-01 08:40 UTC:
+
+- **Logistic's late deaths found and (in the model) mostly fixed.** The cause was an over-plan cascade. "Behind"
+  passed up every chain however far ahead each maker was (mem.fb), so one machine behind its plan uncapped everything
+  above it. Logistic's sulfuric acid / rare earths / chromite sand / chromium cycle ran at 100-500x plan, drawing
+  cyanic acid, meat, the mukmoux web and the guar seeds. New opt-in rules in flow.lua:
+  - `fb_cap` (a maker past N x its plan passes no "behind" up), plus `fb_cap_after`;
+  - `quota_fluid_off` (a fluid user over its quota stops while one within quota is short).
+  With `relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5`, logi_cx 12 h passed seeds 3, 7 and 8, all of which
+  failed without the rate cap; Mac M12 runs seeds 1, 2, 4-6 and 9-12. Without the rate cap: 5 of 8.
+- **Game checks**: logi_g12c (relief_keep + free_keep, ends ~14:30 UTC; the model says it dies at hours 8-11) and
+  **logi_g12e** (the setting above, started 08:35 UTC, ends ~21:00 UTC).
+- **py2**: py2's bacteria-1 loop (10 in, 11 out) starves once its starters run down. The best mix so far: relief_keep
+  + fb_cap 4 + loop_quiet + loop_fluid_off + loop_keep_first: seed 2 100% alive, seed 1 100% thinning, seed 3 70.8%.
+- **Chemical**: fb_cap does not help (27.9, 23.8% vs base 32); its death is elsewhere (hour 3).
+- **logi_m15** (15% planner margin) set aside: the per-machine plans inflate about 8x and the mukmoux web stays exact.
+- **Mac**: fo_bench is at f5b1517 (not checked out further without the user). New flow.lua rules go in as sweep.py
+  `old=>new` replacements of that file (see sweeps/m8.sh-m12.sh there). New models come over as blobs: `git fetch`
+  there, then `git show <sha>:tools/flow-sim/bench/models/X.json.gz | gunzip > solves/X/flow_sim_model.json`.
+  The solver also builds there (`./gradlew installDist`). Its classifier has refused kill/pkill and once a plain
+  `cat m11.txt m8.txt; ps ...`: read result files with Read (_host) instead. M8 (fb_cap without the target cap)
+  printed nothing for hours: some variant runs very slowly.
+
 As of 2026-11-30 22:20 UTC: **no keep-alive scheduled tasks any more** (deleted on the user's OK so that their Mac
 can be attached; a computer cannot be attached while scheduled tasks are pending). Keep a Monitor armed at all times
 (they wake the session at their 30-minute expiry). The final report is still due 2026-12-06 19:00 UTC. The user's Mac
