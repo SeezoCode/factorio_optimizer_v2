@@ -283,6 +283,15 @@ return function(ctx)
     if held_back and p.loop_fluid_off == true and g.k:sub(1, 6) == "fluid/" and g.loop_out and red[p.go] then
       red[p.go] = nil; mem.on = false; mem.why = "loop " .. g.k
     end
+    -- (Likewise a user over its quota of a fluid while one within its quota is short of it: logistic's rare-earth
+    -- beneficiation, rare-earth slurry and nickel pulp took sulfuric acid at 100-380 times their plan off the one pipe
+    -- network, processed ash stood short at 74% of its plan, and its "behind" lifted the caps of the acid maker, the
+    -- chromium and the chromite sand it needs, and the rare-earth chain that makes the sand, which took the acid again;
+    -- the cyanic acid the rare-earth chain took drew meat, the mukmoux web and the guar seeds after it.
+    -- params.quota_fluid_off.)
+    if held_back and p.quota_fluid_off == true and g.k:sub(1, 6) == "fluid/" and red[p.go] then
+      red[p.go] = nil; mem.on = false; mem.why = "quota " .. g.k
+    end
   end
 
   -- Plan shares: per product put onto belts with a counter each (o.share, o.cnt), a balance per belt: its share of all
