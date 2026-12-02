@@ -110,6 +110,8 @@ pub struct World {
     pub t0: u64,
     pub warm_end: u64,
     pub seed_stop: u64,
+    /// Loop starters while measuring too (the check's --seed-through; levels L1s, L2s, L3s).
+    pub seed_through: bool,
     // measurement
     pub measuring: bool,
     pub target_items: Vec<Sig>,

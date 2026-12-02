@@ -1267,7 +1267,7 @@ impl World {
             return;
         }
         let tick = *due.last().unwrap();
-        if tick >= self.warm_end || tick.saturating_sub(self.t0) > self.seed_stop {
+        if (tick >= self.warm_end && !self.seed_through) || tick.saturating_sub(self.t0) > self.seed_stop {
             return;
         }
         for pi in 0..self.primes.len() {

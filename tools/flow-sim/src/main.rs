@@ -135,6 +135,13 @@ fn main() {
             }
         }
     }
+    if args.iter().any(|a| a == "--seed-through") {
+        w.seed_through = true;
+        w.seed_stop = u64::MAX / 4;
+        if !quiet {
+            eprintln!("seed-through: loop starters while measuring too, no seed-stop");
+        }
+    }
     if args.iter().any(|a| a == "--loop-belts") {
         let k = w.belts.loop_dead_ends();
         if !quiet {

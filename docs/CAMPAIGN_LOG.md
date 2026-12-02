@@ -1435,3 +1435,15 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   2.5 and 3: the pack short of acrylic, acrylic of acrylonitrile and ammonia, acrylonitrile of ammonia, and the
   ammonia/cyanic acid loop dry** (ammonia-from-cyanic waits on cyanic acid, cyanic-acid-01 on ammonia): the loop chem
   dies of too (there a melamine maker drew it at 177x plan). --flow on both fluids running.
+- 22:27 UTC, sweep71 (6 h, the logistic mix): py3_cx 2.0, 6.1% (the old export 9.2, 9.2), chem_cx3 32.0, 19.7%: both
+  dead at hour 3, an hour after the last loop starters. `--flow` on py3_cx (3 h): ammonia made 10.1/s, used 13.2/s (the
+  starters cover the rest until hour 2); the loop's own cyanic-acid user (ammonia-from-cyanic, 60 cyanic acid gives 350
+  ammonia) at 31% of plan while the three cyanic-acid users outside the loop (slz pulp, cobalt extract, sodium
+  cyanate) at 96-111% of theirs: a fluid has no inserters to hold, so loop first never reaches them. sweep72:
+  **loop_fluid_off** (an outside user of a fluid loop stops while the loop's users are short): 7.1, 5.1% (full 2.0,
+  6.1). Its chain: the acrylic block is gone at hour 2.5 (acrylic idle), and the pack stops on alien samples instead:
+  agar short of seaweed at hour 2.5, then bones and fish short of filtration media at hour 3. py3 is a web of loops
+  that each die once the starters stop; no single rule holds them. New in flow-sim: **--seed-through** (loop starters
+  while measuring too, as the check's flag; the L1s/L2s/L3s levels). A pass with the circuit and starters all along
+  ranks with L1s, above the L5 fed pass chem and py3 hold now. sweep74 queued: chem_cx3 and py3_cx 12 h, seeds 1-2,
+  the logistic mix + --seed-through; sweep73: chem_cx3 with loop_fluid_off, and + fill_cap_main 4.
