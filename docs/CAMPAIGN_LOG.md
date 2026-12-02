@@ -1387,3 +1387,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   others 0-1/4. sweep65 so far (logistic, + catalyst_fill on the loop_hold_s mix): seeds 1-4 PASS (2: 75.0 -> 100.0;
   3, 4 broken by catalyst_fill without loop_hold_s, now pass). sweep66: py2_cx4 fb_cap 4 + loop_quiet + loop_hold_s
   300, seeds 1-8.
+- 17:35 UTC, **sweep65 so far: logistic, the loop_hold_s mix + catalyst_fill: 10 of 10 pass** (seeds 1-10, incl. 2 the
+  speakers and 5 the plasmids, which failed with every other setting; catalyst_fill no longer breaks seeds 3, 4 once
+  loop_hold_s is on). **Third game check logi_g12i** started with it (--circuit-set relief_keep=true,fb_cap=8,
+  target_cap=1.1,rate_cap=1.5,loop_hold_s=300,catalyst_fill=true). logi_g12g (no loop_hold_s) at game hour 8.4: 63 pack
+  crafts, still above plan; logi_g12h (loop_hold_s) hour 3.6: 30. sweep66 (py2_cx4, fb_cap 4 + loop_quiet +
+  loop_hold_s): seed 1 83.0, seed 2 PASS, seed 4 PASS.
