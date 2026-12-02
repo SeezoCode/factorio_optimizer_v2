@@ -1328,3 +1328,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   minutes. Started: game check **logi_g12g** (logistic L1c, relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5, no
   catalyst_fill), the chemical m4 stitch again (resume, block layouts saved), py2_cx2 seed 4 12 h diagnosis (--native,
   the mix + the bacteria keep: why it thins).
+- 09:47 UTC, py2_cx2 seed 4 (12 h diagnosis, --native, 11 min; the mix + the bacteria keep): 100.0% at the port, thinning
+  6, 5, 7, 5, 5, 5, 5, 4, 3, 2, 2, 3 (the pack 122-171% of its 4.1 crafts an hour in hours 0-6 under target_cap 1.1:
+  the cap's one craft of slack is 25% of a slow target's plan). In hours 8-11 nearly every pack ingredient falls
+  together (flasks 125 -> 64% of plan, casein 66-86%, alien sample 02 47-71%, plastic 48-99%, honey 26-78%,
+  flavonoids 38-75%), their machines mostly held off by their cells. New opt-in **target_cap_slack** (flow.lua and
+  native.rs, default 1); sweep.py now takes --native and settings variants (name:k=v,...). sweep58: py2 seeds 2, 4,
+  5, 6 with target_cap 1.0 and no slack.
