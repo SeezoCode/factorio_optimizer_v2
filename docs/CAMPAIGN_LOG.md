@@ -1407,3 +1407,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   --circuit-set gain_keep=true,relief_keep=true,fb_cap=4,loop_quiet=true,loop_hold_s=300,catalyst_fill=true).
   sweep69: py2 seeds 9-16. sweep68 (logistic, the full mix, seeds 21-26): 21, 22, 24, 26 PASS, 23 99.9% stopping in
   hour 11, 25 82.2%. logi_g12g game hour 10.8: 79 pack crafts (plan 66); logi_g12h hour 6: 48 (plan 37).
+- 20:29 UTC, **sweep68 (logistic, the full mix: relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5 + loop_hold_s 300 +
+  catalyst_fill), seeds 21-30: 8 of 10 pass; with seeds 1-20: 27 of 30 (90%)**. sweep69 (py2, fb_cap 4 + loop_quiet
+  + loop_hold_s + catalyst_fill) seeds 9, 10: PASS, 100.0% stopping in hour 11 (8 of 10 with seeds 1-8). sweep70:
+  py3_m3s 6 h, seeds 1-2: relief_keep, the logistic mix, the py2 setting.
