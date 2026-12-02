@@ -1366,3 +1366,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   stopped at hour 7. **New opt-in loop_hold_s** (flow.lua and native.rs): an outside user is held for its loop at
   most that long in a row, until the loop's users are no longer short. sweep63: the mix + loop_hold_s 300 on seeds
   21, 22, 25, 26, 28, 29 (failed) and 23, 24 (passed); a Lua/native parity check of it (seed 25, 2 h).
+- 13:48 UTC, **sweep63 (logistic, the mix + loop_hold_s 300)**: 4 of the 6 seeds that failed without it now pass (25:
+  58.3 -> PASS 99.9; 21: 62.7 -> PASS 100.0; 22: 58.7 -> PASS 100.0; 28: 70.6 -> PASS 99.9; 26: 61.8 -> 74.9; 29:
+  61.8 -> 81.4); seeds 23, 24 (passed without it) running. Lua and native match with it (seed 25, 2 h). sweep64: the
+  mix + loop_hold_s 300 on seeds 1-20. sweep62 (py2_cx4) so far: base 2/4, loop_quiet 2/4 (PASS, 70.8, 70.8, PASS),
+  the mix 0/4 (100 thin, 100 thin, 70.8, 41.4), mix + loop_quiet PASS, 48.7. The chemical m4 stitch stopped after 4.1 h
+  without routing (corridors 170-1048 conflicts each pass, under contention); its blocks are saved.
