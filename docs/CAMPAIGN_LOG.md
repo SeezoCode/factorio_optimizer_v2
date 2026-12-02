@@ -1426,3 +1426,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   short user while its inserter is shut and queue at the belt's end for a small last user; py3_m3s closes 1,080
   lane ends). sweep.py: a variant's `@--flag` tail passes model flags. sweep71: py3_cx and chem_cx3 6 h, seeds 1-2,
   the logistic mix with and without --loop-belts. A 5 h --diagnose of py3_m3s with the logistic mix running.
+- 21:45 UTC, **sweep69 done (py2_cx4, the py2 setting, seeds 9-16): 5 of 8 pass** (seed 13 68.3%, dead from hour 8;
+  seeds 10 and 15 100.0% at the port but thin in the last hours); with seeds 1-8 **12 of 16**. sweep70 done (py3_m3s
+  6 h): relief_keep 4.6% mean, the logistic mix 9.2, the py2 setting 8.7. py3_m3s with the logistic mix, a 5 h
+  --diagnose: 10, 13, 6, 2, 0; a wide "queued past a short machine" list (wood 2,223 past wood-seeds, graphite 1,488
+  past fecr-alloy, moondrop 1,072 past a cottongut cub maker, agar, aramid, filtration media...). --loop-belts on it
+  (seed 1, 6 h): 11, 11, 6, 0 at hour 3.5, no better: the belt ends are not what kills it. **py3_cx's chain at hours
+  2.5 and 3: the pack short of acrylic, acrylic of acrylonitrile and ammonia, acrylonitrile of ammonia, and the
+  ammonia/cyanic acid loop dry** (ammonia-from-cyanic waits on cyanic acid, cyanic-acid-01 on ammonia): the loop chem
+  dies of too (there a melamine maker drew it at 177x plan). --flow on both fluids running.
