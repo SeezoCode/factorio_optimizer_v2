@@ -1355,3 +1355,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   water barrels (layout). sweep62 (py2_cx4 12 h, seeds 1-4, --native): base, loop_quiet, the mix, mix + loop_quiet,
   fb_cap 8 + loop_quiet (+ the bacteria keep), fb_cap 4 + loop_quiet, mix + loop_quiet + target_cap 1.0 no slack.
   sweep61: logistic, the mix, seeds 21-30.
+- 12:25 UTC, sweep61 (logi_cx 12 h, the rate-cap mix, seeds 21-30, --native): 4 of 10 pass (62.7, 58.7, 99.9, 99.9, 58.3,
+  61.8, 100.0, 70.6, 61.8, 97.2); the failures stop dead at hours 7-9. The mix over 30 seeds: **18 of 30 (60%)**.
+  sweep62 so far (py2_cx4): base (relief_keep, the export's gain_keep) 56.1, 70.8, PASS 100.0, PASS 100.0; loop_quiet
+  PASS 100.0, 70.8. Diagnosis of logistic seed 25 (9 h).
