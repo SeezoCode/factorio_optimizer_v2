@@ -21,12 +21,15 @@ PROGS = os.path.join(ROOT, "tools/flow-combinator/programs")
 
 def make_variant(spec, base_dir, progs=None):
     """(name, programs dir, settings): `name:old=>new;;...` replaces text in flow.lua; `name:k=v,k=v` passes the
-    settings to every flow cell (the sim's --set, the check's --circuit-set), the programs as they are."""
+    settings to every flow cell (the sim's --set, the check's --circuit-set), the programs as they are. A tail
+    `@--flag @--flag` passes model flags (e.g. `name:k=v@--loop-belts`, `name@--loop-belts`)."""
+    spec, *flags = spec.split("@")
+    flags = [f.strip() for f in flags if f.strip()]
     name, _, reps = spec.partition(":")
     d = os.path.join(base_dir, name)
     shutil.copytree(progs or PROGS, d)
     if reps and "=>" not in reps and "=" in reps:
-        return name, (d, reps)
+        return name, (d, reps, flags)
     if reps:
         p = os.path.join(d, "flow.lua")
         s = open(p).read()
@@ -36,7 +39,7 @@ def make_variant(spec, base_dir, progs=None):
                 sys.exit(f"variant {name}: not found in flow.lua: {old!r}")
             s = s.replace(old, new)
         open(p, "w").write(s)
-    return name, (d, "")
+    return name, (d, "", flags)
 
 
 # (A run's wall-clock limit: game hours x 3600 / LIMIT_SPEED seconds, 15 minutes at least. Runs go 25-115x real
@@ -48,9 +51,9 @@ NATIVE = False
 
 
 def run_one(variant, vdir, run, hours, seed):
-    vdir, sets = vdir
+    vdir, sets, flags = vdir
     model = os.path.join(ROOT, "solves", run, "flow_sim_model.json")
-    cmd = [SIM, model, "--hours", str(hours), "--quiet", "--programs", vdir, "--seed", str(seed)]
+    cmd = [SIM, model, "--hours", str(hours), "--quiet", "--programs", vdir, "--seed", str(seed)] + flags
     if sets:
         cmd += ["--set", sets]
     if NATIVE:

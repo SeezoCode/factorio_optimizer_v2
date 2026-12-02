@@ -167,8 +167,14 @@ impl Belts {
             let len = self.paths[pi].len;
             let exit = self.paths[pi].exit.clone();
             let mut moved = false;
+            // (a path that exits into itself, a loop: each item once a step)
+            let mut budget = self.paths[pi].items.len();
             // The front items: out of the path while they reach its end and the next takes them.
             loop {
+                if budget == 0 {
+                    break;
+                }
+                budget -= 1;
                 let front = match self.paths[pi].items.front() {
                     Some(&f) => f,
                     None => break,
@@ -272,6 +278,38 @@ impl Belts {
             }
             p.moving = moved;
         }
+    }
+
+    /// Model experiment (--loop-belts): each dead-end path (a belt end) exits into the start of its chain (walking back
+    /// through continuations), as if a return belt closed the chain into a loop. Returns how many it closed.
+    pub fn loop_dead_ends(&mut self) -> usize {
+        let n = self.paths.len();
+        let mut pred: Vec<Option<usize>> = vec![None; n];
+        for (i, p) in self.paths.iter().enumerate() {
+            if let Exit::Path(q, e) = p.exit {
+                if e <= 0.0 && q != i {
+                    pred[q] = Some(i);
+                }
+            }
+        }
+        let mut closed = 0;
+        for d in 0..n {
+            if self.paths[d].exit != Exit::None {
+                continue;
+            }
+            let mut h = d;
+            let mut seen = std::collections::HashSet::new();
+            seen.insert(h);
+            while let Some(u) = pred[h] {
+                if !seen.insert(u) {
+                    break;
+                }
+                h = u;
+            }
+            self.paths[d].exit = Exit::Path(h, 0.0);
+            closed += 1;
+        }
+        closed
     }
 
     /// Items of a belt entity's lane range: (path, from, to).

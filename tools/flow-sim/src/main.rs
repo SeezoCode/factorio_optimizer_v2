@@ -135,6 +135,12 @@ fn main() {
             }
         }
     }
+    if args.iter().any(|a| a == "--loop-belts") {
+        let k = w.belts.loop_dead_ends();
+        if !quiet {
+            eprintln!("loop-belts: {} belt ends closed into loops", k);
+        }
+    }
     let native = args.iter().any(|a| a == "--native");
     let mut cells = cells::Cells::new(&mut w, &programs, native);
     if native && !quiet {

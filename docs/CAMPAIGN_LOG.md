@@ -1417,3 +1417,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   during the warm-up, none while measured. The readme table's L1c entry for logistic now 12 h. The py2 game check
   py2_g12d started after it (its core). sweep69 (py2) seeds 11-13: PASS, PASS, 68.3 (10 of 13 with seeds 1-10).
   sweep70 (py3_m3s 6 h) relief_keep: 6.1, 3.1% (dead at hour 3).
+- 21:28 UTC, sweep69 (py2_cx4, fb_cap 4 + loop_quiet + loop_hold_s + catalyst_fill) seeds 14, 15: PASS, 100.0% with the
+  last hours thin (3, 4, 2; fail on kept on): 11 of 15. sweep70 (py3_m3s 6 h): the logistic mix 9.2, 9.2%, the py2
+  setting 8.2% (seed 1): py3 dies at hour 3-4 whatever the rules. py3_m3s and chem_m3s were exported on 11-30, before
+  the catalyst exit changes, --exit-catalyst-all and the barrel fix: exported again with today's builder as **py3_cx**
+  and **chem_cx3** (same layouts). Model experiment **--loop-belts** (flow-sim): every belt end exits into the start
+  of its chain, as if a return belt closed it into a loop, against the pattern that kills py3 (items roll past a
+  short user while its inserter is shut and queue at the belt's end for a small last user; py3_m3s closes 1,080
+  lane ends). sweep.py: a variant's `@--flag` tail passes model flags. sweep71: py3_cx and chem_cx3 6 h, seeds 1-2,
+  the logistic mix with and without --loop-belts. A 5 h --diagnose of py3_m3s with the logistic mix running.
