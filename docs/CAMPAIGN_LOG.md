@@ -1335,3 +1335,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   flavonoids 38-75%), their machines mostly held off by their cells. New opt-in **target_cap_slack** (flow.lua and
   native.rs, default 1); sweep.py now takes --native and settings variants (name:k=v,...). sweep58: py2 seeds 2, 4,
   5, 6 with target_cap 1.0 and no slack.
+- 10:16 UTC, sweep58 (py2, target_cap 1.0 with no slack): seed 2 71.1% (dead from hour 8), seed 4 92.8% (dead from hour
+  10): worse; stopped. py2_cx2 seed 2 (10 h diagnosis, that setting): the bacteria-1 loop dies at hour 2.4 (its maker
+  short of bacteria-1 itself, resilin held off since hour 0.25), the barrel ring at hour 2, water barrels queued past
+  the korlex milk makers, and **a builder bug**: the milk barrel machine's cell had no fluid/milk product (its fluid
+  output box has no filter; products_of took only filtered boxes), so the milk users' waits reached no maker.
+  Barrel machines only: logistic's arqad jelly, py2's milk, py3's both. Fixed in control.lua (an unfiltered output
+  box takes the fluid); re-exporting py2 as **py2_cx3**.
