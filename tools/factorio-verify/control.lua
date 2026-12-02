@@ -1300,6 +1300,22 @@ local function start(params)
                 end
               end
             end
+            -- (An output box with no filter takes the fluid when no box is filtered to it: Py's barrel machine
+            -- emptying milk barrels has an unfiltered output, the milk was missing from its cell's products, its users'
+            -- waits reached no maker ("a wiring gap"), and py2's casein and alien sample 02 fell to half their plan.)
+            if not c then
+              for i = 1, (e.fluids_count or 0) do
+                local proto = e.get_fluid_box_prototype(i)
+                if proto and proto.index == nil and proto[1] then proto = proto[1] end
+                if proto and proto.production_type == "output" and not e.get_fluid_filter(i) and not c then
+                  c = { name = p.name, fluid = true, signal = { type = "fluid", name = p.name }, limit = math.max(1, math.floor(e.get_fluid_capacity(i) - amount) + 1), demand = {}, segs = {}, amount = amount }
+                  for _, seg in pairs(box_segments(e, i)) do
+                    c.segs[seg] = true
+                    if dsig["f:" .. p.name .. ":" .. seg] then c.demand[#c.demand + 1] = dsig["f:" .. p.name .. ":" .. seg] end
+                  end
+                end
+              end
+            end
           end
           -- (params.relief_main: only what the machine was planned for counts as wanted.)
           local purpose = run.params.relief_main and (run.params.purpose or {})[r.name]
