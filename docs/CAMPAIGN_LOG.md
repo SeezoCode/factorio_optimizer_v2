@@ -1313,3 +1313,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **New opt-in relief_keep_catalyst** instead (stop the leak, not refill it): a catalyst the machine gets back is
   kept from its relief exit until the machine has stood full past relief_keep_s. sweep57: the rate-cap mix +
   relief_keep_catalyst (no catalyst_fill) on seeds 2, 11, 3, 4. The game check logi_g12f carries catalyst_fill.
+- 09:29 UTC (12-02), the container restarted at 01:32 UTC while a Mac command waited at a permission prompt: game check
+  logi_g12f lost at game hour 2.4 (20 packs, on plan), the chemical m4 stitch lost (its corridors had not routed after
+  1.7 h). **Native flow program**: --native (src/native.rs) matches the Lua program exactly in three checks (logistic,
+  the rate-cap mix; py2 with every loop rule; chemical with every cap rule: every recipe's crafts by hour, relieved,
+  taken, voided, seeded the same), 2-2.4x faster. **Mac M13** (34 runs, the branch's programs, sweep2.py with a 1 h
+  limit a run, none hit): logi_cx 12 h, the rate-cap mix seeds 13-20: 5 of 8 pass (with seeds 1-12: **14 of 20**);
+  with catalyst_fill seeds 6-10, 12: 6 of 6, seeds 13-20: 4 of 8 (with 1-5, 11: **14 of 20**): catalyst_fill does not
+  change the pass rate; py2_cx2 12 h, the mix + the bacteria keep: 0 of 6 (most alive to the end but thinning), with
+  catalyst_fill 0 of 6 and worse. **The Mac wound down at the user's request** (nothing running there).
