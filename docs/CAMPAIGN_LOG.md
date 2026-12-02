@@ -1346,3 +1346,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   all thinning (none pass; py2_cx2 had seed 1 PASS, seed 2 83.0): the milk alone does not save py2. The bacteria-1
   loop's fluid is not among the planner's seeds (plan.json seeds), so it gets no warm-up starters: **py2_cx4** =
   py2_cx3 + --seed-add bacteria-1. sweep60: py2_cx4 seeds 1-4.
+- 11:12 UTC, sweep60 (py2_cx4: milk fix + bacteria-1 seeded; the mix + the bacteria keep): 41.4, 100.0, 87.9, 99.9%
+  (seeds 1-4), none pass, all thinning at the end. A 12 h diagnosis of seed 4 (loop items every 2 h) for a slow drain.
+  The chemical m4 stitch still searching (preview 228 conflicts on floorplan 2/3).
