@@ -1359,3 +1359,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   61.8, 100.0, 70.6, 61.8, 97.2); the failures stop dead at hours 7-9. The mix over 30 seeds: **18 of 30 (60%)**.
   sweep62 so far (py2_cx4): base (relief_keep, the export's gain_keep) 56.1, 70.8, PASS 100.0, PASS 100.0; loop_quiet
   PASS 100.0, 70.8. Diagnosis of logistic seed 25 (9 h).
+- 12:48 UTC, logistic seed 25 (the mix, dead from hour 7), traced: a loop-first deadlock. The cottongut pup maker (the
+  cottongut loop's own user) held 3 of the 4 cottongut a craft takes, waiting on its channel with its inserters free,
+  while its belt got none: all 423 cottongut lay packed on two other belts. The loop-first rule held the cottongut
+  seeds for the pack's sarcorus (outside the loop) as long as a loop user was short: from hour 5 for good; the pack
+  stopped at hour 7. **New opt-in loop_hold_s** (flow.lua and native.rs): an outside user is held for its loop at
+  most that long in a row, until the loop's users are no longer short. sweep63: the mix + loop_hold_s 300 on seeds
+  21, 22, 25, 26, 28, 29 (failed) and 23, 24 (passed); a Lua/native parity check of it (seed 25, 2 h).
