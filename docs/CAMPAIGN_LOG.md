@@ -1382,3 +1382,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   logi_g12g (without loop_hold_s) game hour 7.2, 54 pack crafts (plan 44); logi_g12h (with it) hour 2.4, 20. sweep62
   (py2_cx4, 4 seeds each): base 2, loop_quiet 2, fb_cap 4 + loop_quiet 2, the mix 0, mix + loop_quiet 1, fb_cap 8 +
   loop_quiet 1, + the bacteria keep 0. sweep65: + catalyst_fill on seeds 1-20.
+- 16:52 UTC, sweep62 done (py2_cx4 12 h, 4 seeds): fb_cap 4 + loop_quiet 2 of 4, **all four 100.0% at the port** (two thin
+  at the end); base 2/4 (81.7 mean), loop_quiet 2/4, mix + loop_quiet + target_cap 1.0 no slack 1/4 (97.3 mean), the
+  others 0-1/4. sweep65 so far (logistic, + catalyst_fill on the loop_hold_s mix): seeds 1-4 PASS (2: 75.0 -> 100.0;
+  3, 4 broken by catalyst_fill without loop_hold_s, now pass). sweep66: py2_cx4 fb_cap 4 + loop_quiet + loop_hold_s
+  300, seeds 1-8.
