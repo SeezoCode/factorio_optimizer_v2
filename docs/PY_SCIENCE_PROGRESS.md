@@ -40,7 +40,7 @@ blocked maker.
 |---|---|
 | Automation | short test: **98%** (pass) |
 | Py science 1 | **pass** (py1_circ, 2026-11-29 13:25 UTC): 99.9% of plan at the port over 10 measured hours, 73 of 73.5 packs in the last 3 hours, no starters after the warm-up |
-| Logistic | **pass, 12 h in the game** (logi_g12g, 2026-12-02 21:40 UTC): 100.0% of plan at the port, 22 pack crafts in the last 3 hours of 18.4 planned, 6-8 crafts every hour (no starters while measured); --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5, --exit-catalyst-all. The model: 27 of 30 seeds with loop_hold_s 300 + catalyst_fill added (game checks logi_g12h, logi_g12i running) |
+| Logistic | **pass, 12 h in the game** (logi_g12g, 2026-12-02 20:58 UTC): 100.0% of plan at the port, 22 pack crafts in the last 3 hours of 18.4 planned, 6-8 crafts every hour (no starters while measured); --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5, --exit-catalyst-all. The model: 27 of 30 seeds with loop_hold_s 300 + catalyst_fill added (game checks logi_g12h, logi_g12i running) |
 | Py science 2 | **py2_g12b** (2026-11-30, 12 h, gain_keep + relief_keep): 99.9% of plan at the port, **fail** on "kept on to the end" (5 pack crafts in the last 3 hours of 12.2 planned), as the model forecast. The model now finds the late thinning in the milk-barrel / animal chains |
 | Chemical | model (m3 layout): dies at hour 3; a 0.0001 crafts/s melamine maker runs at up to 177x its plan on the cyanic acid and ammonia the pack's chain needs (the uncapped fill for a main product); fill_cap_main in test |
 | Py science 3 | model: lives to hour 4 (after a model fix for splitters feeding splitters); next limit the gas bladders for hot air |
