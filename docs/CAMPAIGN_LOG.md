@@ -1349,3 +1349,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 11:12 UTC, sweep60 (py2_cx4: milk fix + bacteria-1 seeded; the mix + the bacteria keep): 41.4, 100.0, 87.9, 99.9%
   (seeds 1-4), none pass, all thinning at the end. A 12 h diagnosis of seed 4 (loop items every 2 h) for a slow drain.
   The chemical m4 stitch still searching (preview 228 conflicts on floorplan 2/3).
+- 11:22 UTC, py2_cx4 seed 4 (12 h diagnosis): water barrels made at 150% of plan all run, yet the korlex milk makers fall
+  to 65-76% from hour 4 (short of water barrels that pass them to other users), milk barrels run dry at hour 4, and
+  from hour 8 casein, flasks, plastic, honey and flavonoids thin, the pack to half its plan: belt distribution of the
+  water barrels (layout). sweep62 (py2_cx4 12 h, seeds 1-4, --native): base, loop_quiet, the mix, mix + loop_quiet,
+  fb_cap 8 + loop_quiet (+ the bacteria keep), fb_cap 4 + loop_quiet, mix + loop_quiet + target_cap 1.0 no slack.
+  sweep61: logistic, the mix, seeds 21-30.
