@@ -142,6 +142,12 @@ fn main() {
             eprintln!("seed-through: loop starters while measuring too, no seed-stop");
         }
     }
+    if args.iter().any(|a| a == "--kit-through") || w.params.get("carrier_kit").and_then(|v| v.as_str()) == Some("run") {
+        w.kit_through = true;
+        if !quiet {
+            eprintln!("kit-through: the carrier kit through the run");
+        }
+    }
     if args.iter().any(|a| a == "--loop-belts") {
         let k = w.belts.loop_dead_ends();
         if !quiet {

@@ -1363,7 +1363,7 @@ impl World {
             return;
         }
         let tick = *due.last().unwrap();
-        if tick >= self.warm_end {
+        if tick >= self.warm_end && !self.kit_through {
             return;
         }
         // full[x]

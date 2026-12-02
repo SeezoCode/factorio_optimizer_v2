@@ -112,6 +112,8 @@ pub struct World {
     pub seed_stop: u64,
     /// Loop starters while measuring too (the check's --seed-through; levels L1s, L2s, L3s).
     pub seed_through: bool,
+    /// The carrier kit through the run (the check's --carrier-kit run).
+    pub kit_through: bool,
     // measurement
     pub measuring: bool,
     pub target_items: Vec<Sig>,
