@@ -1397,3 +1397,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   5 of 8 pass**, mean 97.9% (seed 1 83.0; seeds 3, 6 100.0% thinning; 2, 4, 5, 7, 8 PASS): py2's best so far. sweep65
   (logistic, loop_hold_s mix + catalyst_fill): 14 of 15 so far (seed 15 96.0% stopping in hour 11). logi_g12g (no
   loop_hold_s) game hour 9.6: 71 pack crafts (plan 59), still on. sweep67: py2 the same + catalyst_fill, seeds 1-8.
+- 19:01 UTC, **sweep65 done: logistic (logi_cx 12 h), relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5 + loop_hold_s
+  300 + catalyst_fill: 19 of 20 pass, mean 99.2%** (seed 15 96.0%, stopping in hour 11). Without catalyst_fill 16 of
+  20; without loop_hold_s 9-14 of 20. Game check logi_g12i runs this setting. sweep68: seeds 21-30. sweep67 (py2_cx4,
+  fb_cap 4 + loop_quiet + loop_hold_s + catalyst_fill) so far: seeds 1-3 PASS (seed 1 was 83.0 without catalyst_fill).
