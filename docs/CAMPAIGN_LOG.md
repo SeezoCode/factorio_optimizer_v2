@@ -1401,3 +1401,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   300 + catalyst_fill: 19 of 20 pass, mean 99.2%** (seed 15 96.0%, stopping in hour 11). Without catalyst_fill 16 of
   20; without loop_hold_s 9-14 of 20. Game check logi_g12i runs this setting. sweep68: seeds 21-30. sweep67 (py2_cx4,
   fb_cap 4 + loop_quiet + loop_hold_s + catalyst_fill) so far: seeds 1-3 PASS (seed 1 was 83.0 without catalyst_fill).
+- 19:57 UTC, **sweep67: py2_cx4 12 h, fb_cap 4 + loop_quiet + loop_hold_s 300 + catalyst_fill (+ relief_keep, the export's
+  gain_keep): 7 of 8 pass**, mean 96.3% (seed 4 70.8%); py2's first setting past half its seeds. **Game check
+  py2_g12d** queued to start when logi_g12g ends (py2_cx4's layout and flags: the milk fix, --seed-add bacteria-1,
+  --circuit-set gain_keep=true,relief_keep=true,fb_cap=4,loop_quiet=true,loop_hold_s=300,catalyst_fill=true).
+  sweep69: py2 seeds 9-16. sweep68 (logistic, the full mix, seeds 21-26): 21, 22, 24, 26 PASS, 23 99.9% stopping in
+  hour 11, 25 82.2%. logi_g12g game hour 10.8: 79 pack crafts (plan 66); logi_g12h hour 6: 48 (plan 37).
