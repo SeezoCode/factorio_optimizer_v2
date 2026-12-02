@@ -1322,3 +1322,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   with catalyst_fill seeds 6-10, 12: 6 of 6, seeds 13-20: 4 of 8 (with 1-5, 11: **14 of 20**): catalyst_fill does not
   change the pass rate; py2_cx2 12 h, the mix + the bacteria keep: 0 of 6 (most alive to the end but thinning), with
   catalyst_fill 0 of 6 and worse. **The Mac wound down at the user's request** (nothing running there).
+- 09:34 UTC (12-02), the user: "continue working in the cloud with 100% utilization and enable the 3 checks from earlier"
+  (the keep-alive scheduled tasks). Recreating them failed: while the user's Mac is attached this session accepts
+  only scheduled tasks bound to that computer; the user can disconnect it. Meanwhile a Monitor re-armed every 30
+  minutes. Started: game check **logi_g12g** (logistic L1c, relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5, no
+  catalyst_fill), the chemical m4 stitch again (resume, block layouts saved), py2_cx2 seed 4 12 h diagnosis (--native,
+  the mix + the bacteria keep: why it thins).
