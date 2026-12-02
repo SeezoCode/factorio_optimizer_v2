@@ -1342,3 +1342,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   output box has no filter; products_of took only filtered boxes), so the milk users' waits reached no maker.
   Barrel machines only: logistic's arqad jelly, py2's milk, py3's both. Fixed in control.lua (an unfiltered output
   box takes the fluid); re-exporting py2 as **py2_cx3**.
+- 10:45 UTC, sweep59 (py2_cx3, the milk fix, the mix + the bacteria keep, --native): seeds 1-4: 100.0, 58.5, 99.2, 97.7%,
+  all thinning (none pass; py2_cx2 had seed 1 PASS, seed 2 83.0): the milk alone does not save py2. The bacteria-1
+  loop's fluid is not among the planner's seeds (plan.json seeds), so it gets no warm-up starters: **py2_cx4** =
+  py2_cx3 + --seed-add bacteria-1. sweep60: py2_cx4 seeds 1-4.
