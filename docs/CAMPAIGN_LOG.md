@@ -1372,3 +1372,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   mix + loop_hold_s 300 on seeds 1-20. sweep62 (py2_cx4) so far: base 2/4, loop_quiet 2/4 (PASS, 70.8, 70.8, PASS),
   the mix 0/4 (100 thin, 100 thin, 70.8, 41.4), mix + loop_quiet PASS, 48.7. The chemical m4 stitch stopped after 4.1 h
   without routing (corridors 170-1048 conflicts each pass, under contention); its blocks are saved.
+- 14:00 UTC, sweep63 done: the mix + loop_hold_s 300 passes 6 of 8 (seeds 23, 24, which passed without it, still pass).
+  **Second game check logi_g12h** started (logi_sh layout, L1c, --circuit-set
+  relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5,loop_hold_s=300; the mod's flow.lua carries loop_hold_s),
+  beside logi_g12g (the same without loop_hold_s, at game hour 4.8: 36 pack crafts, on plan).
