@@ -1411,3 +1411,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   catalyst_fill), seeds 21-30: 8 of 10 pass; with seeds 1-20: 27 of 30 (90%)**. sweep69 (py2, fb_cap 4 + loop_quiet
   + loop_hold_s + catalyst_fill) seeds 9, 10: PASS, 100.0% stopping in hour 11 (8 of 10 with seeds 1-8). sweep70:
   py3_m3s 6 h, seeds 1-2: relief_keep, the logistic mix, the py2 setting.
+- 20:58 UTC, **logi_g12g PASS: logistic at L1c, 12 h in the game** (the logi_sh layout, --exit-catalyst-all, --circuit-set
+  relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5): 100.0% of plan at the port, 22 pack crafts in the last 3
+  hours of 18.4 planned, pack crafts by hour 7, 8, 7, 7, 8, 7, 8, 8, 6, 7, 8, 7; 37 carrier barrels put in by the check
+  during the warm-up, none while measured. The readme table's L1c entry for logistic now 12 h. The py2 game check
+  py2_g12d started after it (its core). sweep69 (py2) seeds 11-13: PASS, PASS, 68.3 (10 of 13 with seeds 1-10).
+  sweep70 (py3_m3s 6 h) relief_keep: 6.1, 3.1% (dead at hour 3).

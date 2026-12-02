@@ -36,7 +36,7 @@ factory-flow mod a player installs), **L1 built** (real parts only: overflow exi
 |---|---:|---|---|---|---|---|---|---|---|---|---|---|
 | Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
 | pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | fail |
-| Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 3.6 h | stopped | stopped |
+| Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 10.8 h | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
 | pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | stopped | stopped | fail | · |
 | Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | fail, 86% | · | fail | stopped | stopped | fail | · |
