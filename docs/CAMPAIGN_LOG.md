@@ -1393,3 +1393,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   target_cap=1.1,rate_cap=1.5,loop_hold_s=300,catalyst_fill=true). logi_g12g (no loop_hold_s) at game hour 8.4: 63 pack
   crafts, still above plan; logi_g12h (loop_hold_s) hour 3.6: 30. sweep66 (py2_cx4, fb_cap 4 + loop_quiet +
   loop_hold_s): seed 1 83.0, seed 2 PASS, seed 4 PASS.
+- 18:20 UTC, **sweep66 (py2_cx4 12 h): fb_cap 4 + loop_quiet + loop_hold_s 300 (+ relief_keep, the export's gain_keep):
+  5 of 8 pass**, mean 97.9% (seed 1 83.0; seeds 3, 6 100.0% thinning; 2, 4, 5, 7, 8 PASS): py2's best so far. sweep65
+  (logistic, loop_hold_s mix + catalyst_fill): 14 of 15 so far (seed 15 96.0% stopping in hour 11). logi_g12g (no
+  loop_hold_s) game hour 9.6: 71 pack crafts (plan 59), still on. sweep67: py2 the same + catalyst_fill, seeds 1-8.
