@@ -1447,3 +1447,15 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   while measuring too, as the check's flag; the L1s/L2s/L3s levels). A pass with the circuit and starters all along
   ranks with L1s, above the L5 fed pass chem and py3 hold now. sweep74 queued: chem_cx3 and py3_cx 12 h, seeds 1-2,
   the logistic mix + --seed-through; sweep73: chem_cx3 with loop_fluid_off, and + fill_cap_main 4.
+- 23:40 UTC, **the container restarted at about 23:33 and every run in it stopped**: logi_g12h (game hour 8.4, 66 pack
+  crafts, plan about 51), logi_g12i (hour 4.8, 39 crafts) and py2_g12d (warm-up hour 1.2, 5 crafts); their logs kept
+  as verify_lost_restart.out. Started again: **py2_g12d** (the py2 game check, the same command; about 15 h at 0.8x
+  real time) and logi_g12i (the logistic full mix). logi_g12h (the same without catalyst_fill) not again: logi_g12g
+  passed and g12i carries the full mix. Model: chem_cx3 with the logistic mix + --seed-through (12 h): 32.4, 42.2%,
+  dead at hours 6-7: starters do not save chem. Its chain at hour 5.5-6.5: the pack short of self-assembly monolayer,
+  perylene, navens; navens short of guts while relief exits took 11,718 of the 21,436 guts made (the fish renderer's
+  guts, on a belt navens is not on) and the simik and vrauks renderers stood short of caged animals, their breeders of
+  barrels (water and olefin barrels queued past the machines short of them). sweep73 (chem_cx3 6 h):
+  loop_fluid_off 31.6% mean, **+ fill_cap_main 4: 41.5%** (40.2, 42.9; the logistic mix alone 25.9). New in flow-sim:
+  --kit-through (the carrier kit through the run, the check's --carrier-kit run). sweep76: chem_cx3 and py3_cx 12 h
+  with every help the model has (their best rules + starters and the kit through the run).
