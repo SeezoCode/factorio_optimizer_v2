@@ -1376,3 +1376,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **Second game check logi_g12h** started (logi_sh layout, L1c, --circuit-set
   relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5,loop_hold_s=300; the mod's flow.lua carries loop_hold_s),
   beside logi_g12g (the same without loop_hold_s, at game hour 4.8: 36 pack crafts, on plan).
+- 16:20 UTC, **sweep64: logistic (logi_cx 12 h), relief_keep + fb_cap 8 + target_cap 1.1 + rate_cap 1.5 + loop_hold_s 300:
+  16 of 20 pass** (mean 96.7%; fails: seed 2 75.0 speakers, 5 79.8 plasmids, 17 93.1, 18 92.6 alive to the end);
+  with sweep63 (seeds 21-29 tested: 6 of 8) **22 of 28 (79%)**, against 18 of 30 without loop_hold_s. Game checks:
+  logi_g12g (without loop_hold_s) game hour 7.2, 54 pack crafts (plan 44); logi_g12h (with it) hour 2.4, 20. sweep62
+  (py2_cx4, 4 seeds each): base 2, loop_quiet 2, fb_cap 4 + loop_quiet 2, the mix 0, mix + loop_quiet 1, fb_cap 8 +
+  loop_quiet 1, + the bacteria keep 0. sweep65: + catalyst_fill on seeds 1-20.
