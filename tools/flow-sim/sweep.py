@@ -20,9 +20,13 @@ PROGS = os.path.join(ROOT, "tools/flow-combinator/programs")
 
 
 def make_variant(spec, base_dir, progs=None):
+    """(name, programs dir, settings): `name:old=>new;;...` replaces text in flow.lua; `name:k=v,k=v` passes the
+    settings to every flow cell (the sim's --set, the check's --circuit-set), the programs as they are."""
     name, _, reps = spec.partition(":")
     d = os.path.join(base_dir, name)
     shutil.copytree(progs or PROGS, d)
+    if reps and "=>" not in reps and "=" in reps:
+        return name, (d, reps)
     if reps:
         p = os.path.join(d, "flow.lua")
         s = open(p).read()
@@ -32,7 +36,7 @@ def make_variant(spec, base_dir, progs=None):
                 sys.exit(f"variant {name}: not found in flow.lua: {old!r}")
             s = s.replace(old, new)
         open(p, "w").write(s)
-    return name, d
+    return name, (d, "")
 
 
 # (A run's wall-clock limit: game hours x 3600 / LIMIT_SPEED seconds, 15 minutes at least. Runs go 25-115x real
@@ -40,9 +44,17 @@ def make_variant(spec, base_dir, progs=None):
 LIMIT_SPEED = 12.0
 
 
+NATIVE = False
+
+
 def run_one(variant, vdir, run, hours, seed):
+    vdir, sets = vdir
     model = os.path.join(ROOT, "solves", run, "flow_sim_model.json")
     cmd = [SIM, model, "--hours", str(hours), "--quiet", "--programs", vdir, "--seed", str(seed)]
+    if sets:
+        cmd += ["--set", sets]
+    if NATIVE:
+        cmd += ["--native"]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=max(900.0, hours * 3600 / LIMIT_SPEED)).stdout
     except subprocess.TimeoutExpired:
@@ -62,11 +74,13 @@ def main():
     ap.add_argument("--variant", action="append", default=[])
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--out")
+    ap.add_argument("--native", action="store_true", help="the flow program in Rust (the sim's --native: same runs, faster)")
     ap.add_argument("--progs", help="the programs to vary (default tools/flow-combinator/programs)")
     ap.add_argument("--limit-speed", type=float, default=LIMIT_SPEED,
                     help="kill a run slower than this many times real time (default %(default)s)")
     a = ap.parse_args()
     globals()["LIMIT_SPEED"] = a.limit_speed
+    globals()["NATIVE"] = a.native
     models = [(x.split(":")[0], float(x.split(":")[1])) for x in a.models.split(",")]
     seeds = [int(x) for x in a.seeds.split(",")]
     tmp = tempfile.mkdtemp(prefix="sweep_", dir=os.environ.get("FLOW_SIM_SCRATCH"))

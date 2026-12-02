@@ -188,6 +188,7 @@ pub struct Flow {
     byproduct_cap: Option<f64>,
     loop_out_cap: Option<f64>,
     target_cap: Option<f64>,
+    target_cap_slack: f64,
     relief_keep_s: f64,
     cap_slow: bool,
     behind_slow: bool,
@@ -408,6 +409,7 @@ impl Flow {
             byproduct_cap: num(p.get("byproduct_cap")),
             loop_out_cap: num(p.get("loop_out_cap")),
             target_cap: num(p.get("target_cap")),
+            target_cap_slack: num(p.get("target_cap_slack")).unwrap_or(1.0),
             relief_keep_s: num(p.get("relief_keep_s")).unwrap_or(60.0),
             cap_slow: !matches!(p.get("cap_slow"), Some(Value::Bool(false))),
             behind_slow: is_true(p.get("behind_slow")),
@@ -819,7 +821,7 @@ impl Flow {
         }
         if self.target && self.target_cap.map_or(false, |t| t > 0.0) && has_cp {
             let (made, span) = ms(&self.mem.hist, tick, crafts, 3600.0);
-            if span >= 600.0 && made > cp * span * self.target_cap.unwrap() + 1.0 {
+            if span >= 600.0 && made > cp * span * self.target_cap.unwrap() + self.target_cap_slack {
                 wanted = false;
                 why = Some(Why::TargetCap);
             }

@@ -276,7 +276,10 @@ return function(ctx)
   -- mulch to 3-7 times, until the trees ran out at hour 4.5 and the pack stopped at hour 7. params.target_cap.)
   if p.target and p.target_cap and p.target_cap > 0 and p.crafts and p.crafts > 0 then
     local made, span = made_since(3600)
-    if span >= 600 and made > p.crafts * span * p.target_cap + 1 then wanted = false; why = "target cap" end
+    -- (params.target_cap_slack: the crafts over the cap it may make in the hour, default 1. Py science 2's pack, planned at
+    -- 4.1 crafts an hour, ran 122-171% of plan in hours 0-6 under target_cap 1.1 with the one craft's slack, drew its
+    -- chains down and made 2-3 an hour at the end (the model, seed 4).)
+    if span >= 600 and made > p.crafts * span * p.target_cap + (p.target_cap_slack or 1) then wanted = false; why = "target cap" end
   end
   local on = wanted
   mem.on = on
