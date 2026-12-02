@@ -158,6 +158,8 @@ pub struct Mem {
     fb: Option<f64>,
     full_since: Option<f64>,
     sh: HashMap<u32, HashMap<usize, ShareSt>>,
+    /// Since when each ingredient (by index) is held for its loop (loop_hold_s).
+    lh: HashMap<usize, f64>,
     pub why: Option<Why>,
 }
 
@@ -189,6 +191,7 @@ pub struct Flow {
     loop_out_cap: Option<f64>,
     target_cap: Option<f64>,
     target_cap_slack: f64,
+    loop_hold_s: Option<f64>,
     relief_keep_s: f64,
     cap_slow: bool,
     behind_slow: bool,
@@ -410,6 +413,7 @@ impl Flow {
             loop_out_cap: num(p.get("loop_out_cap")),
             target_cap: num(p.get("target_cap")),
             target_cap_slack: num(p.get("target_cap_slack")).unwrap_or(1.0),
+            loop_hold_s: num(p.get("loop_hold_s")),
             relief_keep_s: num(p.get("relief_keep_s")).unwrap_or(60.0),
             cap_slow: !matches!(p.get("cap_slow"), Some(Value::Bool(false))),
             behind_slow: is_true(p.get("behind_slow")),
@@ -839,7 +843,18 @@ impl Flow {
             let g = &self.ings[j];
             let a = bus(g.agg);
             let mut held_back = false;
-            if g.loop_out && field(a, 0) > 0.0 {
+            let mut lh = g.loop_out && field(a, 0) > 0.0;
+            if let Some(lhs) = self.loop_hold_s {
+                if lh {
+                    let since = *self.mem.lh.entry(j).or_insert(tick);
+                    if tick - since > lhs * 60.0 {
+                        lh = false;
+                    }
+                } else {
+                    self.mem.lh.remove(&j);
+                }
+            }
+            if lh {
                 held_back = true;
             }
             if !held_back && over[j] && field(a, 1) > 0.0 {

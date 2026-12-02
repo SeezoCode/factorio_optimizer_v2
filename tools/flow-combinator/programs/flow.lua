@@ -291,7 +291,21 @@ return function(ctx)
   for _, g in pairs(p.ings) do
     local held_back = false
     local a = bus(g.agg)
-    if g.loop_out and field(a, 0) > 0 then held_back = true end
+    -- (Held for the loop at most loop_hold_s seconds in a row, when set, until the loop's users are no longer short:
+    -- logistic's cottongut pup maker, the loop's own user, held 3 of the 4 cottongut a craft takes while its belt got
+    -- none (423 lay packed on two other belts), so the cottongut seeds for the pack's sarcorus, outside the loop, stood
+    -- held from hour 5 and the pack stopped at hour 7 (the model, seed 25). params.loop_hold_s.)
+    local lh = g.loop_out and field(a, 0) > 0
+    if p.loop_hold_s then
+      mem.lh = mem.lh or {}
+      if lh then
+        mem.lh[g.k] = mem.lh[g.k] or tick
+        if tick - mem.lh[g.k] > p.loop_hold_s * 60 then lh = false end
+      else
+        mem.lh[g.k] = nil
+      end
+    end
+    if lh then held_back = true end
     -- (Not what a full maker pushes to it: taking that stops no one behind.)
     if not held_back and over[g.k] and field(a, 1) > 0 then
       local pushed = false
