@@ -1647,3 +1647,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   salt-solution side above plan. **Game check chem_g12u started** (13:38): chem_g12t's flags + share_strict (the
   model: 2 of 2 on the seeds that failed without it). sweep110 (py3 without loop_fluid_off, + share_strict): 33.9%
   (12, 14, 14, 14, 14, 15, 15, 6, 5: alive to hour 9, was 26.1 with it); with ahead 3 running.
+- 13:42 UTC, sweep110 py3 without loop_fluid_off + ahead 3: 25.3% (13, 18, 20, 17, 12, then dead at hour 5): not for py3.
+  py3's flow (6 h, the mix without loop_fluid_off + share_strict): acrylic 54% of plan, natural gas made at 66%,
+  acetone 55% (propene-to-acetone 49%), methyl-acrylate 52% on **methanol: made at 52% of plan (methanol from syngas
+  50%, short of its items 79% of the time) while refsyngas-from-meth took 437% of its plan** (38.3/s of 8.8): its cell
+  fills for acidgas, a by-product of it, which the two sulfuric acid plants (75/s each, mostly from acid-gas-fawogae)
+  wait for. The rate cap gives way to a fill; the by-product fill_cap was not in py3's mix. sweep112: + fill_cap 1.5,
+  + fill_cap 2.
