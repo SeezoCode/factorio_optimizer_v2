@@ -1514,3 +1514,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   1.1). Logistic's full mix on logi_cx, seed 1: **68.2%** (was a pass). sweep85: chem_g12s with the rule
   `ahead` 2 and 3 (a working machine asks while it holds under that many crafts' worth); sweep86: the model on
   logi_g12i's and py2_g12d's own exports, to set against those games when they end.
+- 04:07 UTC, sweep83 (logistic full mix, logi_cx, corrected): seed 2 67.6%, **0 of 2** (68.2, 67.6). sweep85 chem_g12s
+  `ahead` 2: **76.6%** (6, 5, 1, 0, 4, 6, 7, 6, 6, 6, 5, 5: near plan from hour 5, a dip in hours 3-4; base 59.8).
+  sweep86, the model on the running checks' own exports: logi_g12i 76.5% (6, 8, 7, 8, 4, 4, 2, 1, 3, 5, 5, 7; the game
+  so far 10, 10, 7 in hours 1-3: ahead of the model), py2_g12d 48.7% (6, 6, 6, 5, 4, 1, then none; the game 5, 6, ~3).
+  New tools/factorio-verify/live.py (RCON queries into a running check, queries in live/).
