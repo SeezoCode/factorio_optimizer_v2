@@ -1555,3 +1555,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the measured hours, and at target_cap 1.1 the rest could bring 55 of the 58 a pass needs. **Game check logi_g12j
   started** (06:55): the same layout and flags under the fixed rules (simik-lead's bio-ore at 0.65). Its export is the
   model's next logistic baseline.
+- 07:25 UTC, sweep93 py2_g12e seed 2: PASS 100.0% (2 of 2). sweep92 py3_cx every help, corrected odds: 23.7% (dies at
+  hour 8 as before: the transmutation loop, not the odds); py3 stays parked. Games: chem_g12t 16 by hour 2.5 (plan
+  ~15), py2_g12e 5 by 1.7, logi_g12j 4 by 0.4.
