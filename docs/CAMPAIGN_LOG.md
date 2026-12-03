@@ -1597,3 +1597,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (chem_g12t, py2_g12e, logi_g12j/k) were right all along (0 changes). The model's new --seed-stop=S runs an L1s
   export as L1c. sweep102: py2_g12e's export (fixed rules) without starters, base and share_strict. sweep99 stopped
   (ssah3 51.2% on the bad patch).
+- 10:27 UTC, **sweep102, py2 L1c (no starters) on py2_g12e's export (right odds, fixed rules), seed 1: 70.8%** (7, 4, 5, 4,
+  5, 4, 4, 4, then none: dies at hour 9, was 6 on the bad patch); with share_strict 65.9% (dies at hour 9 too). The
+  moondrop loop is not it any more; the model's chain at each hour (py2_l1c_chain, 10.5 h) is next, then sweep103
+  (chem L1c + share_strict) and sweep104 (py3 on the repaired export).
