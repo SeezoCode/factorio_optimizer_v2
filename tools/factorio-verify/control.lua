@@ -1618,7 +1618,16 @@ local function start(params)
               for _, pr in pairs(r.products) do
                 if pr.type == "item" and (its[pr.name] or its["*"]) and (use_rate[pr.name] or {})[net] then
                   local amt = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr)
-                  supply[pr.name] = supply[pr.name] or {}; supply[pr.name][u] = fl.crafts * amt
+                  local sup = fl.crafts * amt
+                  -- (With share_hands: less what it hands straight to machines beside it; see the share groups.)
+                  if (C.settings or {}).share_hands then
+                    for hu in pairs((run.hands or {})[u] or {}) do
+                      local hm = by_unit[hu]
+                      sup = sup - ((((hm and hm.flow) or {}).take or {})[pr.name] or 0)
+                    end
+                    sup = math.max(sup, 0)
+                  end
+                  supply[pr.name] = supply[pr.name] or {}; supply[pr.name][u] = sup
                   reach[pr.name] = reach[pr.name] or {}; reach[pr.name][u] = reach[pr.name][u] or {}; reach[pr.name][u][net] = true
                 end
               end
@@ -2061,7 +2070,24 @@ local function start(params)
                     total = total + rate
                   end
                 end
-                if #group >= 2 and total > 0 then
+                -- (share_hands, when set: what it hands straight to machines beside it is a share too. Chem's optical
+                -- fibre maker hands the pack its fibre and puts the rest on a belt to the advanced-circuit maker (17% of
+                -- its plan); counted among belts alone that belt's share was 100%, it took half the fibre, and 300
+                -- fibres lay on it while the pack stood short.)
+                local hand_rate, hand_amt = 0, 0
+                if S.share_hands then
+                  for hu in pairs((run.hands or {})[e.unit_number] or {}) do
+                    local hm = by_unit[hu]
+                    hand_rate = hand_rate + ((((hm and hm.flow) or {}).take or {})[item] or 0)
+                  end
+                  for _, pr in pairs(r.products) do
+                    if pr.name == item then hand_amt = hand_amt + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr) end
+                  end
+                  if hand_amt <= 0 then hand_rate = 0 end
+                end
+                if (#group >= 2 or (#group >= 1 and hand_rate > 0)) and total + hand_rate > 0 then
+                  total = total + hand_rate
+                  if hand_rate > 0 then q.hshare = hand_rate / total; q.hamt = hand_amt end
                   for _, gi in pairs(group) do
                     local o = gi.o
                     local ok, err = pcall(function()

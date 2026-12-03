@@ -138,6 +138,9 @@ struct Prod {
     burnt: bool,
     outs: Vec<Out>,
     hands: Vec<GK>,
+    /// share_hands: the share of what it hands straight to machines beside it, and the amount a craft gives
+    hshare: Option<f64>,
+    hamt: f64,
     rout: u32,
     /// The share state's key: products with one key share it (mem.sh[q.k]).
     shk: u32,
@@ -210,6 +213,7 @@ pub struct Flow {
     loop_fluid_off: bool,
     loop_route: bool,
     share_strict: bool,
+    share_hands: bool,
     relief_keep: bool,
     relief_keep_catalyst: bool,
     ings: Vec<Ing>,
@@ -364,6 +368,8 @@ impl Flow {
                 burnt: truthy(q.get("burnt")),
                 outs,
                 hands,
+                hshare: num(q.get("hshare")),
+                hamt: num(q.get("hamt")).unwrap_or(1.0),
                 rout,
                 shk,
                 k,
@@ -435,6 +441,7 @@ impl Flow {
             loop_fluid_off: is_true(p.get("loop_fluid_off")),
             loop_route: is_true(p.get("loop_route")),
             share_strict: is_true(p.get("share_strict")),
+            share_hands: is_true(p.get("share_hands")),
             relief_keep: is_true(p.get("relief_keep")),
             relief_keep_catalyst: is_true(p.get("relief_keep_catalyst")),
             ings,
@@ -909,7 +916,9 @@ impl Flow {
         for qi in 0..self.prods.len() {
             let q = &self.prods[qi];
             let grp: Vec<usize> = (0..q.outs.len()).filter(|&i| q.outs[i].share.is_some() && q.outs[i].cnt.is_some()).collect();
-            if grp.len() >= 2 {
+            // (params.share_hands: what it hands straight to machines beside it is a member too; see flow.lua)
+            let hs = self.share_hands && q.hshare.map(|x| x > 0.0).unwrap_or(false);
+            if grp.len() >= 2 || (hs && !grp.is_empty()) {
                 let st = self.mem.sh.entry(q.shk).or_default();
                 let mut d = 0.0;
                 let mut xs: Vec<(usize, f64)> = vec![];
@@ -920,6 +929,23 @@ impl Flow {
                     xs.push((i, c));
                 }
                 let (mut wait_behind_free, mut behind_free, mut wait_free) = (false, false, false);
+                if hs {
+                    let hst = st.entry(0).or_insert(ShareSt { seen: crafts, bal: 0.0, moved: tick, held: None });
+                    let made = (crafts - hst.seen) * q.hamt;
+                    hst.seen = crafts;
+                    hst.bal = (hst.bal + q.hshare.unwrap() * made - (made - d)).min(64.0);
+                    d = made;
+                    let hwait = q.hands.iter().any(|c| field(bus(Some(*c)), 0) > 0.0);
+                    if hwait {
+                        wait_free = true;
+                        if hst.bal > 0.0 {
+                            wait_behind_free = true;
+                        }
+                    }
+                    if hst.bal > 0.0 {
+                        behind_free = true;
+                    }
+                }
                 let mut flags: Vec<(bool, bool, bool)> = vec![];
                 for &(i, c) in xs.iter() {
                     let o = &q.outs[i];

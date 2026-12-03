@@ -1725,3 +1725,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   read 1.1's item fuel_category (2.0 has fuel_categories, a list), so no export had the categories. Fixed: the
   exporter writes fuel_categories; the model's fuel slot takes only fuels of the burner's categories;
   tools/flow-sim/add_fuel_cats.py patches older exports (done for chem_g12u/v, logi_g12k, py2_g12e).
+- 21:30 UTC, the model with fuel categories: chem L1c **36.6%** (packs 7, 6, 4, 4, 2, 3, 6, 2, then none). Hours 3-7: the
+  pack short of optical fibre while the fibre maker ran at 134% of plan: it hands the pack its fibre directly and puts
+  the rest on a belt to the advanced-circuit maker, 17% of its plan; the belt shares counted belts only, so that belt's
+  share was 100% (the other belt, an exit, 0%), it took half the fibre and held 300 fibres (30 packs' worth) by hour 7.
+  New opt-in rule **share_hands** (builder, flow.lua, the model's native program): a maker's direct handover is a member
+  of its output shares (q.hshare = the takers' planned intake / its planned output; belt shares shrink to match; the
+  plan-share flow subtracts it from what the belts get). tools/flow-sim/add_share_hands.py patches older exports (only
+  products that had a share group). From hour 9: tpa <- manure bacteria <- fish hydrolysate <- fish (the fish loop).
+  The **py2 re-plan's layout** (py-science-pack-2_nb, 580x661, 437 machines) is built: game check **py2_nb1** (L1c:
+  --seed-stop 7200, py2_g12e's rule set, started 21:31 UTC, ends ~09:30 UTC 12-04).

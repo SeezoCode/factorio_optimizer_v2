@@ -352,7 +352,11 @@ return function(ctx)
   for _, q in pairs(p.prods) do
     local grp = {}
     for i, o in pairs(q.outs) do if o.share and o.cnt then grp[#grp + 1] = { i = i, o = o } end end
-    if #grp >= 2 then
+    -- (params.share_hands: what the machine hands straight to machines beside it is a member too, its share q.hshare:
+    -- all it made, less what the belts carried, went by hand or still waits in it. Chem's optical fibre maker gave
+    -- half its fibre to a belt planned for 17% of it while the pack it hands to stood short.)
+    local hs = p.share_hands == true and q.hshare and q.hshare > 0
+    if #grp >= 2 or (hs and #grp >= 1) then
       local st = mem.sh[q.k] or {}
       mem.sh[q.k] = st
       local d = 0
@@ -364,6 +368,18 @@ return function(ctx)
         d = d + (x.c - s.seen)
       end
       local wait_behind_free, behind_free, wait_free = false, false, false
+      if hs then
+        local hst = st.hand
+        if not hst then hst = { cr = crafts, bal = 0 }; st.hand = hst end
+        local made = (crafts - hst.cr) * (q.hamt or 1)
+        hst.cr = crafts
+        hst.bal = math.min(hst.bal + q.hshare * made - (made - d), 64)
+        d = made
+        local hwait = false
+        for _, c in pairs(q.hands or {}) do if field(bus(c), 0) > 0 then hwait = true end end
+        if hwait then wait_free = true; if hst.bal > 0 then wait_behind_free = true end end
+        if hst.bal > 0 then behind_free = true end
+      end
       for _, x in pairs(grp) do
         local s = x.s
         if x.c ~= s.seen then s.moved = tick end
