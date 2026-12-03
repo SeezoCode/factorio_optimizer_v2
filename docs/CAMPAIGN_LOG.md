@@ -1558,3 +1558,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 07:25 UTC, sweep93 py2_g12e seed 2: PASS 100.0% (2 of 2). sweep92 py3_cx every help, corrected odds: 23.7% (dies at
   hour 8 as before: the transmutation loop, not the odds); py3 stays parked. Games: chem_g12t 16 by hour 2.5 (plan
   ~15), py2_g12e 5 by 1.7, logi_g12j 4 by 0.4.
+- 07:58 UTC, sweep92 py3 ahead 3: 20.4% (dies at hour 6). sweep94, the model on logi_g12j's export (fixed rules):
+  **0 of 2** (68.5, 52.0%). Its chain from hour 6 (trace, seed 1): pack <- battery-mk01 <- nas-battery <- pbsb-alloy
+  <- simik-lead <- bio-ore <- advanced-substrate <- tbp <- pyridine <- acetaldehyde <- tio2, every step waiting on
+  the next (7 pack crafts in the last 2 of 9 hours, plan 12.2). Logistic keeps its L1c game pass (logi_g12g); the
+  bio-ore chain's flow report queued (sweep95, chem_g12t seeds 3-4, first).
