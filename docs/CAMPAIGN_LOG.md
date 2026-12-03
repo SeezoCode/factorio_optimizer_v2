@@ -1537,3 +1537,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   under plan and slowing as the corrected model has it, death at hour 6). **Game check py2_g12e started** (05:30):
   py2_g12d's layout and flags with --seed-through (level L1s by circuit) and ahead=3. A pass moves py2's fairest
   pass from L2s (factory-flow mod) to L1s (circuit). logi_g12i: 41 by hour 5.5 (plan ~34); chem_g12t: 8 by 1.1.
+- 05:54 UTC, sweep88 py2_g12d ahead 3 without starters: 51.2% (dies at hour 7). sweep89 (logi_g12i's export, corrected):
+  ahead 3 68.6% (base 76.5: not for logistic); starters all along 100.0% at the port but FAIL kept-on (5, 1, 8 in
+  the last 3 hours, 14 of 14.7). Logistic keeps its L1c game pass (logi_g12g); logi_g12i is its repeat. sweep91: py2
+  L1c (no starters) with ahead 3 + loop_keep 4 or 8 + loop_keep_first, for the moondrop seed loop.
