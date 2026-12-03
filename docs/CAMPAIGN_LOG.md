@@ -1571,3 +1571,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   capacity. Logistic's dip (flow report, logi_g12j's export, 7 h): bio-ore's chain runs at 121-328% of plan but in
   bursts (idle 51-55%); nas-battery makes battery-mk01 at 148% of plan, the pack takes 85%: an electronic-circuit-2
   maker shares the batteries (1 a craft; 7% of them planned). Its flow queued.
+- 08:58 UTC, logistic's battery leak (logi_g12j's export, 7 h): nas-battery makes 0.0081/s, the pack and the
+  electronic-circuit-2 maker take 0.0054/s. The battery maker's plan shares are 97% to the pack's belt and 3% to the
+  circuit maker's, a dead end past a 30-tile underground (room for a couple of hundred batteries); in the game it held
+  45 by hour 2.4. The share rule let a belt ahead of its share take whenever no other belt was free (the pack's backed
+  up). New opt-in **share_strict** (flow.lua and the Rust port): a belt nobody waits on, ahead of its share, is held
+  even then (belts to a port only keep the old rule). Also seen: electronic-circuit-2 at 673% of plan for the
+  programmable-speaker maker at 727% (speakers lost at the mukmoux renderers, 0.99 a craft now). sweep96: logi_g12j
+  share_strict, seeds 1-2. logi_g12j (game) 20 by hour 2.4.

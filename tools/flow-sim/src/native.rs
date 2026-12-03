@@ -206,6 +206,7 @@ pub struct Flow {
     loop_out_one: bool,
     loop_fluid_off: bool,
     loop_route: bool,
+    share_strict: bool,
     relief_keep: bool,
     relief_keep_catalyst: bool,
     ings: Vec<Ing>,
@@ -428,6 +429,7 @@ impl Flow {
             loop_out_one: is_true(p.get("loop_out_one")),
             loop_fluid_off: is_true(p.get("loop_fluid_off")),
             loop_route: is_true(p.get("loop_route")),
+            share_strict: is_true(p.get("share_strict")),
             relief_keep: is_true(p.get("relief_keep")),
             relief_keep_catalyst: is_true(p.get("relief_keep_catalyst")),
             ings,
@@ -928,7 +930,10 @@ impl Flow {
                 }
                 for (n, &(i, _)) in xs.iter().enumerate() {
                     let (wait, _bh, ah) = flags[n];
-                    let h = if wait { ah && wait_behind_free } else { wait_free || (ah && behind_free) };
+                    // (params.share_strict: a belt nobody waits on, ahead of its share, held even with no other
+                    // belt free; belts to a port only keep the old rule. See flow.lua.)
+                    let strict = self.share_strict && q.outs[i].ch.is_some();
+                    let h = if wait { ah && wait_behind_free } else { wait_free || (ah && (behind_free || strict)) };
                     st.get_mut(&(i + 1)).unwrap().held = Some(h);
                     sh_index.push((qi, i));
                     share_hold.push(Some(h));

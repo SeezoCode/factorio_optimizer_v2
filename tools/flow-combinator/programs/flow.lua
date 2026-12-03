@@ -372,7 +372,13 @@ return function(ctx)
       end
       for _, x in pairs(grp) do
         local h
-        if x.wait then h = x.ahead and wait_behind_free else h = wait_free or (x.ahead and behind_free) end
+        -- (Strict, when set: a belt nobody waits on that is ahead of its share is held even while no other belt is
+        -- free to take: the product stays in the maker. Logistic's battery maker gave its 3% belt (to an
+        -- electronic-circuit maker, past a 30-tile underground) 0.0027 batteries/s whenever the pack's belt stood
+        -- backed up; that belt held 45 batteries by hour 2.4 and the pack ran short of them from hour 5.
+        -- Belts to a port only (no channel) keep the old rule. params.share_strict.)
+        local strict = p.share_strict == true and x.o.ch ~= nil
+        if x.wait then h = x.ahead and wait_behind_free else h = wait_free or (x.ahead and (behind_free or strict)) end
         share_hold[x.o] = h
         x.s.held = h
       end
