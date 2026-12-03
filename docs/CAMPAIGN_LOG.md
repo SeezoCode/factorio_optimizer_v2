@@ -1665,3 +1665,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   on, asked or not (its belt backing up stops it); it reads params.util, the planned share, which the builder now
   writes (control.lua) and tools/flow-sim/add_util.py adds to older exports. sweep114: py3 (fill_cap 2 mix) +
   busy_free 0.9, 0.8.
+- 15:12 UTC, sweep114, py3 (fill_cap 2 mix) + busy_free: 0.9 **47.8%** (13-16 crafts an hour, alive to hour 11; was 45.7),
+  0.8 37.2%. py3 holds at about 14 of the plan's 24.5 an hour whatever the rule: a 5 h diagnosis (busy_free 0.9) next.
