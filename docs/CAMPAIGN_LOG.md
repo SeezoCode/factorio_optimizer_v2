@@ -1758,3 +1758,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (max) but the mean intake; in a rebalanced plan whose machines of one recipe differ (chem's two fish breeders,
   0.0042 and 0.0293 crafts/s) both are told 0.0293, 175% of their real total, and so stand "behind" all along. Logistic
   and py2 passed with it; noted, not changed mid-campaign.
+- 22:41 UTC, chem L1c in the model with the mean crafts (fix_crafts_mean.py on a copy of chem_g12v's export): 34.3%,
+  the fish loop dead at hour 6.5 (seed 1; the noise between single runs is large: rate_cap 1.2 + quota_factor 1.2
+  gave 24.5%). The fish food goes elsewhere too: xyhiphoe-cub-1-acetone, planned at 0.36 crafts an hour, took fish
+  food at 26 times its plan to fill acetone (its by-product, 150 a craft) for acetone users behind; chem's rules set
+  no fill_cap, so a by-product's fill is not capped. The renderer is asked for bones (72% of its runs: bone fat,
+  bonemeal and fish food). Next: fill_cap 2. Meanwhile the free core forecasts py2_nb1 (L1c) in the model.
