@@ -1740,3 +1740,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (fish-hydrolysate-cooling short fish, so manure bacteria, tpa, kevlar, fibre all stop). Chem's rule set (from its L1s
   checks) has neither gain_keep nor loop_quiet, which kept py2's loops alive; next a run with recipe series to see the
   fish over time.
+- 22:10 UTC, why chem's fish loop dies at L1c (the model with recipe series, and the live chem_g12v game at hour 5
+  for comparison, crafts an hour against plan): p2s5-2 150% (model 150%), pyrite-burn 156% (157%), the fish lard
+  renderer 195% (157%), meat-to-phosphate 254% (200%), sponge iron 165%, ferrite 200%, sulfuric acid 123%, while
+  p2s5's main user (hydrogen sulfide) runs at 45%. p2s5-2 is run for its pyrite (iron oxide and acid gas users over
+  plan), eats phosphate rock past the port's plan rate, molten stainless steel goes short of it, meat-to-phosphate
+  fills, and the renderer takes fish at its rate cap (1.5 x plan + slack) for the meat. With the starters handed out
+  all along (L1s) the fish loop survives this; with them stopped at hour 2 (L1c) it is dry by hour 7.5 (breeders at
+  50-75% of plan from hour 0, fish food gone at hour 5, eggs at hour 6). The model agrees with the game on the
+  overruns, so the next tries are in the model: rate_cap 1.2 first.
