@@ -1678,3 +1678,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   99.9; every hour 4-8 crafts; ahead 3 alone: 83.8, 97.0, 84.7, 96.9; share_strict alone on seeds 1, 3: 95.6, 97.0).
   **Game check chem_g12v started** (16:09) beside chem_g12u: chem_g12u's flags + busy_free=0.9 (the builder now writes
   each cell's util). Four game checks on the four cores; model work waits for py2_g12e's end (~18:30).
+- 16:53 UTC, **py2 re-plan without the bacteria-1 loop** (py-science-pack-2_nb: m2b's job, margin 0.02, max_machines 12,
+  fluid_weight 1.5, + `forbidden_recipes: ["olechemicals-from-skin"]`, 1 thread). In py2's plan that recipe is the
+  bacteria-1 maker (0.0087/s net against resilin's 0.0083/s), so without it the planner must use the genlab recipe
+  (50 a craft, no loop); the aim is py2 at L1c. Game counts at game hour 10.8: py2_g12e 60 crafts (5.8 an hour, plan
+  4.08), logi_g12k 79 at hour 8.4 (9.2 an hour, plan 6.12).
+- 17:23 UTC, the planner at nice 19 still took a whole core (chem_g12u, chem_g12v down to 50-60%), so it is paused
+  (SIGSTOP) until py2_g12e ends; the watch resumes it then.
