@@ -232,7 +232,7 @@ As of 2026-11-30 14:30 UTC (the campaign ends 2026-12-06 19:00 UTC):
   stock, the rest rolls to the belt's end. Designer `route.last_user_below` (opt-in) puts a slow chain's biggest
   consumer last; py-science-pack-3_m3 (block 10 re-searched with it, 737 x 748, export py3_m3s) put the hot-air
   maker last, but py3 is psc-limited (stem cells from bones, chitin, mukmoux fat) and dies at hour 3 either way.
-- Designer snapshot /opt/fo/1130-1228 (`current`). Build with JAVA_HOME=/opt/jdk/jdk-25.0.5.1+2 (see Setup).
+- Designer snapshot /opt/fo/1203-1911 (`current`; 1130-1228 + the planner's first-solve limit and dual-simplex fallback, FO_LP_DUMP). Build with JAVA_HOME=/opt/jdk/jdk-25.0.5.1+2 (see Setup).
 - Log times: take them from `date -u`, not from memory (several were ahead and were corrected).
 
 As of 2026-11-30 10:40 UTC (the campaign ends 2026-12-06 19:00 UTC):

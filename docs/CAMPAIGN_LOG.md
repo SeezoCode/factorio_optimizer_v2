@@ -1689,3 +1689,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   right; 2 h warm-up + 10 h measured). 100.0% of plan at the port; 56 pack crafts measured of 40.8 planned (hours: 9, 5,
   6, 4, 7, 5, 6, 5, 5, 4); last 3 h 14 of 12.2. py2 moves L2s -> L1s (readme, PY_SCIENCE_PROGRESS). The freed core
   resumed the py2 re-plan without the bacteria-1 loop (py-science-pack-2_nb), the way to py2 L1c.
+- 19:20 UTC, **the py2 re-plan's planner stalled, and a planner fix**. The first run sat 70 CPU-minutes in its very
+  first GLOP solve (jstack: Lp.kt solveRates, MPSolver.solve), while the original py2 job's whole planner takes ~10 min
+  here. New: `FO_LP_DUMP=<file>` writes the first LP as MPS; the same LP read back in Python OR-Tools 9.15 solves in
+  0.6 s (primal or dual), so the Java model's exact numbers make the primal simplex cycle. The first solve now has a
+  2-minute limit and then the dual simplex (src/main/kotlin/plan/Lp.kt; the rounds keep their own limits; other plans
+  are unchanged, PlanTest/MarginTest/LpFileTest/ByproductsTest pass). Snapshot /opt/fo/1203-1911 is `current`.
+  The re-plan (py-science-pack-2_nb) then planned in 10 min: **381 recipes, no bacteria-1 and no resilin at all**
+  (oleochemicals from mukmoux fat and from sporopollenin; whole-machine cost 2520.8 against 2660.8), 124 recipes new
+  and 154 gone against py2_g12e's plan: a different factory, so a new layout and new checks. Its layout is solving
+  (1 thread, the core py2_g12e freed).

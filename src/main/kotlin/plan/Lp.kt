@@ -320,7 +320,20 @@ fun solveRates(data: RootData, config: RunConfiguration, tun: PlannerTuning, war
         if (item !in targets) obj.setCoefficient(v, (if (item in fluids) tun.surplusCostFluid else tun.surplusCostItem) * (if (item in mayLeave) 0.01 else 1.0))
     }
     obj.setMinimization()
-    val status = solver.solve()
+    // FO_LP_DUMP=<file>: write the first LP (MPS) before solving it, to try solver settings on it outside.
+    System.getenv("FO_LP_DUMP")?.let { java.io.File(it).writeText(solver.exportModelAsMpsFormat(false, false)) }
+    // GLOP's primal simplex can cycle on this program: Py science 2 without olechemicals-from-skin ran an hour in this
+    // solve, while the same program written out and read back solves in 0.6 s. Two minutes, then the dual simplex (the
+    // rounds below keep their own limits; the parameters go back to the defaults, so other plans stay as they were).
+    solver.setTimeLimit(120_000)
+    var status = solver.solve()
+    if (status != MPSolver.ResultStatus.OPTIMAL && status != MPSolver.ResultStatus.FEASIBLE) {
+        warn("planner: the simplex gave up on the program ($status); solving it again with the dual simplex")
+        solver.reset()
+        solver.setSolverSpecificParametersAsString("use_dual_simplex: true")
+        status = solver.solve()
+        solver.setSolverSpecificParametersAsString("use_dual_simplex: false")
+    }
     if (status != MPSolver.ResultStatus.OPTIMAL && status != MPSolver.ResultStatus.FEASIBLE) {
         val missing = targets.keys.filter { t -> choices.none { c -> c.recipe.products.any { it.name == t } } && t !in supplyAllowed }
         // What the targets need that nothing can make from what may enter: walk down from each target through
