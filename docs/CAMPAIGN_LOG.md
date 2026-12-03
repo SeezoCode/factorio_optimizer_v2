@@ -1749,3 +1749,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   all along (L1s) the fish loop survives this; with them stopped at hour 2 (L1c) it is dry by hour 7.5 (breeders at
   50-75% of plan from hour 0, fish food gone at hour 5, eggs at hour 6). The model agrees with the game on the
   overruns, so the next tries are in the model: rate_cap 1.2 first.
+- 22:22 UTC, chem L1c in the model with rate_cap 1.2 (and share_hands): **95.7% PASS** on the verdict (packs 6, 7, 5,
+  3, 10, 6, 5, 6, 6, 9, 8, 0), but the fish loop still dies at hour 10.5-11.5: the renderer at its cap (1.2 x plan +
+  3 crafts per 10 min, 125%) takes some 190 fish an hour more than the breeders (107%) make past the egg breeder's
+  share; the stock from the warm-up's starters lasts until hour 10. Fragile, not yet a game check. Next: quota_factor
+  1.2 too, then rate_cap 1.1.
+  Found on the way: tools/factory-flow/tag.py tags a recipe's machines with the largest planned crafts of its machines
+  (max) but the mean intake; in a rebalanced plan whose machines of one recipe differ (chem's two fish breeders,
+  0.0042 and 0.0293 crafts/s) both are told 0.0293, 175% of their real total, and so stand "behind" all along. Logistic
+  and py2 passed with it; noted, not changed mid-campaign.
