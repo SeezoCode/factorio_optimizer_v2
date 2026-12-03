@@ -1777,3 +1777,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   Chem L1c with fill_cap 2 (and the mean crafts): **71.7%** (from 34.3%; packs 7, 8, 8, 3, 5, 5, 6, 5, 6, 3, 0, 0):
   the fish loop now lasts to hour 9.5; the renderer still at 130-157% of plan, for bones and skin. Next: fill_cap 2
   with rate_cap 1.2.
+- 23:35 UTC, the model: py2_nb1 with the loop hold unlimited (loop_hold_s 1e7) 19.7%, with the caps too 22.5%. The
+  fish are not used up but out of reach: at hour 3.5, 688 fish lie on belts and 300 eggs, while the egg breeder holds
+  7 of the 12 it needs and both breeders no eggs. The breeder's fish pass the egg breeder on a belt that runs some 150
+  tiles on to the two zipir-egg makers, where 478 lie packed (not yet backed up to the egg breeder: its belt is empty
+  on both lanes); the eggs leave the breeder's block by a loader. In the warm-up the starters feed the loop's users
+  directly, so the belt-borne fish all go on into that buffer; when they stop at hour 2 the loop starves upstream of
+  its own fish. Next: a longer warm-up (3 h, 4 h; starters still only in the warm-up, 10 h measured), to see if the
+  loop holds once its belts are full.
+  Chem L1c with fill_cap 2 and rate_cap 1.2 (mean crafts): **82.2%** (packs 6, 7, 7, 6, 2, 8, 5, 5, 6, 6, 4, 0); the
+  fish loop now holds to the end; the pack stops at hour 11 on cobalt extract (cyanic acid, ammonia) and petri dishes.
