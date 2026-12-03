@@ -148,6 +148,37 @@ fn main() {
             eprintln!("kit-through: the carrier kit through the run");
         }
     }
+    // (--tank neutron=25000,...: model experiment, a storage tank of that capacity on each pipe segment of the fluid)
+    if let Some(i) = args.iter().position(|a| a == "--tank") {
+        for kv in args.get(i + 1).cloned().unwrap_or_default().split(',') {
+            let Some((name, cap)) = kv.split_once('=') else { continue };
+            let cap: f64 = cap.parse().expect("--tank fluid=capacity");
+            let sig = w.sig.fluid(name);
+            let mut segs: Vec<usize> = (0..w.segments.len()).filter(|&k| w.segments[k].fluid == Some(sig)).collect();
+            for m in w.machines.iter() {
+                for b in m.boxes.iter() {
+                    if b.filter == Some(sig) || b.fluid == Some(sig) {
+                        if let Some(k) = b.member {
+                            segs.push(k);
+                        }
+                        for l in b.links.iter() {
+                            if let world::FLink::Segment(k) = l {
+                                segs.push(*k);
+                            }
+                        }
+                    }
+                }
+            }
+            segs.sort();
+            segs.dedup();
+            for &k in segs.iter() {
+                w.segments[k].cap += cap;
+            }
+            if !quiet {
+                eprintln!("tank: {} on {} {} segments", cap, segs.len(), name);
+            }
+        }
+    }
     if args.iter().any(|a| a == "--loop-belts") {
         let k = w.belts.loop_dead_ends();
         if !quiet {
