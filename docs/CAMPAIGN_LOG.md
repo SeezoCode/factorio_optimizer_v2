@@ -1616,3 +1616,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 10:48 UTC, sweep103, chem L1c (chem_g12t's export, --seed-stop=7200) + share_strict, seed 1: **31.4%** (6, 8, 3, 5, 3, 0,
   5, 1, then none): chem without starters is far off (with them, share_strict passed 2 of 2). sweep106 (py2 L1c,
   bacteria keep) running.
+- 11:29 UTC, sweep106, py2 L1c on py2_g12e's export with the bacteria keep (loop_fluid_off, loop_keep 2, loop_keep_first):
+  **0 of 2** (70.8, 80.6%: dead at hours 7, 8); + share_strict 0 of 2 (70.8, 58.5%). Not enough on the right odds. An
+  8 h run of the keep with the chain each hour and the bacteria-1 flow report (makers, users against plan) is next.
