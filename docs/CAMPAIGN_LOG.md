@@ -1632,3 +1632,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   sweep108 every help (starters + kit all along, the full mix) 25.7% (was 23.7 on the bad patch), + share_strict 26.1%.
   Alive py3 makes 11-14 crafts an hour of the plan's 24.5 (3 packs a craft), then dies at hours 7-8: half its plan
   from the start. A 9 h chain at each hour (every help) is next.
+- 12:50 UTC, py3's chain each hour (py3_cx, every help, 9 h, seed 1): the pack waits on **acrylic** in hours 1-7 (its
+  distiller planned at 13% of its speed): on natural gas (the moss farm unrefining it at 55%), acetone (xyhiphoe cubs
+  short of fish food; propene-to-acetone short of chromite sand from rich dust), methyl-acrylate (methanol, nickel
+  plate, copper plate), and in hours 3, 5, 6, 7 **held off by loop_fluid_off for sulfuric acid** (acrylic and
+  methyl-acrylate are users outside the acid's loop). Hour 8: mechanical-parts-02 <- controler-mk02 <- the nexelit
+  battery loop (recharge) <- zinc acetate <- zinc plate. sweep110: the mix without loop_fluid_off, + share_strict,
+  with and without ahead 3.
