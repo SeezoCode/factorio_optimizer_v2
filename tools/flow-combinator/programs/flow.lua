@@ -217,6 +217,11 @@ return function(ctx)
     local made, span = made_since(kwin)
     if made < p.crafts * span then wanted = true; why = "free keep" end
   end
+  -- (A machine planned at busy_free of its speed or more keeps on, asked or not, when set: its belt backing up is what
+  -- stops it. py3's methanol from syngas takes copper plate from two furnaces some 350 tiles off, planned at 97% of
+  -- their speed; they ran only while it stood short, its plates a minute's belt away, and made 44% of their plan, the
+  -- methanol 43%, acrylic and the pack about half. params.busy_free; params.util, the planned share of its speed.)
+  if not wanted and p.busy_free and p.busy_free > 0 and p.util and p.util >= p.busy_free then wanted = true; why = "busy" end
   -- Rate cap: no faster than rate_cap times its plan over ten minutes (plus slack crafts), unless a user behind its
   -- own plan waits for it (fill).
   if for_behind then mem.fb = tick end

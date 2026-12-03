@@ -1656,3 +1656,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   + fill_cap 2.
 - 14:20 UTC, **sweep112, py3 + fill_cap: 45.3% (1.5), 45.7% (2)** (was 33.9): 11-15 crafts an hour, a dip at hours 8-9,
   then 12-17 an hour to the end (alive). Still about half the plan's 24.5. The flow again with fill_cap 2 is next.
+- 14:33 UTC, py3's flow with fill_cap 2 (6 h): refsyngas-from-meth down to 206% of plan (cap 45% of its runs); methanol
+  from syngas still 43% of plan, short of copper plate 69% of the time. Its plates come from two furnaces (cells
+  127901, 127904; their own channel) some 350 tiles off, **planned at 97% of their speed**: they run only while the
+  methanol maker stands short, their plates a minute's belt away, and made 44% of plan (idle 58% of their runs).
+  52 of py3's machines are planned at 80% of their speed or more (plates, glass, sulfuric acid, nitrogen, coal
+  dust). **New opt-in busy_free** (flow.lua, native.rs): a machine planned at that share of its speed or more keeps
+  on, asked or not (its belt backing up stops it); it reads params.util, the planned share, which the builder now
+  writes (control.lua) and tools/flow-sim/add_util.py adds to older exports. sweep114: py3 (fill_cap 2 mix) +
+  busy_free 0.9, 0.8.

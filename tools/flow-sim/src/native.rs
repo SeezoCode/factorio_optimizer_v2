@@ -78,6 +78,7 @@ pub enum Why {
     Push(u16),
     Gain(u16),
     FreeKeep,
+    Busy,
     Cap,
     ByCap,
     LoopOutCap,
@@ -175,6 +176,8 @@ pub struct Flow {
     stock: Option<f64>,
     ahead: Option<f64>,
     rate_cap: Option<f64>,
+    busy_free: Option<f64>,
+    util: Option<f64>,
     slack: f64,
     fill: bool,
     quota_factor: Option<f64>,
@@ -398,6 +401,8 @@ impl Flow {
             stock: num(p.get("stock")),
             ahead: num(p.get("ahead")),
             rate_cap: num(p.get("rate_cap")),
+            busy_free: num(p.get("busy_free")),
+            util: num(p.get("util")),
             slack: num(p.get("slack")).unwrap_or(3.0),
             fill: truthy(p.get("fill")),
             quota_factor: num(p.get("quota_factor")),
@@ -457,6 +462,7 @@ impl Flow {
             Why::Push(i) => format!("push {}", self.ings[i as usize].k),
             Why::Gain(i) => format!("gain {}", self.prods[i as usize].k),
             Why::FreeKeep => "free keep".into(),
+            Why::Busy => "busy".into(),
             Why::Cap => "cap".into(),
             Why::ByCap => "by cap".into(),
             Why::LoopOutCap => "loop-out cap".into(),
@@ -765,6 +771,15 @@ impl Flow {
             if made < cp * span {
                 wanted = true;
                 why = Some(Why::FreeKeep);
+            }
+        }
+        // (busy_free: a machine planned at that share of its speed or more keeps on, asked or not; see flow.lua)
+        if !wanted {
+            if let (Some(bf), Some(u)) = (self.busy_free, self.util) {
+                if bf > 0.0 && u >= bf {
+                    wanted = true;
+                    why = Some(Why::Busy);
+                }
             }
         }
         if for_behind {

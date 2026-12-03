@@ -2105,12 +2105,17 @@ local function start(params)
               for _, o in pairs(q.outs) do g_add(o.ch); if o.cnt then rr[#rr + 1] = o.cnt end end
               for _, c in pairs(q.hands) do g_add(c) end
             end
+            -- (Its planned share of its speed, for the opt-in busy_free rule.)
+            local util
+            if has_f and fl.crafts then
+              pcall(function() util = fl.crafts * r.energy / (e.crafting_speed * (1 + (e.productivity_bonus or 0))) end)
+            end
             local cfg = { program = "flow", count = { "red:" .. skey(FIN) }, reads = { red = rr, green = gr }, params = {
               go = skey(GO), W = skey(WK), F = "red:" .. skey(FIN), target = is_target, free = (#all == 0) or nil, none_used = none_used or nil,
               crafts = has_f and fl.crafts or nil, ings = ings, prods = prods,
               stock = S.stock or 1, ahead = S.ahead, rate_cap = S.rate_cap or 2, slack = S.slack or 3, fill = S.fill ~= false,
               quota_factor = S.quota_factor or 1.5, quota_window = S.quota_window or 1800, loop_window = S.loop_window or 1800,
-              loop_keep = S.loop_keep or 2 } }
+              loop_keep = S.loop_keep or 2, util = util } }
             -- (Any other --circuit-set setting goes to the program as it is: its opt-in rules, gain_keep=true, ...)
             for k, v in pairs(S) do if cfg.params[k] == nil then cfg.params[k] = v end end
             if not remote.call("flow-combinator", "adopt", d, cfg) then cfail("adopt", "refused") end
