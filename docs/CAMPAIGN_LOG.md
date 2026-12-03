@@ -1654,3 +1654,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   fills for acidgas, a by-product of it, which the two sulfuric acid plants (75/s each, mostly from acid-gas-fawogae)
   wait for. The rate cap gives way to a fill; the by-product fill_cap was not in py3's mix. sweep112: + fill_cap 1.5,
   + fill_cap 2.
+- 14:20 UTC, **sweep112, py3 + fill_cap: 45.3% (1.5), 45.7% (2)** (was 33.9): 11-15 crafts an hour, a dip at hours 8-9,
+  then 12-17 an hour to the end (alive). Still about half the plan's 24.5. The flow again with fill_cap 2 is next.
