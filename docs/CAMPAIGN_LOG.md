@@ -1551,3 +1551,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **sweep93, the model on the running checks' own exports (made with the fixed rules): chem_g12t seed 1 83.8%,
   seed 2 PASS 97.0%; py2_g12e seed 1 PASS 100.0%.** Games: chem_g12t 13 by hour 1.9 (plan ~12, ahead of the model),
   py2_g12e 5 by hour 1.2, logi_g12i stopped at 41 from hour 5.5 (the battery dip).
+- 06:55 UTC, **logi_g12i stopped** at game hour 6.9: 41 pack crafts, none from hour 5.5 (the battery / bio-ore dip); 21 in
+  the measured hours, and at target_cap 1.1 the rest could bring 55 of the 58 a pass needs. **Game check logi_g12j
+  started** (06:55): the same layout and flags under the fixed rules (simik-lead's bio-ore at 0.65). Its export is the
+  model's next logistic baseline.
