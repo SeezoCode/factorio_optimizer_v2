@@ -1619,3 +1619,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 11:29 UTC, sweep106, py2 L1c on py2_g12e's export with the bacteria keep (loop_fluid_off, loop_keep 2, loop_keep_first):
   **0 of 2** (70.8, 80.6%: dead at hours 7, 8); + share_strict 0 of 2 (70.8, 58.5%). Not enough on the right odds. An
   8 h run of the keep with the chain each hour and the bacteria-1 flow report (makers, users against plan) is next.
+- 11:42 UTC, **why py2's bacteria-1 loop dies at L1c (py2_g12e's export, the keep, seed 1)**: over 8 h oleochemicals from
+  skin made bacteria-1 at 35% of plan, short of it 75% of the time; resilin took 133% of its plan (4 crafts of 80). At
+  hour 4.5 (--where/--dump): **resilin, held off by its cell, holds 258 of its box's 320 bacteria-1** (a machine held
+  off still fills its fluid box from the pipe), while the loop's maker holds 7 of the 10 a craft takes and never
+  runs again. No cell rule can stop that: the loop's stock drains into the outside user's box. Fixes, none small:
+  (1) a pump before a fluid loop's outside user, on only while that user's cell is on (the designer places no pumps
+  today; the model reads pumps as valves); (2) re-plan py2 without the loop for resilin (bacteria-1 has a genlab
+  recipe from lens, nexelit, fawogae substrate, petri dishes, serine, phytoplankton; oleochemicals has 4 others).
+  py2 L1c parked on this; py2's level rides on py2_g12e (L1s, game). sweep104 (py3 on its repaired export) running.
