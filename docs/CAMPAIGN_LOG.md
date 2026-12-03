@@ -1792,3 +1792,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   10 eggs, the renderers 7 fish of their 8): it does not keep itself going in this layout once full. Next: outside
   users of the loop at their plan at most and taking only while they hold under a craft (loop_out_cap 1,
   loop_out_one). Chem L1c's best mix again on seed 2, for its spread.
+- 23:56 UTC, the model: py2_nb1 with loop_out_cap 1 + loop_out_one: **29.4%**: the outside users held to their plan
+  starve too, and the loop still runs at a third of its plan (breeders 20-32%, waiting on fish); not the way.
+  Chem L1c's best mix (share_hands, fill_cap 2, rate_cap 1.2, mean crafts) on seed 2: **85.8%** (packs 6, 8, 5, 5, 3,
+  6, 6, 7, 6, 6, 6, 0; seed 1 82.2%). Now the pack waits on tpa <- cobalt extract <- cyanic acid <- ammonia: its
+  maker at 140% of plan and still short, its users over plan (ammonium chloride 212%, microfiber 177%, rayon 151%,
+  melamine 417%: slow machines, whose cap window allows a craft over). Next: quota_factor 1.2, rate_cap 1.1.
