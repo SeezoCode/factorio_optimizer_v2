@@ -1547,3 +1547,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   started with), so bio-ore has to come from its maker, whose chain (z3-reagent <- methanol <- filtration media <-
   nanofibrils <- xyhiphoe cubs) stands short. Checks started after 03:36 get the 0.65. sweep91 py2 L1c ahead 3 +
   loop_keep 4 + loop_keep_first: 58.8% (dies at hour 9, was 7).
+- 06:54 UTC, sweep91 py2 L1c + loop_keep 8 + loop_keep_first: 61.2% (dies at hour 11): the seed loop needs its starters.
+  **sweep93, the model on the running checks' own exports (made with the fixed rules): chem_g12t seed 1 83.8%,
+  seed 2 PASS 97.0%; py2_g12e seed 1 PASS 100.0%.** Games: chem_g12t 13 by hour 1.9 (plan ~12, ahead of the model),
+  py2_g12e 5 by hour 1.2, logi_g12i stopped at 41 from hour 5.5 (the battery dip).
