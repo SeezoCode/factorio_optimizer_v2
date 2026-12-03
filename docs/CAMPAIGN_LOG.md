@@ -1529,3 +1529,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 04:47 UTC, chem_g12s in the corrected model, more of `ahead`: ahead 3 seed 2 **93.1%** (5, 7, 4, 4, 7, 5, 6, 6, 7, 7,
   8, 5); ahead 4 seed 1 **51.3%** (3, 3, 1, 3, 3, 2, 4, 2, 2, 6, 4, 5): not more-is-better (2: 76.6, 3: 92.6, 4: 51.3);
   ahead 5 dropped. ahead 3 + target_cap 1.3: 86.4% (the pack's cap is not the limit). Next: ahead 3 seeds 3, 4.
+- 05:10 UTC, chem_g12s ahead 3, seeds 3 and 4: 85.6, 92.8% (seeds 1-4: 92.6, 93.1, 85.6, 92.8, mean 91.0): the deficit
+  builds in hours 2-6, the last hours run at 7-9. chem_g12t (the game, ahead 3) made 4 by hour 0.5.
