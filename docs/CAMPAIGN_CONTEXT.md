@@ -154,7 +154,8 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g), py1 L1c, automation, military.
 - **Running** (13:40 UTC): game checks logi_g12k (logistic full mix + share_strict under the fixed rules, started 09:13, ends ~21:00 UTC; model 2 of 2), chem_g12u (chem L1s by
   circuit + ahead=3 + share_strict, started 13:38, ends ~03:00 UTC 12-04; chem_g12t without share_strict stopped
-  at hour 7.4, 74% measured, pu-238 short), py2_g12e (py2 L1s by circuit
+  at hour 7.4, 74% measured, pu-238 short), chem_g12v (the same + busy_free=0.9, started 16:09, ends ~06:30 UTC
+  12-04; the model 4 of 4 PASS, mean 98.8%), py2_g12e (py2 L1s by circuit
   + ahead=3, started 05:30, ends ~18:30 UTC; model PASS). Start scripts: scratchpad start_<solve>.sh (re-run one
   after a container restart, renaming the old verify.out). `ahead` (a working machine asks while it holds under N
   crafts' worth) is not more-is-better: chem 2: 76.6, 3: 92.6, 4: 51.3%.

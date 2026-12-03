@@ -1674,3 +1674,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   duralumin short of aluminium plate (560), solder and tinned cable short of tin plate (471), wood-seeds short of
   wood (2,223, its inserter held). py3 stays at L5: no pass in reach this campaign without layout work. The free core
   goes to chem: sweep116, chem_g12t's export (+ util) with share_strict + busy_free 0.9, seeds 1-4.
+- 16:09 UTC, **sweep116, chem_g12t's export with share_strict + busy_free 0.9: 4 of 4 PASS, mean 98.8%** (98.5, 98.7, 97.9,
+  99.9; every hour 4-8 crafts; ahead 3 alone: 83.8, 97.0, 84.7, 96.9; share_strict alone on seeds 1, 3: 95.6, 97.0).
+  **Game check chem_g12v started** (16:09) beside chem_g12u: chem_g12u's flags + busy_free=0.9 (the builder now writes
+  each cell's util). Four game checks on the four cores; model work waits for py2_g12e's end (~18:30).
