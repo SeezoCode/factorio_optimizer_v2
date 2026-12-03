@@ -1480,7 +1480,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   target_cap=1.1,rate_cap=1.5,loop_hold_s=300,catalyst_fill=true,loop_fluid_off=true,fill_cap_main=4 --loop-deep 7;
   level L1s by circuit, the carrier kit through the run as an extra). A pass moves chem's fairest pass from L5 (fed)
   to L1s. No third restart at 01:33: the two were not hourly.
-- 03:05 UTC, py3_cx with every help (12 h, seed 1), its hour-8 death: the fuel rods are made at 101% of plan, but the
+- 02:39 UTC, py3_cx with every help (12 h, seed 1), its hour-8 death: the fuel rods are made at 101% of plan, but the
   bhoddos culture burns them at about 250% of its planned fuel (it crafts at 2x plan, filling for its users), and the
   ndfeb alloy and re-magnet makers for the pack stand short of them; Pu-239 at 61% of plan; **neutrons made at 3.3x
   plan, used at 37%**: the fusion makers run in bursts, the overflow valve voids what the users' boxes cannot take,
