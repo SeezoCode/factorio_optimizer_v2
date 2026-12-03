@@ -1735,3 +1735,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   products that had a share group). From hour 9: tpa <- manure bacteria <- fish hydrolysate <- fish (the fish loop).
   The **py2 re-plan's layout** (py-science-pack-2_nb, 580x661, 437 machines) is built: game check **py2_nb1** (L1c:
   --seed-stop 7200, py2_g12e's rule set, started 21:31 UTC, ends ~09:30 UTC 12-04).
+- 21:46 UTC, the model with share_hands (chem_g12v's export patched, --set share_hands=true): chem L1c **43.0%** (from
+  36.6%; packs 7, 6, 6, 5, 7, 2, 3, 2, then none). Hours 2-4 now full of fibre; from hour 8 the fish loop is dead again
+  (fish-hydrolysate-cooling short fish, so manure bacteria, tpa, kevlar, fibre all stop). Chem's rule set (from its L1s
+  checks) has neither gain_keep nor loop_quiet, which kept py2's loops alive; next a run with recipe series to see the
+  fish over time.
