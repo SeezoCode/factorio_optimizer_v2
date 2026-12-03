@@ -1639,3 +1639,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   methyl-acrylate are users outside the acid's loop). Hour 8: mechanical-parts-02 <- controler-mk02 <- the nexelit
   battery loop (recharge) <- zinc acetate <- zinc plate. sweep110: the mix without loop_fluid_off, + share_strict,
   with and without ahead 3.
+- 13:19 UTC, **chem_g12t stopped** at game hour 7.4: 38 pack crafts, about 24.5 measured (74% of plan), 3.3 an hour in
+  hours 4.8-7.2; a pass needed 7.3 an hour from there (119% of plan) under target_cap 1.1. Live (q_inv.lua, eight
+  samples over 4 min): the pack short of nuclear-sample only, its maker (36 made) short of pu-238 throughout: the
+  1-in-100 salt-solution chain, the model's failing seeds 1 and 3 again. Note: even a chain at exactly plan gives
+  pu-238 as a Poisson count, about 61 +- 8 in the measured 10 h against the 58 a pass needs, so chem needs its
+  salt-solution side above plan. **Game check chem_g12u started** (13:38): chem_g12t's flags + share_strict (the
+  model: 2 of 2 on the seeds that failed without it). sweep110 (py3 without loop_fluid_off, + share_strict): 33.9%
+  (12, 14, 14, 14, 14, 15, 15, 6, 5: alive to hour 9, was 26.1 with it); with ahead 3 running.
