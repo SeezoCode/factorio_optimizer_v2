@@ -1488,3 +1488,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   buffer: a layout point, a tank on such a network). Tried: fill_cap_main 2: 23.7%, 1.5: 24.1%; rate_cap 2: 24.1%,
   3: 20.0% (fill_cap_main 4 and rate_cap 1.5: 26.1%). py3 stops at L5 in this campaign unless the layout changes.
   Game checks: py2_g12d, logi_g12i, chem_g12s past their first warm-up hour (5, 10 and 6 pack crafts).
+- 03:08 UTC, sweep81 (py3_cx, every help, 12 h): a 25,000 tank on the four neutron pipe segments (new flow-sim
+  --tank): 26.1%, hour for hour as without; with deuterium, helium and helium-3 tanks too 21.6%. The neutrons are
+  four separate networks, one maker each: u238-pu239 gets them only from am-243-transmutation-2, the end of the
+  plutonium/americium transmutation loop (Pu-239, 240, 241, 242, Am-243), where pu-241-transmutation stands full
+  83% of the time with Pu-241 in its output. py3 parked at L5 for this campaign: a nuclear loop like that needs its own
+  analysis. sweep82: py2_cx4 seeds 4, 13, 10, 15 (the py2 setting's four failures) with loop_fluid_off, and + fill_cap_main 4.
