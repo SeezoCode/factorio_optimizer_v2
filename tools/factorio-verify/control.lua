@@ -8,6 +8,15 @@
 -- plain stores: inputs are topped up by script every tick (what was added is what the factory took) and outputs are
 -- emptied every tick (what was removed is what the factory made). Fluid drains are emptied the same way.
 
+-- A product's chance: Factorio 2.0 gives it as independent_probability times the width of its shared_probability
+-- range (the older field, probability, where a version still has it). Lost before 2026-12-03: every export and
+-- every rule took such a product as given every craft (chem's pu-238, 1 in 100 salt-solution crafts, as 1 a craft).
+local function prob_of(p)
+  if p.probability then return p.probability end
+  local s = p.shared_probability
+  return (p.independent_probability or 1) * (s and ((s.max or 1) - (s.min or 0)) or 1)
+end
+
 local REPORT = "factorio-optimizer-verify.json"
 -- Ticks between status samples while measuring: a prime, so no machine or inserter cycle stays in step with it.
 local SAMPLE = 47
@@ -1008,7 +1017,7 @@ local function start(params)
           local prods = {}
           for _, p in pairs(r.products) do
             if p.type == "item" and (not any or allowed[p.name]) then
-              local amount = (p.amount or ((p.amount_min or 0) + (p.amount_max or 0)) / 2) * (p.probability or 1)
+              local amount = (p.amount or ((p.amount_min or 0) + (p.amount_max or 0)) / 2) * prob_of(p)
               prods[#prods + 1] = { name = p.name, limit = math.max(2, math.ceil(K * amount)) }
             end
           end
@@ -1282,7 +1291,7 @@ local function start(params)
           if p.type == "item" then
             local stack = prototypes.item[p.name] and prototypes.item[p.name].stack_size or 100
             c = { name = p.name, signal = { type = "item", name = p.name },
-              limit = math.max(1, math.min(math.ceil(relief_limit(e, r) * amount * (p.probability or p.independent_probability or 1)), stack - math.ceil(amount) + 1)), demand = {} }
+              limit = math.max(1, math.min(math.ceil(relief_limit(e, r) * amount * prob_of(p)), stack - math.ceil(amount) + 1)), demand = {} }
             for net, its in pairs(onto[e.unit_number] or {}) do
               if (its[p.name] or its["*"]) and dsig["i:" .. p.name .. ":" .. net] then c.demand[#c.demand + 1] = dsig["i:" .. p.name .. ":" .. net] end
             end
@@ -1608,7 +1617,7 @@ local function start(params)
             for net, its in pairs((run.onto or {})[u] or {}) do
               for _, pr in pairs(r.products) do
                 if pr.type == "item" and (its[pr.name] or its["*"]) and (use_rate[pr.name] or {})[net] then
-                  local amt = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
+                  local amt = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr)
                   supply[pr.name] = supply[pr.name] or {}; supply[pr.name][u] = fl.crafts * amt
                   reach[pr.name] = reach[pr.name] or {}; reach[pr.name][u] = reach[pr.name][u] or {}; reach[pr.name][u][net] = true
                 end
@@ -1834,7 +1843,7 @@ local function start(params)
               -- (given: a catalyst the recipe gives back as much of as it takes; no quota holds it.)
               local given = 0
               for _, pr in pairs(r.products) do
-                if pr.name == ing.name then given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1) end
+                if pr.name == ing.name then given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr) end
               end
               ings[#ings + 1] = { k = (ing.type == "fluid" and "fluid/" or "item/") .. ing.name, amt = ing.amount, take = take[ing.name], fuel = ing.fuel,
                 ch = ing.ch, agg = agg_of(ing.name), loop_in = loop_in[ing.name] or nil, loop_out = loop_out[ing.name] or nil, ins = {},
@@ -1973,7 +1982,7 @@ local function start(params)
               local own_in = {}
               for _, ing in pairs(r.ingredients) do own_in[ing.name] = (own_in[ing.name] or 0) + ing.amount end
               for _, pr in pairs(r.products) do
-                local a = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
+                local a = (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr)
                 local others = false
                 for u in pairs(used_by[pr.name] or {}) do if u ~= e.unit_number then others = true end end
                 -- (Whatever it was planned for: py3's maggots come from the 0.5 a craft naphtha-arqad gains, planned
@@ -2304,7 +2313,7 @@ local function start(params)
               if p.type == "item" then
                 local stack = prototypes.item[p.name] and prototypes.item[p.name].stack_size or 100
                 c = { name = p.name, signal = { type = "item", name = p.name },
-                  limit = math.max(1, math.min(math.ceil(relief_limit(e, r) * amount * (p.probability or p.independent_probability or 1)), stack - math.ceil(amount) + 1)) }
+                  limit = math.max(1, math.min(math.ceil(relief_limit(e, r) * amount * prob_of(p)), stack - math.ceil(amount) + 1)) }
                 -- (A catalyst: its output limit and one craft's worth in the input. A machine whose output stands
                 -- at a product's limit takes no more in, so its input does not fill: logistic's mukmoux renderer held
                 -- 1 speaker in and 2 out, 3 under the old limit of 4 (a full input and output), took no more caged
@@ -2313,7 +2322,7 @@ local function start(params)
                 -- out) keeps the full input's worth, its input does fill; with the lower limit py2's exits took
                 -- breeding stock, 70.8% where it made 92.8% (the model, seed 1).)
                 if own[p.name] then
-                  local net = (amount * (p.probability or 1)) - (own_amount[p.name] or 0)
+                  local net = (amount * prob_of(p)) - (own_amount[p.name] or 0)
                   if math.abs(net) < 1e-9 or run.params.exit_catalyst_all then c.limit = c.limit + (own_amount[p.name] or 1)
                   else c.limit = c.limit + relief_limit(e, r) * (own_amount[p.name] or 1) end
                   c.catalyst = true
@@ -2572,7 +2581,7 @@ local function relief_scan(run, m)
     if own[p.name] then
     elseif p.type == "item" then
       local n = out and out.get_item_count(p.name) or 0
-      local expected = amount * (p.probability or p.independent_probability or 1)
+      local expected = amount * prob_of(p)
       local limit = mult * expected
       local stack = prototypes.item[p.name] and prototypes.item[p.name].stack_size or 100
       local b = { p = p, n = n, keep = math.max(0, math.min(math.ceil(limit), stack) - math.max(1, math.ceil(amount))) }
@@ -4487,7 +4496,7 @@ local function relief(run)
             for _, ing in pairs(sc.r.ingredients) do
               if p.type == "item" and ing.type == "item" and ing.name == p.name then
                 local amount = p.amount or ((p.amount_min or 0) + (p.amount_max or 0)) / 2
-                local limit = mult * amount * (p.probability or 1)
+                local limit = mult * amount * prob_of(p)
                 local n = sc.out and sc.out.get_item_count(p.name) or 0
                 local inside = e.get_item_count(p.name) - n
                 -- (Also with a craft's worth inside: what stands at the limit in its output is then surplus. Py
@@ -5769,7 +5778,7 @@ script.on_event(defines.events.on_tick, function()
           if run.params.quota_catalyst then
             for _, pr in pairs(r.products) do
               if pr.name == ing.name then
-                given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
+                given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr)
               end
             end
           end
@@ -5825,7 +5834,7 @@ script.on_event(defines.events.on_tick, function()
             for _, p in pairs(r2.products) do
               if lbp.outside[p.name] then
                 local amt = p.amount or ((p.amount_min or 0) + (p.amount_max or 0)) / 2
-                made[p.name] = (made[p.name] or 0) + d * amt * (p.probability or 1)
+                made[p.name] = (made[p.name] or 0) + d * amt * prob_of(p)
               end
             end
             for _, ing in pairs(r2.ingredients) do
@@ -6471,7 +6480,7 @@ function flow_sim_export(path)
       end
       for _, p in pairs(r.products) do
         prods[#prods + 1] = { type = p.type, name = p.name, amount = p.amount, amount_min = p.amount_min, amount_max = p.amount_max,
-          probability = p.probability, extra_fraction = p.extra_count_fraction, temperature = p.temperature,
+          probability = prob_of(p), extra_fraction = p.extra_count_fraction, temperature = p.temperature,
           ignored_by_productivity = p.ignored_by_productivity }
         if p.type == "item" then need_item[p.name] = true end
       end

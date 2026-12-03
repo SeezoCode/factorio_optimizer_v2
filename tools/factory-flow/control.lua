@@ -22,6 +22,15 @@
 --           a machine waits (one inside the item's loop first), none while both sides or neither wait.
 -- Tested in game by tools/factorio-verify/verify.py --flow-mod (the same rules as its --flow).
 
+-- A product's chance: Factorio 2.0 gives it as independent_probability times the width of its shared_probability
+-- range (the older field, probability, where a version still has it). Lost before 2026-12-03: every export and
+-- every rule took such a product as given every craft (chem's pu-238, 1 in 100 salt-solution crafts, as 1 a craft).
+local function prob_of(p)
+  if p.probability then return p.probability end
+  local s = p.shared_probability
+  return (p.independent_probability or 1) * (s and ((s.max or 1) - (s.min or 0)) or 1)
+end
+
 local CRAFTERS = { ["assembling-machine"] = true, ["furnace"] = true }
 local BELTS = { ["transport-belt"] = true, ["underground-belt"] = true, ["splitter"] = true, ["linked-belt"] = true }
 local SHORT = {
@@ -1126,7 +1135,7 @@ local function control()
           if quota_catalyst then
             for _, pr in pairs(r.products) do
               if pr.name == ing.name then
-                given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * (pr.probability or 1)
+                given = given + (pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2) * prob_of(pr)
               end
             end
           end
@@ -1215,7 +1224,7 @@ local function control()
             for _, pr in pairs(r.products) do
               if lbm.outside[pr.name] then
                 local amt = pr.amount or ((pr.amount_min or 0) + (pr.amount_max or 0)) / 2
-                made[pr.name] = (made[pr.name] or 0) + d * amt * (pr.probability or 1)
+                made[pr.name] = (made[pr.name] or 0) + d * amt * prob_of(pr)
               end
             end
             for _, ig in pairs(r.ingredients) do
