@@ -95,6 +95,12 @@ pub fn load(path: &str, lua_dir: &str) -> World {
             if fv > 0.0 {
                 w.fuel_value.insert(id, fv);
             }
+            if let Some(Value::Array(cs)) = it.get("fuel_categories") {
+                let cs: Vec<String> = cs.iter().filter_map(|c| c.as_str().map(|x| x.to_string())).collect();
+                if !cs.is_empty() {
+                    w.fuel_cats.insert(id, cs);
+                }
+            }
             if let Some(bn) = it.get("burnt").and_then(|x| x.as_str()) {
                 let bid = sg.item(bn);
                 w.burnt_result.insert(id, bid);
@@ -230,6 +236,7 @@ pub fn load(path: &str, lua_dir: &str) -> World {
                     effectivity: fo(bu, "effectivity").unwrap_or(1.0),
                     usage: fo(e, "energy_usage").unwrap_or(0.0) * (1.0 + f(e, "consumption")).max(0.2),
                     slots: 1,
+                    cats: bu.get("categories").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|c| c.as_str().map(|x| x.to_string())).collect()).unwrap_or_default(),
                 });
                 let mut in_craft = vec![];
                 let progress = f(e, "progress");

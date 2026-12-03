@@ -1716,3 +1716,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   gave a box only its own room, never started a craft. In the game (chem_g12u, live query) the box stands at 158 of
   200 and the culture has done 38 crafts, its plan: a box inside a segment has the segment's room. Fixed in
   tools/flow-sim/src/step.rs (can_start's fluid room for a member box). Re-running chem L1c on the fixed model.
+- 20:50 UTC, the fixed model: chem L1c 27.8% (packs 7, 6, 7, 2, 2, 4, 0, 1, then none); logistic L1c (logi_g12k's
+  export, seed 1) still PASS (100.0%). Chem now stops on ash: planter box (automation pack -> nuclear sample) short of
+  ash while most ash users run at 130-310% of plan. The planter box's ash comes from one place: the burnt result of
+  the coal in the meat-to-phosphate atomizer (0.0119/s for its 0.0115/s). **Second model error**: the model put the
+  meat it works into its fuel slot and burnt it (no ash); in the game (both chem checks, live) its fuel slot holds
+  coal only. Meat is a dingrit-food fuel, the atomizer burns chemical, biomass, jerry and nuke fuels. The exporter
+  read 1.1's item fuel_category (2.0 has fuel_categories, a list), so no export had the categories. Fixed: the
+  exporter writes fuel_categories; the model's fuel slot takes only fuels of the burner's categories;
+  tools/flow-sim/add_fuel_cats.py patches older exports (done for chem_g12u/v, logi_g12k, py2_g12e).

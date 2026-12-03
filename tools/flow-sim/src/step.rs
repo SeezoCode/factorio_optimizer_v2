@@ -566,6 +566,14 @@ impl World {
     fn fuel_room(&self, mi: usize, s: Sig) -> i64 {
         let m = &self.machines[mi];
         if let Some(b) = &m.burner {
+            // (only a fuel of the burner's categories: chem's meat-to-phosphate atomizer burns coal and works meat, a
+            // dingrit-food fuel; the model put the meat in its fuel slot, burnt it, and the coal's ash, the planter
+            // box's whole supply, never came: chem without starters stood from hour 5)
+            if let Some(ic) = self.fuel_cats.get(&s) {
+                if !b.cats.is_empty() && !ic.iter().any(|c| b.cats.contains(c)) {
+                    return 0;
+                }
+            }
             if self.fuel_value.get(&s).cloned().unwrap_or(0.0) > 0.0 {
                 let have: i64 = b.fuel.values().sum();
                 return (5 - have).max(0);

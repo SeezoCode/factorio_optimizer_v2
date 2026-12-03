@@ -6507,7 +6507,9 @@ function flow_sim_export(path)
       local it = prototypes.item[n]
       if it then
         out.items[n] = { stack = it.stack_size, fuel = try(function() return it.fuel_value end) or 0, burnt = try(function() return it.burnt_result and it.burnt_result.name end),
-          category = try(function() return it.fuel_category end) }
+          -- (Factorio 2.0: fuel_categories, a list; 1.1's fuel_category is gone. A burner takes only fuels of its
+          -- categories: chem's meat-to-phosphate atomizer burns coal, not the meat it works.)
+          fuel_categories = try(function() local s = {}; for _, c in pairs(it.fuel_categories or {}) do s[#s + 1] = type(c) == "string" and c or c.name end; return s end) }
       end
     end
   end

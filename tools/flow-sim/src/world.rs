@@ -294,6 +294,8 @@ pub struct Burner {
     pub effectivity: f64,
     pub usage: f64, // J a tick at full work
     pub slots: usize,
+    /// The fuel categories it burns (empty: any)
+    pub cats: Vec<String>,
 }
 
 #[derive(Clone, Debug)]

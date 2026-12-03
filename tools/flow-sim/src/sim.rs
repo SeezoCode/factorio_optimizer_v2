@@ -47,6 +47,8 @@ pub struct World {
     pub stack: HashMap<Sig, i64>,
     pub fuel_value: HashMap<Sig, f64>,
     pub burnt_result: HashMap<Sig, Sig>,
+    /// An item's fuel categories (the export's items[].fuel_categories); a burner takes a fuel only of its own.
+    pub fuel_cats: HashMap<Sig, Vec<String>>,
     pub nets: Vec<Net>,
     pub machines: Vec<Machine>,
     pub inserters: Vec<Inserter>,
