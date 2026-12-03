@@ -151,9 +151,8 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   planner was always right (Kotlin `chance`). The model's `--seed-stop=S` runs an L1s export as L1c.
 - Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
   salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
-  (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
-- **Running** (18:10 UTC): game checks logi_g12k (logistic full mix + share_strict under the fixed rules, started 09:13,
-  ends ~20:30 UTC; 90 crafts at game hour 9.6, 9 an hour of 6.12), chem_g12u (chem L1s by circuit + ahead=3 +
+  (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g; again on the right odds + share_strict: logi_g12k, 12-03), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
+- **Running** (20:00 UTC): game checks chem_g12u (chem L1s by circuit + ahead=3 +
   share_strict, started 13:38, ends ~05:00 UTC 12-04; chem_g12t without share_strict stopped at hour 7.4, 74% measured,
   pu-238 short), chem_g12v (the same + busy_free=0.9, started 16:09, ends ~07:30 UTC 12-04; the model 4 of 4 PASS, mean
   98.8%); the py2 re-plan py-science-pack-2_nb (forbidden_recipes olechemicals-from-skin: bacteria-1 from the genlab,

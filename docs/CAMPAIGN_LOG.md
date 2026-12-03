@@ -1699,3 +1699,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (oleochemicals from mukmoux fat and from sporopollenin; whole-machine cost 2520.8 against 2660.8), 124 recipes new
   and 154 gone against py2_g12e's plan: a different factory, so a new layout and new checks. Its layout is solving
   (1 thread, the core py2_g12e freed).
+- 19:55 UTC, **logi_g12k PASS (logistic L1c again, on the right product chances)**: logi_g12j's layout, the L1c flags
+  (--seed-stop 7200) with relief_keep, fb_cap 8, target_cap 1.1, rate_cap 1.5, loop_hold_s 300, catalyst_fill and
+  share_strict. 100.0% at the port; 94 pack crafts measured of 61.2 planned (hours: 10, 9, 10, 10, 8, 8, 10, 10, 9,
+  10); last 3 h 29 of 18.4. Logistic's L1c stands on two game passes. chem_g12u at game hour 4.8: 28 crafts (4 in the
+  last 1.2 h); the pack waits on nuclear samples (pu-238 at its 1 in 100 odds: ~3,080 salt-solution crafts, 31
+  samples; salt-solution short of sb-silicate) and on optical fibre (nbfe-alloy short of iron plate while the
+  iron-oxide smelters stand full). The freed core: chem L1c in the model (chem_g12t's export, starters in the warm-up
+  only, 31.4% base), the chain each hour, to find what kills it without starters.
