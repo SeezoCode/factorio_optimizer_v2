@@ -1506,3 +1506,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   model); every model result before this needs a re-run before it counts. In the game, sb-silicate's chain runs at
   52-57% of plan (silicate-solution's maker "idle" while filtered-silicate-solution waits on it) and the second
   salt-solution plant made 15 crafts: pu-238 at about 60% of what the pack needs.
+- 03:47 UTC, the corrected model. chem_g12s's own export, 12 h, seed 1 (starters all along, its circuit settings):
+  **59.8%** (5, 7, 4, 1, 4, 2, 5, 2, 3, 4, 7, 5 an hour; it made 100% with the odds lost): the chain the game showed,
+  pack <- nuclear sample <- pu-238 <- salt-solution <- sb-silicate <- filtered-silicate-solution <- silicate-solution,
+  the last stepping in lockstep: it asks for teos and sulfuric acid only once it stands short, their makers idle while
+  it works. chem_g12s stopped at game hour 2.7 (6 pack crafts, then none: it could no longer reach 95% under target_cap
+  1.1). Logistic's full mix on logi_cx, seed 1: **68.2%** (was a pass). sweep85: chem_g12s with the rule
+  `ahead` 2 and 3 (a working machine asks while it holds under that many crafts' worth); sweep86: the model on
+  logi_g12i's and py2_g12d's own exports, to set against those games when they end.
