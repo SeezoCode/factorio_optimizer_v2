@@ -148,9 +148,11 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
 - Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
   salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g), py1 L1c, automation, military.
-- **Running**: game checks py2_g12d (py2 L1c, py2_cx4 layout, ends ~14:00-15:30 UTC) and logi_g12i (logistic full
-  mix, ends ~12:00 UTC); model sweep85 (chem `ahead` 2, 3), sweep86 (model on py2_g12d's and logi_g12i's exports,
-  to set against the games).
+- **Running** (05:30 UTC): game checks logi_g12i (logistic full mix, ends ~12:00 UTC), chem_g12t (chem L1s by
+  circuit + ahead=3, started 04:15, ends ~17:30 UTC; model 85.6-93.1% over 4 seeds), py2_g12e (py2 L1s by circuit
+  + ahead=3, started 05:30, ends ~18:30 UTC; model PASS). Start scripts: scratchpad start_<solve>.sh (re-run one
+  after a container restart, renaming the old verify.out). `ahead` (a working machine asks while it holds under N
+  crafts' worth) is not more-is-better: chem 2: 76.6, 3: 92.6, 4: 51.3%.
 - **Live game queries**: `tools/factorio-verify/live.py SOLVE QUERY.lua [--mod flow-combinator] [--set K=V]` finds a
   running check's server and runs Lua over RCON; queries in tools/factorio-verify/live/ (why.lua: every cell's
   decision, run with --mod flow-combinator; walk.lua: a machine chain behind items, --set 'ITEMS="a,b"'; trace.lua:
