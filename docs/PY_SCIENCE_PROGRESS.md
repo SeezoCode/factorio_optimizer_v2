@@ -45,6 +45,12 @@ blocked maker.
 | Chemical | model (m3 layout): dies at hour 3; a 0.0001 crafts/s melamine maker runs at up to 177x its plan on the cyanic acid and ammonia the pack's chain needs (the uncapped fill for a main product); fill_cap_main in test |
 | Py science 3 | model: lives to hour 4 (after a model fix for splitters feeding splitters); next limit the gas bladders for hot air |
 
+**Model results before 2026-12-03 03:36 UTC are optimistic.** The model exports took every product with a chance
+below 1 (Factorio 2.0's independent_probability) as given every craft: chem's pu-238, 1 in 100 salt-solution crafts,
+came every craft, so the model passed chem while the game (chem_g12s) stalled from hour 1.2 for want of nuclear
+samples. Fixed in the exporter and the circuit rules; every export in solves/ patched (tools/flow-sim/fix_probs.py).
+Game results stand as they were; model pass counts above are being re-run.
+
 ## Final report (deadline 2026-11-29 19:00 UTC)
 
 **Where it stands.** Five of the eleven sciences pass with less help than the fed run: automation and military with
