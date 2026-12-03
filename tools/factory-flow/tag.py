@@ -44,14 +44,19 @@ def planned_intake(plan):
 def purposes(plan):
     """Recipe -> (the products its machines were planned for, planned crafts per second of one machine): the main
     product, or every product the plan uses when the main one leaves as a by-product (plan.json's '#byproduct')."""
-    purpose, crafts = defaultdict(set), defaultdict(float)
+    # (The mean over its machines, as planned_intake's take: the largest, as it was, told the slower machines of a
+    # rebalanced plan the fastest one's rate; chem's two fish breeders (0.0042 and 0.0293 crafts/s) were both told
+    # 0.0293, 175% of their real total, stood behind all along and had their fish food filled at 159% of plan, which
+    # ran the fish renderer at its cap for skin and bones and drained the fish loop at L1c.)
+    purpose, tot, n = defaultdict(set), defaultdict(float), defaultdict(int)
     for m in plan.get("machines", []):
         r = base(m["recipe"])
         used = {base(k) for k in m.get("products", {}) if not k.endswith("#byproduct")}
         main = base(m.get("product", ""))
         purpose[r] |= {main} if main in used else used
-        crafts[r] = max(crafts[r], m.get("crafts", 0.0))
-    return purpose, crafts
+        tot[r] += m.get("crafts", 0.0)
+        n[r] += 1
+    return purpose, {r: tot[r] / n[r] for r in n}
 
 
 def carriers(plan):
