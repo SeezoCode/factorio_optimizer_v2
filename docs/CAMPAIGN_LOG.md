@@ -1583,3 +1583,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   10, 4, 9, 8, 6; 99.9%; without it 68.5, 52.0). **logi_g12j stopped** at hour 2.4 (20 crafts, on plan) and **game
   check logi_g12k started** (09:13): the same with share_strict. sweep97: chem_g12t share_strict seeds 1, 3 (its two
   failures); sweep98: py2_g12e share_strict. py2_g12e (game) 20 by hour 3.6 (plan ~22).
+- 09:38 UTC, **sweep97: chem_g12t with share_strict, 2 of 2 PASS on the seeds that failed without it** (seed 1 95.6%,
+  was 83.8; seed 3 97.0%, was 84.7). chem_g12t (game, without it) is on plan: 28 by hour 4.4 (plan ~27); kept
+  running. py2_g12e 23 by 4.0 (plan ~24.5); logi_g12k 5 by 0.5.
