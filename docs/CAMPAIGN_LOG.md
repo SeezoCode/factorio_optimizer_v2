@@ -1472,3 +1472,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   sweep77 again: chem_cx3 12 h seeds 2-3, all help, and the kit through the run without the extra starters (L1c +
   --carrier-kit run). Game checks ready to start: chem_g12s (circuit + --seed-through + --carrier-kit run: level L1s)
   and chem_g12k (L1c's fair set + --carrier-kit run), from chem_cx3's layout.
+- 01:36 UTC, **sweep77 (chem_cx3 12 h): every help (chem's rules + starters and the carrier kit through the run) PASS,
+  PASS** (seeds 2-3, 5-9 pack crafts every hour; 3 of 3 with sweep76's seed 1); the kit through the run without the
+  starters 28.6, 40.6%. sweep78 seed 1: the starters without the kit 71.6% (dead in hour 11): chem needs both.
+  **Game check chem_g12s started 00:37** (chem_cx3's layout; --prime-all --carrier-kit run --seed-through --real-voids
+  --relief --relief-exits --exit-catalyst --exit-catalyst-all --circuit --circuit-set relief_keep=true,fb_cap=8,
+  target_cap=1.1,rate_cap=1.5,loop_hold_s=300,catalyst_fill=true,loop_fluid_off=true,fill_cap_main=4 --loop-deep 7;
+  level L1s by circuit, the carrier kit through the run as an extra). A pass moves chem's fairest pass from L5 (fed)
+  to L1s. No third restart at 01:33: the two were not hourly.
