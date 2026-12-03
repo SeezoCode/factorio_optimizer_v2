@@ -58,7 +58,11 @@ def main():
     port, pw = find_server(a.solve)
     r = Rcon(port, pw)
     prefix = "/silent-command " + (f"__{a.mod}__ " if a.mod else "")
-    print(r.command(prefix + lua))
+    out = r.command(prefix + lua)
+    if not out.strip():
+        # (A server sometimes answers a new connection's first command with nothing: ask again.)
+        out = r.command(prefix + lua)
+    print(out)
 
 
 if __name__ == "__main__":
