@@ -1526,3 +1526,6 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   The corrected model's py2 death (py2_g12d's export, hour 6): the moondrop seed loop (moondrop-seeds-mk02 gives its
   own seeds at 0.5 a craft, taken as 1 before) runs down once the starters stop at hour 2; sweep88 (py2: starters all
   along, ahead 3, both), sweep89 (logistic: ahead 3, starters all along) queued.
+- 04:47 UTC, chem_g12s in the corrected model, more of `ahead`: ahead 3 seed 2 **93.1%** (5, 7, 4, 4, 7, 5, 6, 6, 7, 7,
+  8, 5); ahead 4 seed 1 **51.3%** (3, 3, 1, 3, 3, 2, 4, 2, 2, 6, 4, 5): not more-is-better (2: 76.6, 3: 92.6, 4: 51.3);
+  ahead 5 dropped. ahead 3 + target_cap 1.3: 86.4% (the pack's cap is not the limit). Next: ahead 3 seeds 3, 4.
