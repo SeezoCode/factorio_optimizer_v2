@@ -1586,3 +1586,14 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 - 09:38 UTC, **sweep97: chem_g12t with share_strict, 2 of 2 PASS on the seeds that failed without it** (seed 1 95.6%,
   was 83.8; seed 3 97.0%, was 84.7). chem_g12t (game, without it) is on plan: 28 by hour 4.4 (plan ~27); kept
   running. py2_g12e 23 by 4.0 (plan ~24.5); logi_g12k 5 by 0.5.
+- 10:07 UTC, **my odds patch had its own bug.** fix_probs.py (03:47) matched products by name against the game's list of
+  products below 1; a recipe that gives one item twice, once sure and once by chance, got the chance on both:
+  moondrop-seeds-mk02 gives 2 sure seeds + 2 at 0.5 (3 a craft: its loop gains 1.5x), the patch gave 2 at 0.5 twice
+  (2 a craft: a loop of gain exactly 1, a random walk that must die); moondrop-seeds' 7 sure seeds went to 0.25;
+  xyhiphoe-3-hot-cold's sure xyhiphoe to 0.9. So **"py2 dies at hour 6 without starters" was the patch, not the
+  layout** (sweeps 88, 91, 99 and py2_g12d's stop), and sweep89 (logistic ahead 3) and sweep92 (py3) ran on
+  crippled moondrop loops. fix_probs.py now takes every product's chance from data/pyanodon.json in the game's order
+  (it matches the game's list row for row) and re-patched 37 exports; the checks' own exports since 03:36
+  (chem_g12t, py2_g12e, logi_g12j/k) were right all along (0 changes). The model's new --seed-stop=S runs an L1s
+  export as L1c. sweep102: py2_g12e's export (fixed rules) without starters, base and share_strict. sweep99 stopped
+  (ssah3 51.2% on the bad patch).

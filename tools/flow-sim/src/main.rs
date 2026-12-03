@@ -142,6 +142,15 @@ fn main() {
             eprintln!("seed-through: loop starters while measuring too, no seed-stop");
         }
     }
+    // (--seed-stop=S: loop starters in the first S game seconds only, as a check run with --seed-stop S and without
+    // --seed-through: runs the export of a check at level L1s as level L1c)
+    if let Some(s) = args.iter().find_map(|a| a.strip_prefix("--seed-stop=")) {
+        w.seed_through = false;
+        w.seed_stop = (s.parse::<f64>().expect("--seed-stop=seconds") * 60.0) as u64;
+        if !quiet {
+            eprintln!("seed-stop: loop starters in the first {s} s only");
+        }
+    }
     if args.iter().any(|a| a == "--kit-through") || w.params.get("carrier_kit").and_then(|v| v.as_str()) == Some("run") {
         w.kit_through = true;
         if !quiet {

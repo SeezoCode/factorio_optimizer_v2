@@ -48,7 +48,8 @@ blocked maker.
 **Model results before 2026-12-03 03:36 UTC are optimistic.** The model exports took every product with a chance
 below 1 (Factorio 2.0's independent_probability) as given every craft: chem's pu-238, 1 in 100 salt-solution crafts,
 came every craft, so the model passed chem while the game (chem_g12s) stalled from hour 1.2 for want of nuclear
-samples. Fixed in the exporter and the circuit rules; every export in solves/ patched (tools/flow-sim/fix_probs.py).
+samples. Fixed in the exporter and the circuit rules; every export in solves/ patched (tools/flow-sim/fix_probs.py;
+its first version, 03:47-10:05 UTC, under-counted recipes that give one item twice, such as the moondrop seed loop).
 Game results stand as they were; model pass counts above are being re-run.
 
 ## Final report (deadline 2026-11-29 19:00 UTC)

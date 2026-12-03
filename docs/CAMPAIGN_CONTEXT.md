@@ -143,8 +143,12 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
 - **Every model result before 2026-12-03 03:36 UTC is optimistic.** Exports and circuit rules read a product's
   `probability`; Factorio 2.0 has `independent_probability` (+ `shared_probability`). Fixed (prob_of() in
   tools/factorio-verify/control.lua and tools/factory-flow/control.lua); tools/flow-sim/fix_probs.py patches an
-  export from tools/flow-sim/recipe_probs.tsv (run it on any export made by a check started before the fix,
-  e.g. py2_g12d's and logi_g12i's when they end). The planner was always right (Kotlin `chance`).
+  export from data/pyanodon.json, product by product in the game's order (run it on any export made by a check
+  started before the fix). Its first version (03:47-10:05 UTC) matched duplicate products by name and gave a
+  recipe's sure copy the chance of its other copy (moondrop-seeds-mk02's 2 sure seeds at 0.5, moondrop-seeds' 7
+  at 0.25): model runs on patched exports in that window under-count farm loops (py2 without starters "died" on
+  the moondrop seed loop because of it). Exports made by checks started after 03:36 were always right. The
+  planner was always right (Kotlin `chance`). The model's `--seed-stop=S` runs an L1s export as L1c.
 - Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
   salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g), py1 L1c, automation, military.
