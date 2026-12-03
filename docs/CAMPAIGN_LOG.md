@@ -1565,3 +1565,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   bio-ore chain's flow report queued (sweep95, chem_g12t seeds 3-4, first).
 - 08:23 UTC, sweep95, the model on chem_g12t's export, seeds 3-4: 84.7%, PASS 96.9% (seeds 1-4: 2 of 4, mean 90.6).
   Games: chem_g12t 20 by hour 3.3 (plan ~20), py2_g12e 14 by 2.7 (plan ~16), logi_g12j 13 by 1.5.
+- 08:36 UTC, why chem_g12t's model fails on seeds 1 and 3 (trace, seed 3): pu-238 again. The two salt-solution plants at
+  83% of plan by hour 5 on sb-silicate (81%); its silicate-solution maker short of sulfuric acid, then of sb-oxide (two
+  makers waiting on plastic bars). Every machine there is planned at 24-63% of its speed: the supply, not the
+  capacity. Logistic's dip (flow report, logi_g12j's export, 7 h): bio-ore's chain runs at 121-328% of plan but in
+  bursts (idle 51-55%); nas-battery makes battery-mk01 at 148% of plan, the pack takes 85%: an electronic-circuit-2
+  maker shares the batteries (1 a craft; 7% of them planned). Its flow queued.
