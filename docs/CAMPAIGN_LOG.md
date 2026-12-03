@@ -1459,3 +1459,16 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   loop_fluid_off 31.6% mean, **+ fill_cap_main 4: 41.5%** (40.2, 42.9; the logistic mix alone 25.9). New in flow-sim:
   --kit-through (the carrier kit through the run, the check's --carrier-kit run). sweep76: chem_cx3 and py3_cx 12 h
   with every help the model has (their best rules + starters and the kit through the run).
+
+## 2026-12-03
+
+- 00:36 UTC, **the container restarted again at about 00:33** (the first at 23:33; no out-of-memory kill, disk 28%
+  used): py2_g12d and logi_g12i lost again in their warm-up (logs kept as verify_lost_restart2.out), started a third
+  time. Lost with them: sweep77 and a py3 --flow run. Before it: **sweep76 (12 h, every help the model has: the
+  logistic mix + loop_fluid_off + fill_cap_main 4, starters and the carrier kit through the run): chem_cx3 PASS 100.0%
+  (7, 7, 7, 8, 7, 8, 6, 8, 8, 8, 6, 6 pack crafts by hour), py3_cx 26.1%** (9, 13, 12, 13, 13, 11, 10, 4, 0: seven
+  good hours, then dead). py3's chain from hour 7.5: re-magnet, ndfeb powder and alloy, fuel rods, Pu-239, and the
+  u238-pu239 maker short of neutrons, the neutron makers (deuterium fusion and the others) held by their rate caps.
+  sweep77 again: chem_cx3 12 h seeds 2-3, all help, and the kit through the run without the extra starters (L1c +
+  --carrier-kit run). Game checks ready to start: chem_g12s (circuit + --seed-through + --carrier-kit run: level L1s)
+  and chem_g12k (L1c's fair set + --carrier-kit run), from chem_cx3's layout.
