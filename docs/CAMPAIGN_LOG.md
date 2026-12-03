@@ -1601,3 +1601,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   5, 4, 4, 4, then none: dies at hour 9, was 6 on the bad patch); with share_strict 65.9% (dies at hour 9 too). The
   moondrop loop is not it any more; the model's chain at each hour (py2_l1c_chain, 10.5 h) is next, then sweep103
   (chem L1c + share_strict) and sweep104 (py3 on the repaired export).
+- 10:30 UTC, correction: py2's pack gives 18 a craft, so its plan is 0.00113 crafts/s (4.08 an hour); chem's and
+  logistic's give 12 (6.12 an hour). The "plan ~N" next to py2_g12e's counts above used 6.12 and were too high:
+  py2_g12e (game, L1s) is well ahead, 27 by hour 4.8 (16 in hours 2.4-4.8, 6.7 an hour). Its live chain is the usual
+  copper-plate pull (duralumin, fluidize-coke; the copper-plate maker at 108% of plan). chem_g12t 28 by hour 4.8
+  (plan 6.12 an hour; iron sticks, bolts at plan); logi_g12k 12 by hour 1.2.
