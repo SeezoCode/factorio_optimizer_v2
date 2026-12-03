@@ -1494,3 +1494,15 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   plutonium/americium transmutation loop (Pu-239, 240, 241, 242, Am-243), where pu-241-transmutation stands full
   83% of the time with Pu-241 in its output. py3 parked at L5 for this campaign: a nuclear loop like that needs its own
   analysis. sweep82: py2_cx4 seeds 4, 13, 10, 15 (the py2 setting's four failures) with loop_fluid_off, and + fill_cap_main 4.
+- 03:36 UTC, **the models had every product's chance wrong.** chem_g12s (game) made 6 packs by hour 1.2 and none
+  to 2.4, while the model on its own export made 7, 7, 5, 8 an hour. Over RCON (verify.py's Rcon, the flow program's
+  mem.why read in the mod's own context): the pack maker holds everything but a nuclear sample; the nuclear-sample
+  maker everything but pu-238; the salt-solution plant that makes it crafted 995 times and never put one out.
+  Factorio 2.0 gives a product's chance as independent_probability (salt-solution: pu-238 at 0.01), and the exporter
+  and the circuit rules read only `probability`: every model export took such products as given every craft
+  (49 products in chem's recipes, 36 py2, 33 logistic, 42 py3: chances 0.01-0.999; moondrop seeds 0.25 and 0.1 in
+  logistic's loop, split-yellowcake u-235 0.1 in py3). Fixed: prob_of() in both mods (independent x shared range),
+  tools/flow-sim/fix_probs.py patched every export in solves/ from recipe_probs.tsv. sweep82 stopped (wrong
+  model); every model result before this needs a re-run before it counts. In the game, sb-silicate's chain runs at
+  52-57% of plan (silicate-solution's maker "idle" while filtered-silicate-solution waits on it) and the second
+  salt-solution plant made 15 crafts: pu-238 at about 60% of what the pack needs.
