@@ -1770,3 +1770,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   rate_cap 1.5 and target_cap 1.1), and was dead at hour 3, an hour after the starters stopped; honey then stopped
   for want of skin. The game check py2_nb1 stopped at 22:58 UTC (game hour 1.2) to free its core; two model variants
   with logistic's caps run instead, and the game check goes again on what passes there.
+- 23:09 UTC, the model: py2_nb1 with logistic's caps (rate_cap 1.5, target_cap 1.1) **27.4%**, and with share_strict
+  too 19.6%: no better. The fish loop is not out of fish but stuck: at hour 4 the egg breeder holds 10 fish of the 12
+  a craft takes, the breeder 3 eggs of 10, and the two renderers outside the loop 4 and 3 fish of their 8; the loop
+  hold (loop_hold_s 300) lets the renderers take again after 5 minutes. Next: the hold without a time limit.
+  Chem L1c with fill_cap 2 (and the mean crafts): **71.7%** (from 34.3%; packs 7, 8, 8, 3, 5, 5, 6, 5, 6, 3, 0, 0):
+  the fish loop now lasts to hour 9.5; the renderer still at 130-157% of plan, for bones and skin. Next: fill_cap 2
+  with rate_cap 1.2.
