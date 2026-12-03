@@ -1787,3 +1787,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   loop holds once its belts are full.
   Chem L1c with fill_cap 2 and rate_cap 1.2 (mean crafts): **82.2%** (packs 6, 7, 7, 6, 2, 8, 5, 5, 6, 6, 4, 0); the
   fish loop now holds to the end; the pack stops at hour 11 on cobalt extract (cyanic acid, ammonia) and petri dishes.
+- 23:46 UTC, the model: py2_nb1 with a longer warm-up (starters to its end, 10 h measured): 3 h **52.3%**, 4 h 44.8%;
+  the fish loop dies two hours after the starters stop either way (the egg breeder 8 of 12 fish, the breeders 3-4 of
+  10 eggs, the renderers 7 fish of their 8): it does not keep itself going in this layout once full. Next: outside
+  users of the loop at their plan at most and taking only while they hold under a craft (loop_out_cap 1,
+  loop_out_one). Chem L1c's best mix again on seed 2, for its spread.
