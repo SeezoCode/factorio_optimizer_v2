@@ -1579,3 +1579,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   even then (belts to a port only keep the old rule). Also seen: electronic-circuit-2 at 673% of plan for the
   programmable-speaker maker at 727% (speakers lost at the mukmoux renderers, 0.99 a craft now). sweep96: logi_g12j
   share_strict, seeds 1-2. logi_g12j (game) 20 by hour 2.4.
+- 09:13 UTC, **sweep96: logistic with share_strict, 2 of 2 PASS** (logi_g12j's export: 100.0%, 7, 9, 10, 10, 9, 10, 10,
+  10, 4, 9, 8, 6; 99.9%; without it 68.5, 52.0). **logi_g12j stopped** at hour 2.4 (20 crafts, on plan) and **game
+  check logi_g12k started** (09:13): the same with share_strict. sweep97: chem_g12t share_strict seeds 1, 3 (its two
+  failures); sweep98: py2_g12e share_strict. py2_g12e (game) 20 by hour 3.6 (plan ~22).
