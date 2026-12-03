@@ -1541,3 +1541,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   ahead 3 68.6% (base 76.5: not for logistic); starters all along 100.0% at the port but FAIL kept-on (5, 1, 8 in
   the last 3 hours, 14 of 14.7). Logistic keeps its L1c game pass (logi_g12g); logi_g12i is its repeat. sweep91: py2
   L1c (no starters) with ahead 3 + loop_keep 4 or 8 + loop_keep_first, for the moondrop seed loop.
+- 06:05 UTC, logi_g12i (game) at hour 6: 41 pack crafts, 4 in hour 6 (the model on its export dips in hours 5-8). Live
+  (live.py, walk.lua): the pack short of battery-mk01 <- nas-battery short of pbsb-alloy <- simik-lead short of
+  bio-ore: simik-lead gives its bio-ore back at 0.65 a craft (taken as 1, a full catalyst, by the rules this check was
+  started with), so bio-ore has to come from its maker, whose chain (z3-reagent <- methanol <- filtration media <-
+  nanofibrils <- xyhiphoe cubs) stands short. Checks started after 03:36 get the 0.65. sweep91 py2 L1c ahead 3 +
+  loop_keep 4 + loop_keep_first: 58.8% (dies at hour 9, was 7).
