@@ -860,6 +860,13 @@ pub fn load(path: &str, lua_dir: &str) -> World {
     w.t0 = f(&m, "t0") as u64;
     w.warm_end = w.t0 + f(&m, "warmup") as u64;
     w.seed_stop = (fo(&w.params, "seed_stop").unwrap_or(0.0) * 60.0) as u64;
+    // (the check's seed_through: starters while measuring too; with no seed_stop, all along)
+    if w.params.get("seed_through").and_then(|v| v.as_bool()) == Some(true) {
+        w.seed_through = true;
+        if fo(&w.params, "seed_stop").is_none() {
+            w.seed_stop = u64::MAX / 4;
+        }
+    }
     let _ = HashSet::<u64>::default();
     let _ = lua_dir;
     w
