@@ -1,0 +1,13 @@
+relief: a product blocking a machine is taken out while another used product of it still leaves
+relief-exits: an inserter, a chest and deciders at each machine that needs them, built in the game
+seeding production loops with arqad, arqad-egg-nest, arqad-honey-barrel, ash, bedding, biomass, bones, btx-barrel, cage, cottongut-pup, cyanic-acid, empty-barrel-milk, filtration-media, fish, grade-1-nickel, grade-2-chromite, grade-3-chromite, guts, honeycomb, hydrofluoric-acid-barrel, iron-oxide, kimberlite-rejects, laser-turret, meat, methanol, molten-iron-barrel, moondrop, moondrop-seeds-mk02, moss, mukmoux-food-01, mukmoux-food-02, natural-gas-barrel, nitrogen-barrel, olefin-barrel, oxygen, phytoplankton, purest-nitrogen-gas, sap-tree-mk03, sb-crushed, sea-sponge-sprouts, seaweed, shell, simik-food-01, simik-pup, sintered-nickel, small-lamp, steam#150, syngas, tailings, used-comb, warm-stone-brick, waste-water, water-barrel, xeno-egg, zipir-eggs
+circuit: 437 machines tagged with the plan; flow combinators run them ({'gain_keep': True, 'relief_keep': True, 'fb_cap': 4.0, 'loop_quiet': True, 'loop_hold_s': 300.0, 'catalyst_fill': True, 'ahead': 3.0})
+carrier-kit: empty carriers only, during the warm-up; no overflow takes barrel, barrel-milk, empty-barrel-milk, empty-honeycomb, honeycomb, natural-gas-barrel, nitrogen-barrel, olefin-barrel, stone-brick, warm-stone-brick, warmer-stone-brick, water-barrel
+real-voids: fluid ports end in an overflow valve and Py's exhaust pipe or sinkhole
+seed-stop: loop starters only in the first 7200 game seconds
+server up (base, pymodpack, pyraworesgraphics, pyrawores, pyindustry, pyindustrygraphics, pypostprocessing, pycoalprocessing, pycoalprocessinggraphics, pypetroleumhandlinggraphics, pypetroleumhandling, pyfusionenergy, pyfusionenergygraphics, pyhightechgraphics, pyhightech, pyalternativeenergygraphics, pyalternativeenergy, cargo-bays-and-unloaders, enable-all-feature-flags, pyalienlife, pyalienlifegraphics3, pyalienlifegraphics2, pyalienlifegraphics); sending the blueprint (482,881 characters)
+built 43543 of 43543 entities, 437 machines, 178 power networks; running 7200.0 s warm-up + 36000.0 s measuring
+flow-sim model written to /home/user/factorio_optimizer_v2/solves/py2_nb1/flow_sim_model.json (19,267,205 bytes)
+  warmup: 0 of 43200 game seconds (0.1x real time); 0 of 437 machines working, target crafts 0
+  warmup: 4322 of 43200 game seconds (1.1x real time); 26 of 437 machines working, target crafts 5
+stopped 2026-12-03 22:53 UTC: the model forecast on its export (same flags) 39.3%, the fish loop dead at hour 3

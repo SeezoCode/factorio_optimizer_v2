@@ -1764,3 +1764,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   food at 26 times its plan to fill acetone (its by-product, 150 a craft) for acetone users behind; chem's rules set
   no fill_cap, so a by-product's fill is not capped. The renderer is asked for bones (72% of its runs: bone fat,
   bonemeal and fish food). Next: fill_cap 2. Meanwhile the free core forecasts py2_nb1 (L1c) in the model.
+- 22:52 UTC, the model on **py2_nb1**'s export (the game check's own flags, L1c): **39.3%** (packs 2, 3, 5, 7, 2, 2,
+  then none): the fish loop (breeder, egg breeder, renderers) ran at 2-2.7 times its plan in the warm-up on the
+  starters, uncapped (py2's rule set, from its L1s pass, has no rate_cap and no target_cap; logistic's L1c pass had
+  rate_cap 1.5 and target_cap 1.1), and was dead at hour 3, an hour after the starters stopped; honey then stopped
+  for want of skin. The game check py2_nb1 stopped at 22:58 UTC (game hour 1.2) to free its core; two model variants
+  with logistic's caps run instead, and the game check goes again on what passes there.
