@@ -1628,3 +1628,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   today; the model reads pumps as valves); (2) re-plan py2 without the loop for resilin (bacteria-1 has a genlab
   recipe from lens, nexelit, fawogae substrate, petri dishes, serine, phytoplankton; oleochemicals has 4 others).
   py2 L1c parked on this; py2's level rides on py2_g12e (L1s, game). sweep104 (py3 on its repaired export) running.
+- 12:34 UTC, py3 on its repaired export (py3_cx): sweep104 L1c base 2.0% (10, 15, 4, then none: dead at hour 3, as before);
+  sweep108 every help (starters + kit all along, the full mix) 25.7% (was 23.7 on the bad patch), + share_strict 26.1%.
+  Alive py3 makes 11-14 crafts an hour of the plan's 24.5 (3 packs a craft), then dies at hours 7-8: half its plan
+  from the start. A 9 h chain at each hour (every help) is next.
