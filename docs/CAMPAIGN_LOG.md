@@ -1531,3 +1531,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   ahead 5 dropped. ahead 3 + target_cap 1.3: 86.4% (the pack's cap is not the limit). Next: ahead 3 seeds 3, 4.
 - 05:10 UTC, chem_g12s ahead 3, seeds 3 and 4: 85.6, 92.8% (seeds 1-4: 92.6, 93.1, 85.6, 92.8, mean 91.0): the deficit
   builds in hours 2-6, the last hours run at 7-9. chem_g12t (the game, ahead 3) made 4 by hour 0.5.
+- 05:30 UTC, **sweep88 (py2_g12d's export, corrected): starters all along PASS 100.0%** (6, 6, 7, 4, 5, 3, 3, 5, 4, 5, 2,
+  5), **ahead 3 + starters all along PASS 100.0%** (6, 4, 4, 6, 5, 4, 6, 6, 3, 6, 6, 5); without starters it dies at
+  hour 6 (the moondrop seed loop). **py2_g12d stopped** at game hour 4.8 (24 pack crafts, plan ~29: 5, 6, ~3, ~5, ~3,
+  under plan and slowing as the corrected model has it, death at hour 6). **Game check py2_g12e started** (05:30):
+  py2_g12d's layout and flags with --seed-through (level L1s by circuit) and ahead=3. A pass moves py2's fairest
+  pass from L2s (factory-flow mod) to L1s (circuit). logi_g12i: 41 by hour 5.5 (plan ~34); chem_g12t: 8 by 1.1.
