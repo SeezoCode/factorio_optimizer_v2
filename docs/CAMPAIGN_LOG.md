@@ -1563,3 +1563,5 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   <- simik-lead <- bio-ore <- advanced-substrate <- tbp <- pyridine <- acetaldehyde <- tio2, every step waiting on
   the next (7 pack crafts in the last 2 of 9 hours, plan 12.2). Logistic keeps its L1c game pass (logi_g12g); the
   bio-ore chain's flow report queued (sweep95, chem_g12t seeds 3-4, first).
+- 08:23 UTC, sweep95, the model on chem_g12t's export, seeds 3-4: 84.7%, PASS 96.9% (seeds 1-4: 2 of 4, mean 90.6).
+  Games: chem_g12t 20 by hour 3.3 (plan ~20), py2_g12e 14 by 2.7 (plan ~16), logi_g12j 13 by 1.5.
