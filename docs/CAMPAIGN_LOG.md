@@ -1685,3 +1685,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   4.08), logi_g12k 79 at hour 8.4 (9.2 an hour, plan 6.12).
 - 17:23 UTC, the planner at nice 19 still took a whole core (chem_g12u, chem_g12v down to 50-60%), so it is paused
   (SIGSTOP) until py2_g12e ends; the watch resumes it then.
+- 18:05 UTC, **py2_g12e PASS: py2 at L1s** (circuit control with the loop starters all along, ahead=3, product chances
+  right; 2 h warm-up + 10 h measured). 100.0% of plan at the port; 56 pack crafts measured of 40.8 planned (hours: 9, 5,
+  6, 4, 7, 5, 6, 5, 5, 4); last 3 h 14 of 12.2. py2 moves L2s -> L1s (readme, PY_SCIENCE_PROGRESS). The freed core
+  resumed the py2 re-plan without the bacteria-1 loop (py-science-pack-2_nb), the way to py2 L1c.

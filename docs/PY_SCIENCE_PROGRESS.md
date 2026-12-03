@@ -12,7 +12,7 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 | pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | fail |
 | Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 10.8 h | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 2 | 411 | **L2s mod+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | · | fail | stopped | stopped | fail | · |
+| pY science pack 2 | 411 | **L1s built+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | **pass** 10.8 h | fail | stopped | stopped | fail | · |
 | Chemical science pack | 487 | **L5 fed** | **pass** 3.6 h | fail | stopped | fail, 86% | · | fail | stopped | stopped | fail | · |
 | pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | stopped | · | · |
 | Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · | · |
@@ -20,7 +20,7 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 | Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 | Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-11-29 22:43 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-12-03 18:10 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
 ## Phase 2: L1 through circuit control (to 2026-12-06 19:00 UTC)
@@ -41,7 +41,7 @@ blocked maker.
 | Automation | short test: **98%** (pass) |
 | Py science 1 | **pass** (py1_circ, 2026-11-29 13:25 UTC): 99.9% of plan at the port over 10 measured hours, 73 of 73.5 packs in the last 3 hours, no starters after the warm-up |
 | Logistic | **pass, 12 h in the game** (logi_g12g, 2026-12-02 20:58 UTC): 100.0% of plan at the port, 22 pack crafts in the last 3 hours of 18.4 planned, 6-8 crafts every hour (no starters while measured); --circuit-set relief_keep=true,fb_cap=8,target_cap=1.1,rate_cap=1.5, --exit-catalyst-all. The model: 27 of 30 seeds with loop_hold_s 300 + catalyst_fill added (game checks logi_g12h, logi_g12i running) |
-| Py science 2 | **py2_g12b** (2026-11-30, 12 h, gain_keep + relief_keep): 99.9% of plan at the port, **fail** on "kept on to the end" (5 pack crafts in the last 3 hours of 12.2 planned), as the model forecast. The model now finds the late thinning in the milk-barrel / animal chains |
+| Py science 2 | **L1s pass, 12 h in the game** (py2_g12e, 2026-12-03 18:05 UTC): 100.0% of plan at the port, 56 pack crafts over the 10 measured hours of 40.8 planned (4-9 every hour), 14 in the last 3 hours of 12.2; circuit control with the loop starters all along (--seed-through), ahead=3, product chances right. **L1c** (starters in the warm-up only) is blocked by the bacteria-1 loop (oleochemicals from skin, 10 in 11 out): resilin's fluid box drains the loop's stock while its cell holds it off; a re-plan without that recipe (py-science-pack-2_nb, bacteria-1 from the genlab) is solving |
 | Chemical | model (m3 layout): dies at hour 3; a 0.0001 crafts/s melamine maker runs at up to 177x its plan on the cyanic acid and ammonia the pack's chain needs (the uncapped fill for a main product); fill_cap_main in test |
 | Py science 3 | model: lives to hour 4 (after a model fix for splitters feeding splitters); next limit the gas bladders for hot air |
 
