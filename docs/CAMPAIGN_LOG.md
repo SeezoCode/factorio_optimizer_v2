@@ -1667,3 +1667,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   busy_free 0.9, 0.8.
 - 15:12 UTC, sweep114, py3 (fill_cap 2 mix) + busy_free: 0.9 **47.8%** (13-16 crafts an hour, alive to hour 11; was 45.7),
   0.8 37.2%. py3 holds at about 14 of the plan's 24.5 an hour whatever the rule: a 5 h diagnosis (busy_free 0.9) next.
+- 15:20 UTC, py3's 5 h diagnosis (fill_cap 2 + busy_free 0.9 mix; 49.0% at the port): no one chain; what stands out is
+  items queued on belts past a machine short of them (the item went by while its inserter took nothing, and lies
+  backed up before users further on): vacuum-tube short of copper plate with up to 1,351 queued past it,
+  plastic-from-melamine short of melamine (900), re-magnet and molten stainless steel short of nickel plate (~720),
+  duralumin short of aluminium plate (560), solder and tinned cable short of tin plate (471), wood-seeds short of
+  wood (2,223, its inserter held). py3 stays at L5: no pass in reach this campaign without layout work. The free core
+  goes to chem: sweep116, chem_g12t's export (+ util) with share_strict + busy_free 0.9, seeds 1-4.
