@@ -135,6 +135,30 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
+As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
+
+- **The user's Mac is disconnected** (the user, 2026-12-03): do not use it. Keep 4 cores busy (game checks first),
+  a Monitor armed (re-arm at each 30-minute expiry). The container restarted twice on 12-02 (~23:33, ~00:33 UTC):
+  restart killed checks with their start scripts in the scratchpad.
+- **Every model result before 2026-12-03 03:36 UTC is optimistic.** Exports and circuit rules read a product's
+  `probability`; Factorio 2.0 has `independent_probability` (+ `shared_probability`). Fixed (prob_of() in
+  tools/factorio-verify/control.lua and tools/factory-flow/control.lua); tools/flow-sim/fix_probs.py patches an
+  export from tools/flow-sim/recipe_probs.tsv (run it on any export made by a check started before the fix,
+  e.g. py2_g12d's and logi_g12i's when they end). The planner was always right (Kotlin `chance`).
+- Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
+  salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
+  (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g), py1 L1c, automation, military.
+- **Running**: game checks py2_g12d (py2 L1c, py2_cx4 layout, ends ~14:00-15:30 UTC) and logi_g12i (logistic full
+  mix, ends ~12:00 UTC); model sweep85 (chem `ahead` 2, 3), sweep86 (model on py2_g12d's and logi_g12i's exports,
+  to set against the games).
+- **Live game queries**: `tools/factorio-verify/live.py SOLVE QUERY.lua [--mod flow-combinator] [--set K=V]` finds a
+  running check's server and runs Lua over RCON; queries in tools/factorio-verify/live/ (why.lua: every cell's
+  decision, run with --mod flow-combinator; walk.lua: a machine chain behind items, --set 'ITEMS="a,b"'; trace.lua:
+  a belt from a position; cell.lua: two cells' bus channels; probs.lua: every recipe chance to script-output).
+  Factorio 2.0 API notes: defines.inventory.crafter_input/crafter_output; get_fluid_contents() (not fluidbox);
+  underground neighbour via pcall.
+- py3 parked at L5 (the nuclear transmutation loop); chem at L5 (fed) until a circuit pass in the game.
+
 **The user's Mac (from 2026-11-30 23:50 UTC, all 10 cores until the user says stop)**: attached via Remote Control
 (folder IdeaProjects; Bash/Read with `_host: filips-macbook-air-2`, zsh, 10 min per foreground command; background jobs
 there never notify: start them with nohup and read their output files). Work copy: ~/IdeaProjects/fo_bench, a clone of
