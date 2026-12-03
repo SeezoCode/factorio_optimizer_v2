@@ -98,7 +98,13 @@ impl World {
                     .boxes
                     .iter()
                     .filter(|b| matches!(b.kind, BoxKind::Output | BoxKind::InputOutput) && (b.fluid == Some(p.sig) || (b.fluid.is_none() && b.filter.map(|f| f == p.sig).unwrap_or(true))))
-                    .map(|b| b.cap - b.amount)
+                    // (a box that is part of a fluid segment has the segment's room: chem's sea-sponge culture,
+                    // its saline out to an overflow valve that holds the segment at 80%, crafted on plan in the
+                    // game with its box at 158 of 200 and the craft's 50 to put; held to its own box, it never did)
+                    .map(|b| match b.member {
+                        Some(si) => (self.segments[si].cap - self.segments[si].amount - (b.amount - b.synced)).max(b.cap - b.amount),
+                        None => b.cap - b.amount,
+                    })
                     .sum();
                 if room + 1e-6 < max_amount {
                     return Err(Status::FullOutput);

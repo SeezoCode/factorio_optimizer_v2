@@ -1707,3 +1707,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   samples; salt-solution short of sb-silicate) and on optical fibre (nbfe-alloy short of iron plate while the
   iron-oxide smelters stand full). The freed core: chem L1c in the model (chem_g12t's export, starters in the warm-up
   only, 31.4% base), the chain each hour, to find what kills it without starters.
+- 20:25 UTC, **chem L1c in the model (chem_g12v's export, starters in the warm-up only, 12 h, seed 1): 21.2%** (pack
+  crafts by hour 7, 5, 4, 4, 2, 0, 0, 3, then none). Hours 3-4: optical fibre <- nbfe coating <- kevlar coating <- kevlar
+  <- tpa <- cobalt extract <- cyanic acid (coal, ammonia). From hour 5: optical fibre <- photophore <- trit lard <- trits
+  <- trit pups <- sea sponges, the sponge culture (sea-sponge-2-no-zonga) standing FullOutput. **A model error, not
+  the game's**: the culture's water-saline by-product box is part of fluid segment 390 (325 pipes to an overflow valve
+  at the edge), which the valve holds at 80%; the box's share is 160 of 200 and a craft puts 50, so the model, which
+  gave a box only its own room, never started a craft. In the game (chem_g12u, live query) the box stands at 158 of
+  200 and the culture has done 38 crafts, its plan: a box inside a segment has the segment's room. Fixed in
+  tools/flow-sim/src/step.rs (can_start's fluid room for a member box). Re-running chem L1c on the fixed model.
