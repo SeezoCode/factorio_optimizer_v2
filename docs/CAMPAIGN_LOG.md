@@ -1606,3 +1606,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   py2_g12e (game, L1s) is well ahead, 27 by hour 4.8 (16 in hours 2.4-4.8, 6.7 an hour). Its live chain is the usual
   copper-plate pull (duralumin, fluidize-coke; the copper-plate maker at 108% of plan). chem_g12t 28 by hour 4.8
   (plan 6.12 an hour; iron sticks, bolts at plan); logi_g12k 12 by hour 1.2.
+- 10:37 UTC, py2 L1c's death on the right odds (py2_g12e's export, --seed-stop=7200, 10.5 h chain, seed 1): from hour 6
+  oleochemicals from skin stands short of bacteria-1 (7 of the 10 a craft takes; 84 crafts by hour 6 and no more),
+  so cottongut-science-py-seeds lacks solidified-sarcorus and the pack stops in hour 8 (37 crafts, 520 packs, 83.3%).
+  The old bacteria-1 loop again (10 in, 11 out a craft: 0.0087/s gained against resilin's 0.0083/s, 80 a craft), as
+  in py2_cx2 on 12-02 before the moondrop patch hid it. The flags of py2_g12e do not carry that day's bacteria keep
+  (loop_fluid_off + loop_keep 2 + loop_keep_first: py2_cx2 seed 2 alive to the end then). sweep106: py2_g12e L1c with
+  the keep, and with the keep + share_strict, seeds 1-2 (after sweep103, chem L1c + share_strict; then sweep104, py3).
