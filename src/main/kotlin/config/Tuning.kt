@@ -341,6 +341,15 @@ data class RouteTuning(
      * not route so routes once more without it. 0 (the default): off.
      */
     @SerialName("last_user_below") val lastUserBelow: Double = 0.0,
+    /**
+     * With [lastUserBelow]: the user visited last is the biggest of the loop's own users when the chain has any (a
+     * consumer making an item the chain's makers take: a barrel filler on the empty barrels' chain, the fish-egg breeder
+     * on the fish chain), else the biggest. Chemical science's empty barrels queued 125 deep before a wax-barrel filler
+     * planned at 0.0001 crafts/s at their belt's end while the busy fillers before it stood short, and py science 2's
+     * fish 308 deep past the fish-egg breeder at the zipir-egg makers; once the warm-up's carriers and loop starters
+     * stopped, both loops died with their stock out of reach (the flow model, 2026-12-04). Off by default.
+     */
+    @SerialName("last_user_loop") val lastUserLoop: Boolean = false,
     /** A chain may weave through the second underground tier while its flow (on a lane pair, each item's) fits this share of one of that tier's lanes. */
     @SerialName("weave_belt_share") val weaveBeltShare: Double = 0.98,
     /** How many tile conflicts one unrouted chain counts as when comparing routing iterations and rounds. */

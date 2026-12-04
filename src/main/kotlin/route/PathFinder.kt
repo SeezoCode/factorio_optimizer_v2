@@ -725,15 +725,24 @@ class PathFinder(internal val p: RouteProblem) {
     private fun markLastUsers() {
         if (tun.lastUserBelow <= 0) return
         var marked = 0
+        var loopMarked = 0
         for (n in nets) {
             if (n.item2 != null || n.outTiles.isNotEmpty() || n.idx in loopNets) continue
             val flow = n.sourceRate + n.terms.filter { vts[it].role == Role.PRODUCER }.sumOf { vts[it].rate }
             val cons = n.terms.map { vts[it] }.filter { it.role == Role.CONSUMER }
             if (flow >= tun.lastUserBelow || cons.size < 2) continue
-            cons.maxByOrNull { it.rate }!!.last = true
+            // (route.last_user_loop: the loop's own users first: a consumer making an item the chain's makers take.)
+            val loopUsers = if (!tun.lastUserLoop) emptyList() else {
+                val takes = n.terms.map { vts[it] }.filter { it.role == Role.PRODUCER && it.machine != null }
+                    .flatMap { plan.machines[it.machine!!].demand.keys }.toSet()
+                cons.filter { c -> c.machine != null && plan.machines[c.machine!!].products.keys.any { it in takes } }
+            }
+            (loopUsers.ifEmpty { cons }).maxByOrNull { it.rate }!!.last = true
+            if (loopUsers.isNotEmpty()) loopMarked++
             marked++
         }
-        if (marked > 0) log += "$marked slow chains visit their biggest consumer last (route.last_user_below ${tun.lastUserBelow})"
+        if (marked > 0) log += "$marked slow chains visit their biggest consumer last (route.last_user_below ${tun.lastUserBelow})" +
+            (if (tun.lastUserLoop) ", $loopMarked of them a loop's own user (route.last_user_loop)" else "")
     }
 
     /** Chains that still order split producers' shares after their other producers (one that cannot route so drops it). */
