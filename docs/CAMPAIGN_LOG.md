@@ -1949,3 +1949,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   and the model; commit ebdfe97): loop_out_cap only while that loop's own users wait, so outside users take the loop's
   surplus freely but not its seed. Running: nb2 + loop_out_short with loop_out_cap 1.5, 1.2, 1.0; nb2 loop_keep 4; nb2
   with the standard 2 h warm-up.
+
+**07:13 UTC 12-04** — **py2 true L1c PASSES in the model on the new layout with loop_keep 4** (py2_nb2x, 3 h warm-up,
+  cap_n 20, seed 1): 100.0% at the port, packs 3, 5, 5, 6, 5, 6, 7, 6, 6, 6, 6, 4, 1 (last 3 h 11 of 12.2): the loop's own
+  users keep 4 crafts' worth, so the loop reinvests and grows (fish made 0.186/s, 190% of plan) and carries the outside
+  users' over-use (used 0.200/s). With the standard 2 h warm-up: 97.3%, dead from hour 9 (FAIL, kept on). The decline
+  is still there (made < used by 40-50 fish an hour): the animal web runs at about 2x plan into belt piles (bones,
+  bedding, fertilizer, filtration media grow all run). loop_out_short + loop_out_cap 1.5 (no keep): 100.0% at the
+  port, dead from hour 10; with 1.2: 68.1%. Running: loop_keep 4 on seeds 2 and 3, + loop_out_short 1.5, loop_keep 6.
