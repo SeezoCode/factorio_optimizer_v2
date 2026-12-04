@@ -152,13 +152,14 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
 - Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
   salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g; again on the right odds + share_strict: logi_g12k, 12-03), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
-- **Running** (23:50 UTC): game checks chem_g12u (chem L1s by circuit + ahead=3 +
-  share_strict, started 13:38, ends ~05:00 UTC 12-04; chem_g12t without share_strict stopped at hour 7.4, 74% measured,
-  pu-238 short), chem_g12v (the same + busy_free=0.9, started 16:09, ends ~07:30 UTC 12-04; the model 4 of 4 PASS, mean
-  98.8%). py2_nb1 (py2 L1c on the re-plan's layout py-science-pack-2_nb) stopped at 22:58: the model on its export
-  39.3% (the fish loop starves after the starters; see the log from 22:52). **py2_g12e PASS (L1s, 18:05 UTC)**.
-  The free cores run the model: chem L1c best so far 82.2% (share_hands + fill_cap 2 + rate_cap 1.2 + mean crafts,
-  seed 1); py2 L1c best 52.3% (3 h warm-up).
+- **Running** (00:16 UTC 12-04): game checks chem_g12u (chem L1s by circuit + ahead=3 +
+  share_strict, started 13:38, ends ~05:00 UTC 12-04; about 87% measured at game 30242 s) and chem_g12w (the same +
+  busy_free=0.9 + share_hands + share_sources + fill_cap 2 + rate_cap 1.1 + mean crafts, started 00:14, ends ~13:30 UTC
+  12-04). chem_g12v stopped at 23:56: its share flow ignored the phosphate input port, so the stainless line got 1.3% of
+  phosphate rock (fixed by share_sources). py2_nb1 (py2 L1c on the re-plan's layout py-science-pack-2_nb) stopped at
+  22:58: the model on its export 39.3% (the fish loop starves after the starters; see the log from 22:52).
+  **py2_g12e PASS (L1s, 18:05 UTC)**. The free cores run the model: chem L1c best so far 87.4% (share_hands +
+  fill_cap 2 + rate_cap 1.1 + mean crafts); py2 L1c best 52.3% (3 h warm-up).
   New since 20:00: share_hands (a maker's direct handover in its output shares), fix_crafts_mean.py (tag.py tags the
   max crafts of a recipe's machines: chem's fish breeders 175% of plan; to be changed to the mean).
   Start scripts: scratchpad start_<solve>.sh (re-run one after a container restart, renaming the old verify.out).
