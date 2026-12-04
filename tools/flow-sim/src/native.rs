@@ -207,6 +207,7 @@ pub struct Flow {
     catalyst_fill: bool,
     quota_fluid_off: bool,
     loop_keep_first: bool,
+    loop_keep_short: bool,
     gain_keep: bool,
     gain_keep_fluid: bool,
     free_keep: bool,
@@ -439,6 +440,7 @@ impl Flow {
             catalyst_fill: is_true(p.get("catalyst_fill")),
             quota_fluid_off: is_true(p.get("quota_fluid_off")),
             loop_keep_first: is_true(p.get("loop_keep_first")),
+            loop_keep_short: is_true(p.get("loop_keep_short")),
             gain_keep: is_true(p.get("gain_keep")),
             gain_keep_fluid: is_true(p.get("gain_keep_fluid")),
             free_keep: is_true(p.get("free_keep")),
@@ -693,7 +695,13 @@ impl Flow {
             let held_g = rget(rd);
             let need = if fuel { 1.0 } else { amt.unwrap_or(f64::NAN) };
             let keep_low = self.loop_keep_first && self.loop_keep.map_or(false, |lk| lk > 0.0 && held_g < lk * need);
-            if loop_in && (short[j] || keep_low) && take.map_or(false, |t| t > 0.0) {
+            // (loop_keep_short: a loop's own user holding less than its keep marks the loop short, whatever its plan:
+            // py2's fish-egg breeder ran at 123% of its plan with 8-11 fish, never below plan, so the fish loop never
+            // read short and its outside users (renderers 164-183% of plan) drained it at hour 8.)
+            let keep_short = self.loop_keep_short && self.loop_keep.map_or(false, |lk| lk > 0.0 && held_g < lk * need);
+            if loop_in && keep_short && take.map_or(false, |t| t > 0.0) {
+                self.put(agg, 1.0);
+            } else if loop_in && (short[j] || keep_low) && take.map_or(false, |t| t > 0.0) {
                 let (made, span) = loop_made.unwrap();
                 if made * amt.unwrap_or(f64::NAN) < take.unwrap() * span {
                     self.put(agg, 1.0);

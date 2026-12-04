@@ -2096,3 +2096,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   and the pack stop. tag.py classes loop items by recipe, and both breeders share theirs, so fish-egg has no outside
   user and no hold applies to A. Test: A's fish-egg as a loop-out intake of the fish loop (its agg), patched into the
   export (py2nb2_w2_strayA.json), seeds 1 and 4. The game check py2_g13b decides first (at hour 8.4: 47 crafts).
+- 23:38 UTC: py2 fair L1c seed 5 (lh900 + los15) **PASS** 99.9% (last 3 h 7, 3, 0): the set is 3 of 5 in the model
+  (seed 6 running). Breeder A as a loop-out user of fish eggs (patched export): seed 1 no better (73.8%, dead at hour
+  7): A still made 149% of its plan. What drains the loop is the fish's outside users over plan (renderers 164-183%,
+  korlex milk 172%, korlex food 182%); their short-only cap (1.5x) seldom applies because the fish-egg breeder, the
+  loop's own user, runs at 123% of its plan and never reads short. New opt-in **loop_keep_short** (flow.lua and the
+  model): a loop's own user holding less than its keep (loop_keep crafts' worth) marks the loop short whatever its
+  plan. Running: seeds 1 and 4 with it.
