@@ -1821,3 +1821,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   1.1 it is. The ammonia users still run 130–220% of plan (ammonium chloride 216%, microfiber 185–192%, rayon 148%):
   a cell filling for a main product that runs behind may go to fill_cap_main (4×) past the rate cap. Next: fill_cap_main
   2 and 1.5 (F, G), after the model's forecast of chem_g12w (L1s as built, and L1c with seed-stop 7200).
+
+**00:31 UTC 12-04** — the model's forecast of chem_g12w (its own export, seed 1, 12 h): **L1s 95.8%** (packs by hour
+  6, 4, 7, 4, 8, 7, 5, 9, 6, 9, 8, 9; kept on to the end; phosphate rock made at 141% of plan, fish 76%) — a narrow
+  pass; as L1c (seed-stop 7200) 85.6%, as on chem_g12v's export (87.4%). chem_g12w runs on.
