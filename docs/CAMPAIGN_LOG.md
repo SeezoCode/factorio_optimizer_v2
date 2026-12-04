@@ -1996,3 +1996,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   every loop's outside users (loop_out_cap) saves the fish but starves the other animal loops' users (vrauks, arqad):
   1.5 **71.5%**, 1.2 **50.6%** (seed 2). Next on seed 2: the cap only while the loop is short (loop_out_short), then
   the model's diagnosis to see what keeps the renderers asked.
+
+**10:36 UTC 12-04** — py2 fair L1c, seed 2, loop_hold_s 1800 + loop_out_cap 1.5 only while the loop is short
+  (loop_out_short): **100.0% at the port** and fish balanced (made 0.193/s, used 0.190/s), but FAIL on kept on (packs
+  3, 6, 5, 6, 6, 6, 6, 6, 1, 0, 5, 0). Its diagnosis: fish is no longer the limit; **barrels** are. py2 has a barrel
+  maker (steel plate; 996 crafts by hour 8) and empty barrels in the factory grow 107 → 1,282 over the run (about 100
+  an hour) while the water-barrel and natural-gas-barrel fillers stand short of barrels; the steel maker sits at its
+  rate cap; 310 water barrels queue past korlex milk and the mukmoux makers, short of them; the natural-gas-barrel
+  filler and ulric-cub-4 stand short with barrels on their own pickup belt, their inserters held (the long loop hold
+  holds barrel users too). The hot-air chain also waits on coal at hour 8. Next on seed 2: the short-only cap with
+  holds of 300 s and 900 s.
