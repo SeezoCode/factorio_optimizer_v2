@@ -8,7 +8,7 @@ unless BUILDS_SUFFIX is set), drawn from its blueprint (entities as compact rows
 campaign's runs on it by help level (verdict, hours, pack crafts). Publish <out dir> as an artifact
 (index.html + data/*.json + status.json).
 """
-import subprocess, json, os, re, shutil, sys
+import hashlib, subprocess, json, os, re, shutil, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SCI = ["automation-science-pack", "py-science-pack-1", "logistic-science-pack", "military-science-pack",
@@ -46,13 +46,39 @@ def layout_dir(s):
 LIVE = " ".join(l + " " for l in subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout.splitlines() if "verify.py" in l)
 
 
+def _bp_key(p):
+    f = os.path.join(p, "best_output_string.txt")
+    return hashlib.md5(open(f, "rb").read().strip()).hexdigest() if os.path.exists(f) else None
+
+
+_LAYOUT_OF_BP = None
+
+
+def layout_of_run(p):
+    """The layout a run was checked on: the layout whose blueprint string the run's own copy matches (later runs sit in
+    folders named for themselves, chem_g12w on chem_cx3, a copy of chemical-science-pack_m3), else the first word of
+    its cmd.txt (a run whose blueprint got parts of its own, py1_L0b's self-exit)."""
+    global _LAYOUT_OF_BP
+    if _LAYOUT_OF_BP is None:
+        _LAYOUT_OF_BP = {}
+        for s in SCI:
+            for d in layout_dirs(s):
+                k = _bp_key(os.path.join(ROOT, "solves", d))
+                if k: _LAYOUT_OF_BP.setdefault(k, d)
+    k = _bp_key(p)
+    if k in _LAYOUT_OF_BP:
+        return _LAYOUT_OF_BP[k]
+    words = open(os.path.join(p, "cmd.txt")).read().split()
+    return words[0] if words else None
+
+
 def runs_for(layout):
     out = {}
     for d in sorted(os.listdir(os.path.join(ROOT, "solves"))):
         p = os.path.join(ROOT, "solves", d)
         if not os.path.exists(os.path.join(p, "cmd.txt")) or not os.path.exists(os.path.join(p, "level.txt")):
             continue
-        if open(os.path.join(p, "cmd.txt")).read().split()[0] != layout:
+        if layout_of_run(p) != layout:
             continue
         lvl = open(os.path.join(p, "level.txt")).read().strip()
         txt = open(os.path.join(p, "verify.out")).read() if os.path.exists(os.path.join(p, "verify.out")) else ""

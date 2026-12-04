@@ -164,11 +164,10 @@ As of 2026-12-04 23:15 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   chem_g12w's end (~18:45). Start scripts: scratchpad/start_chem_g12w.sh, start_chem_g12y.sh, start_py2_g13a.sh,
   start_py2_g13b.sh (each takes `resume`). **py1 at L0 PASS** (py1_L0b, 23:10 12-04: pure L0 on a blueprint carrying
   the moss farm's self-exit, 97.5%; py1_L0s, L0 + the check's self-exit, also passed). chem fair L1c in the model
-  32.4% (the kit through: 85.5%; no barrel maker in its plan): chem stays at L1s. **Before the final report**: the
-  builds page (tools/py-campaign/builds_page.py) still shows only runs whose cmd.txt starts with a solves/<science>_<suffix>
-  layout; the newer passes sit on chem_cx3, logi_sh, py2_cx4 and py-science-pack-2_nb2 (free-text cmd.txt): map
-  them, then republish to https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk (it now offers player_L0_blueprint.txt,
-  py1's). chem L1c (true) is
+  32.4% (the kit through: 85.5%; no barrel maker in its plan): chem stays at L1s. Builds page republished (v10,
+  00:00 12-05): runs now map to layouts by blueprint string (chem_cx3 = chemical m3, logi_sh = logistic m2, py2_cx4 =
+  py2 m2b), the L1c column, py1's L0 blueprint button; republish after the py2 verdicts (`builds_page.py <dir>`, then
+  publish index.html + status.json + data/*.json to the same URL). chem L1c (true) is
   parked: its barrels drift between the barrel loops (the water-barrel loop over plan, the tall-oil loop starved);
   closing every belt end in the model gives 40.6% only. py2's L1c fix (12-04): the fish loop's stock queued past its
   own breeders (layout), then outside users over plan (loop_keep 4 lets the loop grow to carry them).
