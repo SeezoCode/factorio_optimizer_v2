@@ -1825,3 +1825,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 **00:31 UTC 12-04** — the model's forecast of chem_g12w (its own export, seed 1, 12 h): **L1s 95.8%** (packs by hour
   6, 4, 7, 4, 8, 7, 5, 9, 6, 9, 8, 9; kept on to the end; phosphate rock made at 141% of plan, fish 76%) — a narrow
   pass; as L1c (seed-stop 7200) 85.6%, as on chem_g12v's export (87.4%). chem_g12w runs on.
+
+**00:41 UTC 12-04** — the container restarted: chem_g12u died at game 30242 s of 43200 (it tracked ~87% measured, short
+  of a pass; not rerun), chem_g12w in its warm-up (restarted). A save test of the running chem_g12w crashed its server
+  (restarted again): the verify mod kept two helper functions in storage, which a save cannot hold.
+  **verify.py checkpoints** (commit bec6d27): every 20 real minutes (--checkpoint-min) the running game is saved to
+  <out>/checkpoint; `--resume` starts from it. The helpers moved out of storage; tested on auto_c1 (killed at game
+  1162 s, resumed, ran to the end, PASS). chem_g12w restarted on it at 00:56 (ends ~13:40 UTC). After a container
+  restart: `scratchpad/start_<solve>.sh resume` (appends to verify.out).
