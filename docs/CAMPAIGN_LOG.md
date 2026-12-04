@@ -1915,7 +1915,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 
 **05:26 UTC 12-04** — the model's --loop-belts (every belt end closed back into its chain) on true L1c, seed 1, cap_n 20:
   **py2 99.9%** at the port (baseline 35.8%; packs 4, 6, 6, 7, 5, 7, 7, 7, 5, 4, 2, 0: fails "kept on"), chem 40.6%
-  (baseline 28.3%; dead from hour 5). New  (only the belt ends inside a box; commit
+  (baseline 28.3%; dead from hour 5). New `--loop-belts-box=x0,y0,x1,y1` (only the belt ends inside a box; commit
   de1ece2): py2's block 19 alone (the fish loop's block, 100 of 874 ends) gives the same, **100.0%**, packs to hour 10
   (2, 2, 4, 7, 5, 6, 7, 6, 7, 3, 0...). So py2's block 19 belt order is the layout lever. What ends it then: fish used
   0.148/s, made 0.124/s (plan 0.094/0.098): users outside the loop over plan (a fish renderer 251% at its rate cap 2,
