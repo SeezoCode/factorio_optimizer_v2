@@ -1887,3 +1887,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   hour by then, 34 before). New: `--kit-after S` (commit 78eb5dc; check and model): the kit hands in after a machine
   stood S seconds short of a carrier instead of 120, to fill the barrel loops within the warm-up. Running: true L1c
   with kit-after 20 s (2 h and 4 h warm-ups); the 48 h run.
+
+**04:40 UTC 12-04** — kit-after 20 s doesn't save true chem L1c: 2 h warm-up 28.3% (430 barrels handed in), 4 h
+  warm-up packs stop at hour 7 again. The L1s export over 48 h (kit through, cap_n 20) holds 100.0% throughout but
+  the kit's barrels don't level off: 731 by 12 h, 894 by 24 h, **1274 by 48 h** (about 16 an hour from 24 h on) — a
+  steady loss, not buffers filling once. py2 L1c (py2nb, 3 h warm-up) shows the same shape: packs 2, 3, 6, 8, 7, 4,
+  then 0 from hour 6. Running the model's item balance (--diagnose) on both to find where carriers go.
