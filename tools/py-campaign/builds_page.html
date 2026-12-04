@@ -131,6 +131,13 @@ async function pick(s, lay) {
   if (cur !== s || curL !== L.layout) return;
   data = d; buildIndex(); fit();
   $('copy1').hidden = !d.bp_l1; $('l1note').hidden = !d.bp_l1;
+  if (d.bp_l1) {
+    const l0 = d.bp_level === 'L0';
+    $('copy1').textContent = l0 ? 'Copy the L0 blueprint (wired)' : 'Copy with L1 parts';
+    $('l1note').textContent = l0
+      ? 'The L0 blueprint is the layout with what passed the plain check wired in: one green wire from the moss farm (read contents) to its exit inserter, which runs only while the farm holds 30 coarse or more.'
+      : '"With L1 parts" adds what passed L1: pull deciders on wires, self-exits, overflow exits into chests (empty them, or give them a sink) and Py\'s fluid voids.';
+  }
 }
 
 function buildIndex() {
@@ -213,8 +220,8 @@ $('fit').onclick = e => { e.stopPropagation(); fit(); };
 for (const b of document.querySelectorAll('.tools button')) b.addEventListener('pointerdown', e => e.stopPropagation());
 $('copy1').onclick = async () => {
   if (!data || !data.bp_l1) return;
-  try { await navigator.clipboard.writeText(data.bp_l1); $('copied').textContent = 'Copied the blueprint with its L1 parts (' + data.bp_l1.length.toLocaleString() + ' characters).'; }
-  catch (e) { $('copied').textContent = 'The browser blocked copying here; the string is player_L1_blueprint.txt in the run folder.'; }
+  try { await navigator.clipboard.writeText(data.bp_l1); $('copied').textContent = 'Copied the blueprint with its ' + (data.bp_level || 'L1') + ' parts (' + data.bp_l1.length.toLocaleString() + ' characters).'; }
+  catch (e) { $('copied').textContent = 'The browser blocked copying here; the string is player_' + (data.bp_level || 'L1') + '_blueprint.txt in the layout folder.'; }
 };
 $('copy').onclick = async () => {
   if (!data) return;

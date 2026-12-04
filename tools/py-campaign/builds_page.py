@@ -64,6 +64,9 @@ def runs_for(layout):
         hours = 0.0
         if prog:
             hours = int(prog[-1][1]) / 3600  # game seconds since the start, warm-up included
+        full = re.search(r"running ([\d.]+) s warm-up \+ ([\d.]+) s measuring", txt)
+        if full and re.search(r"^(PASS|FAIL)", txt, re.M):
+            hours = (float(full.group(1)) + float(full.group(2))) / 3600  # a checked run: its whole length
         rate = re.search(r"total " + re.escape(layout.rsplit("_", 1)[0]) + r"\s+([\d.]+)\s+planned\s+([\d.]+)\s+([\d.]+)%", txt)
         r = {"run": d, "verdict": verdict, "hours": round(hours, 1), "pct": float(rate.group(3)) if rate else None,
              "checked": bool(re.search(r"^(PASS|FAIL)", txt, re.M))}
@@ -103,14 +106,20 @@ def main():
             bstr = open(os.path.join(p, "best_output_string.txt")).read().strip()
             xs = [r[1] for r in rows] + [r[1] + r[3] for r in rows]
             ys = [r[2] for r in rows] + [r[2] + r[4] for r in rows]
-            pl = os.path.join(p, "player_L1_blueprint.txt")
-            bl1 = open(pl).read().strip() if os.path.exists(pl) else None
-            json.dump({"names": names, "recipes": recipes, "e": rows, "bp": bstr, "bp_l1": bl1}, open(os.path.join(dst, "data", d + ".json"), "w"), separators=(",", ":"))
+            # (The player's blueprint with the parts its fairest pass needs: player_L0_blueprint.txt, the plain blueprint
+            # with what L0 needs wired in (Py science 1: the moss farm's self-exit), else player_L1_blueprint.txt.)
+            pl, plv = None, None
+            for v in ("L0", "L1"):
+                if os.path.exists(os.path.join(p, f"player_{v}_blueprint.txt")):
+                    pl, plv = os.path.join(p, f"player_{v}_blueprint.txt"), v
+                    break
+            bl1 = open(pl).read().strip() if pl else None
+            json.dump({"names": names, "recipes": recipes, "e": rows, "bp": bstr, "bp_l1": bl1, "bp_level": plv}, open(os.path.join(dst, "data", d + ".json"), "w"), separators=(",", ":"))
             job = json.load(open(os.path.join(ROOT, "solves", "jobs", d + ".json"))) if os.path.exists(os.path.join(ROOT, "solves", "jobs", d + ".json")) else {}
             kind = "belts, local sinks" if (job.get("blocks") or {}).get("local_sinks") else "belts"
             row["layouts"].append({"layout": d, "kind": kind, "machines": len(plan["machines"]), "entities": len(rows),
                                    "w": round(max(xs) - min(xs)), "h": round(max(ys) - min(ys)), "margin": plan.get("margin"), "runs": runs_for(d),
-                                   "l1": os.path.exists(os.path.join(p, "player_L1_blueprint.txt"))})
+                                   "l1": pl is not None})
         # the board shows, per level, the best run over all layouts
         rank = {"pass": 2, "running": 1, "fail": 0}
         best = {}
