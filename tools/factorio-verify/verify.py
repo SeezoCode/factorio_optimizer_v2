@@ -1312,10 +1312,10 @@ def main():
         params["dead_end"] = True
     if args.pull_built:
         params["pull_built"] = True
+        print("pull-built: demand deciders and enable conditions built in the game")
     if args.self_exit_built:
         params["self_exit_built"] = True
         print("self-exit-built: an exit carrying an item a machine gives back works only while that machine holds two crafts' worth (wired in the game)")
-        print("pull-built: demand deciders and enable conditions built in the game")
     if args.relief_exits:
         params["relief_exits"] = True
         if args.exit_catalyst:

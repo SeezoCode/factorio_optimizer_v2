@@ -1,0 +1,1 @@
+py-science-pack-1_m2 --prime-all --self-exit-built --warmup 7200 --measure 36000 (py1 L0 plus one built part, the self-exit on the moss farm's coarse loop: does the self-exit alone carry L0? If so, it goes into the blueprint itself.)
