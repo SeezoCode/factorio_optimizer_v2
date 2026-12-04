@@ -1937,3 +1937,15 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   refined, the stitch): **valid, 616 x 560** (nb 580 x 661) in 29 min; exported as py2_nb2x (--export-only, the L1c
   flags with a 3 h warm-up). Running: py2_nb2x true L1c in the model; lb19 + loop_route (the fish breeders send fish
   only to the loop's belt while the loop is short).
+
+**06:37 UTC 12-04** — **py2_nb2x (block 19 re-searched) in the model, true L1c** (3 h warm-up, cap_n 20, seed 1):
+  **84.0%** (packs 4, 5, 6, 7, 5, 8, 5, 6, then 0 from hour 8; py2_nb1 35.8%, dead at hour 6): the fish and eggs no
+  longer queue past the loop's breeders (gone from the "queued past" list). The loop now makes fish at its plan (0.099/s)
+  but the outside users take 0.131/s (the fish renderers 146-224%, korlex milk 171%, korlex food 200%): fish 963 at
+  hour 4, 51 at the end. lb19 + loop_route: dead at hour 8 (worse than lb19 alone). On nb2: loop_out_cap 1.2 54.9%,
+  **loop_out_cap 1.5 82.1% and the fish loop holds to the end** (made 0.120, used 0.123; packs 3, 5, 5, 3, 3, 5, 4, 3,
+  1, 4, 4, 1, 5) but the pack waits on agar and the hot-air maker, capped too: loop_out_cap counts every loop item
+  (steam, seaweed, pressured air), so it caps pack-chain machines all along. New opt-in **loop_out_short** (flow.lua
+  and the model; commit ebdfe97): loop_out_cap only while that loop's own users wait, so outside users take the loop's
+  surplus freely but not its seed. Running: nb2 + loop_out_short with loop_out_cap 1.5, 1.2, 1.0; nb2 loop_keep 4; nb2
+  with the standard 2 h warm-up.
