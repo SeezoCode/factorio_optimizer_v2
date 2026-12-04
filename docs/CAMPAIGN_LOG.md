@@ -2072,3 +2072,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   is a control: 50 pack crafts by game hour 2.4 and still 50 at hour 4.8 (stalled; kept as
   `solves/py1_L0b/verify_plain_L0.out`), while py1_L0s (the check's self-exit) went 50 -> 164 over the same hours.
   The wire is now in both strings (`tag.py --blueprint test_output_string.txt --built ... --merge-only`).
+- **py1_L0s PASS** (2026-12-04 22:39 UTC): L0 + the check's self-exit only (one exit inserter on the moss farm, coarse):
+  97.5% of plan over 10 measured hours after a 2 h warm-up, 73 of 73.5 planned crafts in the last 3 h; 4 inserters
+  wait for room (surplus backing up). So py1 needs none of L1's other parts (pull deciders, reserve, relief exits,
+  voids). py1_L0b (the same self-exit inside the blueprint, pure L0) decides py1's level: 164 crafts at hour 4.8,
+  level with py1_L0s.
