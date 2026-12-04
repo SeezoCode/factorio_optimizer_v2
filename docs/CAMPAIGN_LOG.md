@@ -1963,3 +1963,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **Game check py2_g13a started 07:37** (py2 true L1c on py-science-pack-2_nb2, py2's rule set + cap_n 20 + loop_keep
   4, 3 h warm-up with the starters and the carrier kit in it only, then 10 h measured; ends ~02:00-03:00 12-05).
   Three checks now share the 4 cores with one model run.
+
+**08:06 UTC 12-04** — py2_nb2x loop_keep 4 + target_cap 1.2: FAIL (100.0% at the port, packs stop at hour 11);
+  loop_keep 4 + loop_out_short (loop_out_cap 1.5): PASS 100.0% (last 3 h 5, 4, 1), like loop_keep 4 alone: py2_g13a's
+  rules stand. py3 stays at L5 (every help in the model 25-34%; L4's helpers broken on big factories). chem L1c: its
+  plan has no barrel maker (the barrel network balanced exactly), so lost barrels are never replaced without the kit;
+  testing loop_keep 4 there once. Model queue (one at a time beside the three checks): py2 with the fair 2 h warm-up
+  (loop_keep 6; loop_keep 4 seed 2), and seeds 4-5 of py2_g13a's own export.
