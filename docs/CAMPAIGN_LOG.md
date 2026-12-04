@@ -2077,3 +2077,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   wait for room (surplus backing up). So py1 needs none of L1's other parts (pull deciders, reserve, relief exits,
   voids). py1_L0b (the same self-exit inside the blueprint, pure L0) decides py1's level: 164 crafts at hour 4.8,
   level with py1_L0s.
+- **py1_L0b PASS: Py science 1 at L0 plain** (2026-12-04 23:10 UTC). Pure L0 (`--prime-all` only) on the blueprint with
+  the moss farm's self-exit built in: 97.5% of plan at the port over 10 measured hours after a 2 h warm-up, 73 of 73.5
+  planned crafts in the last 3 hours, hour for hour as py1_L0s; the report shows no part the check built (no
+  self-exits, reserve, relief or voids of its own). Py science 1's fairest pass moves from L1 to L0. Player's
+  blueprint: `solves/py1_L0b/best_output_string.txt`.
+- Chem fair L1c in the model (chem_g12w export, seed 1, no starters, kit in the warm-up only): **32.4%**; with py2's
+  fix (loop_hold_s 900 + loop_out_cap 1.5 while short) 28.2%. With the kit through the run (no starters) it was
+  85.5%: most of chem's gap is the carriers, and its plan has no barrel maker. A re-layout with one is out of reach
+  this campaign (chem's last re-stitch stopped after 4.1 h without converging; a 12 h game check after it). Chem stays
+  at L1s.

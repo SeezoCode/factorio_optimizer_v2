@@ -9,7 +9,7 @@ written by `tools/py-campaign/progress.py`; the sections below it are written by
 | Science | Machines | Fairest pass | L5 fed | L4 ideal | L3s rules+starters | L2s mod+starters | L1s built+starters | L3 rules | L2 mod | L1c circuit | L1 built | L0 plain |
 |---|---:|---|---|---|---|---|---|---|---|---|---|---|
 | Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | fail |
+| pY science pack 1 | 50 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | **pass** 12 h |
 | Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 10.8 h | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
 | pY science pack 2 | 411 | **L1s built+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | **pass** 10.8 h | fail | stopped | stopped | fail | · |
@@ -64,7 +64,7 @@ belts.
 |---|---|---|---|
 | Automation | L0 plain | (none needed) | |
 | Military | L0 plain | (none needed) | |
-| Py science 1 | L1 built | L0 fails | the moss farm's coarse loop needs a built self-exit |
+| Py science 1 | L1 built | L0 fails | the moss farm's coarse loop needs a built self-exit (2026-12-04: in the blueprint; **L0 pass**) |
 | Logistic | L2s mod+starters | L2: 100% at the port, stood from hour 7.8 | the battery chain and the filtration-media / xyhiphoe / fish loop; at L1, the tin cycle and the water barrels |
 | Py science 2 | L2s mod+starters | L2: stood at hour 6 | sand for the fish: a by-product of ore crushing, whose demand the mod does not hear |
 | Chemical | L5 fed | L2s: 86% of plan | nuclear samples, rubber, plastic taken by users far above plan |
@@ -166,6 +166,8 @@ Ahead of plan in the first hours at every level (the warm start's stocks), then 
 | L1 built (gates for loop items, pickup-tile gates) | py1_L1c | **fail**: the pickup-tile gate shut the moss farm's own coarse return (a deadlock of the check's making) |
 | **L1 built** (pull, self-exit, gates for loop items) | py1_L1d | **pass, 24 h, 100%**: 24 to 25 every hour from hour 6 |
 | L0 plain | py1_L0 | **fail**: 52 by hour 2.4, 2 after; stopped at hour 7 |
+| L0 + the check's self-exit only | py1_L0s | pass, 12 h (2 h warm-up + 10 h): 97.5% of plan at the port, 73 of 73.5 crafts in the last 3 hours |
+| **L0 plain** (the self-exit in the blueprint) | py1_L0b | **pass, 12 h** (2026-12-04 23:10 UTC): 97.5% of plan at the port, 73 of 73.5 crafts in the last 3 hours; nothing built or run by the check; the same blueprint without the wire (its first, mistaken run) stood at 50 crafts from hour 2.4 |
 
 Why L1 and L0 fail: the moss farm's coarse loop. The farm takes 15 coarse a craft and gives coarse back (0.036/s made,
 0.031/s used); the 2% surplus leaves by an output port at the end of the farm's belt, which takes its share whether
@@ -175,6 +177,12 @@ keep a reserve in front of the farm. The fair-level fix (L1): a **self-exit** fr
 onto the port belt gets a green wire from the farm (reading its contents) and the condition coarse >= 30, so the
 farm's own two-tile return fills first and only what it cannot hold leaves. For L0 the planner would have to put that
 wire and condition into the blueprint itself.
+
+**Py science 1 at L0** (2026-12-04): the wire and the condition are now in the blueprint: one green wire from the moss
+farm (read contents, without the craft in hand) to its exit inserter, enabled while coarse >= 30, taken from a short
+check's built copy (`verify.py --self-exit-built --export-built`) by `tools/factory-flow/tag.py --built --merge-only`,
+into both strings (`solves/py1_L0b/best_output_string.txt` for a player, `test_output_string.txt` for the check). The
+pure L0 check passes. The player's blueprint: `solves/py1_L0b/best_output_string.txt`.
 
 ### Military science
 

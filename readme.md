@@ -35,7 +35,7 @@ factory-flow mod a player installs), **L1 built** (real parts only: overflow exi
 | Science | Machines | Fairest pass | L5 fed | L4 ideal | L3s rules+starters | L2s mod+starters | L1s built+starters | L3 rules | L2 mod | L1c circuit | L1 built | L0 plain |
 |---|---:|---|---|---|---|---|---|---|---|---|---|---|
 | Automation science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 1 | 50 | **L1 built** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | fail |
+| pY science pack 1 | 50 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | **pass** 12 h |
 | Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 10.8 h | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
 | pY science pack 2 | 411 | **L1s built+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | **pass** 10.8 h | fail | stopped | stopped | fail | · |
@@ -46,7 +46,7 @@ factory-flow mod a player installs), **L1 built** (real parts only: overflow exi
 | Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 | Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-12-04 19:55 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-12-04 23:10 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
 ## Examples

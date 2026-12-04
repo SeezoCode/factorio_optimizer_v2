@@ -135,7 +135,7 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-12-04 21:40 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
+As of 2026-12-04 23:15 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
 
 - **The user's Mac is disconnected** (the user, 2026-12-03): do not use it. Keep 4 cores busy (game checks first),
   a Monitor armed (re-arm at each 30-minute expiry). The container restarted twice on 12-02 (~23:33, ~00:33 UTC):
@@ -162,9 +162,9 @@ As of 2026-12-04 21:40 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   capped at 1.5x plan only while the loop is short), the fair 2 h warm-up; the model 2 of 4 seeds, the failures the
   fish loop running dry at hour 8; ends ~05:00 12-05). Four checks on the four cores: model work waits for
   chem_g12w's end (~18:45). Start scripts: scratchpad/start_chem_g12w.sh, start_chem_g12y.sh, start_py2_g13a.sh,
-  start_py2_g13b.sh (each takes `resume`). **py1 toward L0** (21:30): py1_L0s (L0 + `--self-exit-built` only) and
-  py1_L0b (pure L0 on a blueprint carrying the moss farm's self-exit: one wire, exit runs while coarse >= 30); about
-  1 h each at ~12x; start_py1_L0s.sh, start_py1_L0b.sh. If py1_L0b passes, py1's fairest is L0. chem L1c (true) is
+  start_py2_g13b.sh (each takes `resume`). **py1 at L0 PASS** (py1_L0b, 23:10 12-04: pure L0 on a blueprint carrying
+  the moss farm's self-exit, 97.5%; py1_L0s, L0 + the check's self-exit, also passed). chem fair L1c in the model
+  32.4% (the kit through: 85.5%; no barrel maker in its plan): chem stays at L1s. chem L1c (true) is
   parked: its barrels drift between the barrel loops (the water-barrel loop over plan, the tall-oil loop starved);
   closing every belt end in the model gives 40.6% only. py2's L1c fix (12-04): the fish loop's stock queued past its
   own breeders (layout), then outside users over plan (loop_keep 4 lets the loop grow to carry them).
