@@ -1893,3 +1893,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   the kit's barrels don't level off: 731 by 12 h, 894 by 24 h, **1274 by 48 h** (about 16 an hour from 24 h on) — a
   steady loss, not buffers filling once. py2 L1c (py2nb, 3 h warm-up) shows the same shape: packs 2, 3, 6, 8, 7, 4,
   then 0 from hour 6. Running the model's item balance (--diagnose) on both to find where carriers go.
+
+**04:55 UTC 12-04** — chem's barrels, from the model's item balance (L1s export, kit through, cap_n 20, 12 h, PASS
+  100.0%): barrels in the factory grow from 836 at hour 6 to 936 at hour 12 (empty 434 → 486, olefin 50 → 118,
+  water 329 → 317) — none is voided or taken; the kit's ~16 an hour pile up where no filler takes them (125 on the
+  34-tile dead end into the wax-barrel filler, planned 0.0001 crafts/s; 283 water barrels queued past ulric-2-manure,
+  short of them, on the way to the vrauks/ulric-cub users) while the busy fillers stand short and get the kit. So
+  true chem L1c fails on the layout's barrel return routing (returned barrels don't reach the fillers that need them),
+  not on the rules: it needs layout work (or a barrel return to the busy fillers). chem L1c parked; the two L1s
+  checks run on.
