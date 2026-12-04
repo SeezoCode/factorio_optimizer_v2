@@ -2087,3 +2087,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   85.5%: most of chem's gap is the carriers, and its plan has no barrel maker. A re-layout with one is out of reach
   this campaign (chem's last re-stitch stopped after 4.1 h without converging; a 12 h game check after it). Chem stays
   at L1s.
+- **Why py2's fair L1c dies at hour 8 on some seeds** (2026-12-04 23:25 UTC; the model, nb2 2 h warm-up, lh900 + los15,
+  seed 1, --diagnose). The fish loop: the fish-egg breeder (#63664) takes fish from one belt (channel
+  black-refined-concrete) and gives eggs to both fish breeders. Breeder B (#63683) puts fish back on that belt; breeder
+  A (#63662) puts all its fish on the outside users' belts only (korlex milk; the renderers and korlex food), so it
+  takes the loop's eggs and returns none. Fish in the factory 837 at hour 3, 260 at hour 12; at hour 8 the egg
+  breeder holds 11 fish (short), B waits on eggs, A stands idle (no user of its belts asks), and the zipir-egg makers
+  and the pack stop. tag.py classes loop items by recipe, and both breeders share theirs, so fish-egg has no outside
+  user and no hold applies to A. Test: A's fish-egg as a loop-out intake of the fish loop (its agg), patched into the
+  export (py2nb2_w2_strayA.json), seeds 1 and 4. The game check py2_g13b decides first (at hour 8.4: 47 crafts).
