@@ -151,7 +151,10 @@ fn main() {
             eprintln!("seed-stop: loop starters in the first {s} s only");
         }
     }
-    if args.iter().any(|a| a == "--kit-through") || w.params.get("carrier_kit").and_then(|v| v.as_str()) == Some("run") {
+    // (--seed-stop=S runs an L1s export as L1c, whose carrier kit is the warm-up's only: the kit through the run then
+    // only with --kit-through)
+    let as_l1c = args.iter().any(|a| a.starts_with("--seed-stop="));
+    if args.iter().any(|a| a == "--kit-through") || (!as_l1c && w.params.get("carrier_kit").and_then(|v| v.as_str()) == Some("run")) {
         w.kit_through = true;
         if !quiet {
             eprintln!("kit-through: the carrier kit through the run");
