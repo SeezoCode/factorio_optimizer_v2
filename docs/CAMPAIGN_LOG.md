@@ -1970,3 +1970,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   plan has no barrel maker (the barrel network balanced exactly), so lost barrels are never replaced without the kit;
   testing loop_keep 4 there once. Model queue (one at a time beside the three checks): py2 with the fair 2 h warm-up
   (loop_keep 6; loop_keep 4 seed 2), and seeds 4-5 of py2_g13a's own export.
+
+**08:23 UTC 12-04** — chem true L1c + loop_keep 4 (seed 1): 22.5%, dead at hour 5 (no barrel maker in chem's plan:
+  chem L1c stays parked). py2_nb2x with the fair 2 h warm-up + loop_keep 6: 100.0% at the port, FAIL on kept on (last
+  3 h 6, 1, 0; with loop_keep 4 97.3%, dead at hour 9): py2's fish stock still drains slowly (40-50 an hour), and the
+  third warm-up hour's starters carry it through the 10 measured hours, so py2 L1c needs the 3 h warm-up for now
+  (py2_g13a's extra). Forecast runs on py2_g13a's own export (seeds 4, 5) one at a time.
