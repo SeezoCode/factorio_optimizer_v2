@@ -2103,3 +2103,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   loop's own user, runs at 123% of its plan and never reads short. New opt-in **loop_keep_short** (flow.lua and the
   model): a loop's own user holding less than its keep (loop_keep crafts' worth) marks the loop short whatever its
   plan. Running: seeds 1 and 4 with it.
+- 23:50 UTC: **loop_keep_short does not help**: seed 1 53.9% (was 83.2%). With loops read short more often, the
+  short-only cap holds breeder B (the one that feeds the loop's belt: loop-out cap 62% of the time) and the zipir-egg
+  makers stand idle 97%. Stopped (seeds 4 and 6 not finished); the rule stays opt-in, off. Seed 6 of the current set
+  (lh900 + los15): 100.0% at the port but 7 of 9.8 needed in the last 3 h: FAIL. The set is 3 of 6 in the model;
+  py2_g13b (the game, the same set) decides py2's fair L1c.
