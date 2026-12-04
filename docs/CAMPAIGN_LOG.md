@@ -1957,3 +1957,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   is still there (made < used by 40-50 fish an hour): the animal web runs at about 2x plan into belt piles (bones,
   bedding, fertilizer, filtration media grow all run). loop_out_short + loop_out_cap 1.5 (no keep): 100.0% at the
   port, dead from hour 10; with 1.2: 68.1%. Running: loop_keep 4 on seeds 2 and 3, + loop_out_short 1.5, loop_keep 6.
+
+**07:39 UTC 12-04** — py2_nb2x true L1c with loop_keep 4, seeds 2 and 3: **PASS 100.0%** both (packs to the end: last
+  3 h 5, 4, 5 and 5, 4, 3); seed 1 PASS 100.0% (6, 4, 1): **3 of 3**. loop_keep 6 seed 1: PASS 100.0% (6, 4, 0).
+  **Game check py2_g13a started 07:37** (py2 true L1c on py-science-pack-2_nb2, py2's rule set + cap_n 20 + loop_keep
+  4, 3 h warm-up with the starters and the carrier kit in it only, then 10 h measured; ends ~02:00-03:00 12-05).
+  Three checks now share the 4 cores with one model run.
