@@ -2051,3 +2051,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   short of a loop item every two minutes, and with --prime-all every machine is primed. The unfed circuit level is
   L1c (starters and kit in the warm-up only): logistic and py1 pass it; py2's two L1c checks run. Running: chem's
   diagnosis without starters (kit through) to find what holds it at 85%.
+
+**21:16 UTC 12-04** — **chem_g12y FAIL, on a stuck-inserter flag only**: 100.0% at the port, 15 pack crafts in the
+  last 3 h of 18.4 planned (82%, above the 80% bar). The one "stuck" inserter (474.5, 331.5, holding iron plate) had
+  status waiting_for_space_in_destination over the samples and was switched off by its circuit at the end, so
+  verify.py's two tests (status over the samples for "held", status at the end for "waiting for room") each missed
+  it; both are by design under the check's own rule. Fixed in verify.py (a status of waiting for room counts as
+  waiting); under it chem_g12y has no stuck inserter. Chemical's L1s pass stands on chem_g12w either way. The two
+  running py2 checks loaded the old verify.py: if one fails on this alone, its report decides. The free cores: chem
+  without starters (kit through) + loop_keep 4, cap_n 20; chem's diagnosis without starters.

@@ -647,8 +647,11 @@ def judge(report, ports, args):
         print(f"  ({s['x']:g},{s['y']:g}) {s['name']} holding {s.get('holding')} for {s.get('drop_target')} ({s.get('status')})")
     # Waiting for room (a backed-up belt, or direct insertion into a machine that has enough) is by design, and so is
     # an inserter switched off by the flow rules or a circuit with an item in its hand: it was held, not stuck.
+    # (status is the inserter's status over the samples, waiting its status at the end: chem_g12y's iron-plate inserter
+    # stood waiting for room over the samples and switched off by its circuit at the end, so neither test caught it and
+    # the run failed on it with its port at 100% and its pack kept on. Either is by design.)
     held = [s for s in stuck if not s.get("waiting") and s.get("status") in ("disabled_by_script", "disabled_by_control_behavior")]
-    real = [s for s in stuck if not s.get("waiting") and s not in held]
+    real = [s for s in stuck if not s.get("waiting") and s not in held and s.get("status") != "waiting_for_space_in_destination"]
     if len(stuck) - len(held) - len(real):
         print(f"  ({len(stuck) - len(held) - len(real)} of them wait for room where they drop: surplus backing up, not a fault)")
     if held:
