@@ -135,7 +135,7 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-12-04 07:40 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
+As of 2026-12-04 12:15 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
 
 - **The user's Mac is disconnected** (the user, 2026-12-03): do not use it. Keep 4 cores busy (game checks first),
   a Monitor armed (re-arm at each 30-minute expiry). The container restarted twice on 12-02 (~23:33, ~00:33 UTC):
@@ -157,8 +157,12 @@ As of 2026-12-04 07:40 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   UTC; on plan at game hour 4.3; the model 4 of 5 seeds, mean 97.6%). chem_g12y (chem_g12w + cap_n 20; ends ~21:00).
   **py2_g13a** (py2 true L1c on py-science-pack-2_nb2, block 19 re-searched under route.last_user_below 0.5 +
   route.last_user_loop; py2's rule set + cap_n 20 + loop_keep 4; 3 h warm-up (an extra over the fair 2 h), then 10 h;
-  started 07:37, ends ~02:00-03:00 12-05; the model 3 of 3 seeds PASS 100.0%). Start scripts:
-  scratchpad/start_chem_g12w.sh, start_chem_g12y.sh, start_py2_g13a.sh (each takes `resume`). chem L1c (true) is
+  started 07:37, ends ~02:00-03:00 12-05; the model 5 of 5 seeds PASS 100.0%). **py2_g13b** (12:12; py2 fair L1c:
+  py2_g13a's set with loop_hold_s 900 instead of 300 + loop_out_cap 1.5 with loop_out_short (outside users of a loop
+  capped at 1.5x plan only while the loop is short), the fair 2 h warm-up; the model 2 of 4 seeds, the failures the
+  fish loop running dry at hour 8; ends ~05:00 12-05). Four checks on the four cores: model work waits for
+  chem_g12w's end (~18:45). Start scripts: scratchpad/start_chem_g12w.sh, start_chem_g12y.sh, start_py2_g13a.sh,
+  start_py2_g13b.sh (each takes `resume`). chem L1c (true) is
   parked: its barrels drift between the barrel loops (the water-barrel loop over plan, the tall-oil loop starved);
   closing every belt end in the model gives 40.6% only. py2's L1c fix (12-04): the fish loop's stock queued past its
   own breeders (layout), then outside users over plan (loop_keep 4 lets the loop grow to carry them).

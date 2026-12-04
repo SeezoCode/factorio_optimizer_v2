@@ -2017,3 +2017,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   runs dry (made 0.13/s, used 0.14/s); where it passes it drains too, more slowly. Last tries on the failing seeds
   1 and 4: the same with an unlimited hold, and with loop_keep 6; then the fair-warm-up game check (py2_g13b) starts
   with the best set.
+
+**12:11 UTC 12-04** — On the failing seed 1, neither last try helps: unlimited hold + short-only cap 90.5% (fish
+  balanced, the pack stops for hours 7-8 and 11-12), loop_keep 6 + 900 s hold 99.9% at the port but FAIL on kept on
+  (last 3 h 2, 0, 0). **Game check py2_g13b started 12:12**: py2 fair L1c (2 h warm-up, starters and the carrier kit
+  in it only) with py2_g13a's set + loop_hold_s 900 + loop_out_cap 1.5 + loop_out_short (the model 2 of 4 seeds); ends
+  ~05:00 12-05. Four checks on the four cores; the model waits for chem_g12w's end (~18:45).
