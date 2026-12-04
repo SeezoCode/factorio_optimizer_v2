@@ -1912,3 +1912,16 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   belt (a loop's own user ahead of a slower one at the end), not the rules. Testing the model's --loop-belts (each belt
   end closed back into its chain, as a return belt would) on true L1c for chem and py2: if it holds, the designer fix
   is a loop's own user (or the biggest) last on its belt, or return belts.
+
+**05:26 UTC 12-04** — the model's --loop-belts (every belt end closed back into its chain) on true L1c, seed 1, cap_n 20:
+  **py2 99.9%** at the port (baseline 35.8%; packs 4, 6, 6, 7, 5, 7, 7, 7, 5, 4, 2, 0: fails "kept on"), chem 40.6%
+  (baseline 28.3%; dead from hour 5). New  (only the belt ends inside a box; commit
+  de1ece2): py2's block 19 alone (the fish loop's block, 100 of 874 ends) gives the same, **100.0%**, packs to hour 10
+  (2, 2, 4, 7, 5, 6, 7, 6, 7, 3, 0...). So py2's block 19 belt order is the layout lever. What ends it then: fish used
+  0.148/s, made 0.124/s (plan 0.094/0.098): users outside the loop over plan (a fish renderer 251% at its rate cap 2,
+  korlex milk 181%, korlex food 176%); quota_hold on top: 58.0%. chem's barrels drift between the barrel loops (the
+  water-barrel filler 128%, the tall-oil filler starved at 16% while its comb emptier waits on it). New designer option
+  **route.last_user_loop** (with route.last_user_below: the chain's last user is the biggest of the loop's own users,
+  a consumer making an item the chain's makers take; commit f610880, snapshot /opt/fo/1204-0512 current). Running:
+  py-science-pack-2_nb2 = py2_nb with block 19 re-searched under last_user_below 0.5 + last_user_loop (resume.sh),
+  and py2 lb19 + rate_cap 1.2 in the model.
