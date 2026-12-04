@@ -1925,3 +1925,15 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   a consumer making an item the chain's makers take; commit f610880, snapshot /opt/fo/1204-0512 current). Running:
   py-science-pack-2_nb2 = py2_nb with block 19 re-searched under last_user_below 0.5 + last_user_loop (resume.sh),
   and py2 lb19 + rate_cap 1.2 in the model.
+
+**06:07 UTC 12-04** — py2 true L1c with block 19's belt ends closed in the model (lb19, seed 1, cap_n 20; 100.0%, dead
+  at hour 10) plus a rule: rate_cap 1.2 **26.0%** (dead at hour 6: zipir eggs at 17%), fill_cap_main 2 **dead at hour
+  6** too, quota_hold 58.0%: every tighter cap kills the start (the over-plan running fills belts and stocks). Why the
+  fish run short at hour 10 (lb19 with --flow skin, bones, meat and --diagnose): the animal web runs at 2-3x its plan
+  (dried meat 748%, simik food 290%, bonemeal 246%, the simik/vrauks/arqad renderers at 205-295% at their caps), and
+  the fish breeders' 13% share to block 7 piles before korlex food (230 queued past a fish renderer) while the fish-egg
+  breeder waits on fish (fish 1108 at hour 4, 360 at the end; eggs 370 stuck before the second fish breeder, idle).
+  **py-science-pack-2_nb2** (block 19 re-searched under route.last_user_below 0.5 + last_user_loop, the other blocks
+  refined, the stitch): **valid, 616 x 560** (nb 580 x 661) in 29 min; exported as py2_nb2x (--export-only, the L1c
+  flags with a 3 h warm-up). Running: py2_nb2x true L1c in the model; lb19 + loop_route (the fish breeders send fish
+  only to the loop's belt while the loop is short).
