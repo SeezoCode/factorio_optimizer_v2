@@ -1862,3 +1862,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   combs, 5 used make 12 empty), here bitumen-comb waits for filled combs: the barrels run out. The kit through the run
   gave 731 barrels (388 in the warm-up): barrels leak about 34 an hour after it. chem_g12x (L1c, cap_n 20) prepared, not
   started. Running: where the barrels go; cap_n 20 on L1s (a backup for chem_g12w).
+
+**02:50 UTC 12-04** — started game check **chem_g12y**: chem L1s, chem_g12w's rules + cap_n 20 (the model on
+  chem_g12w's export, L1s, cap_n 20: seeds 1, 2 **100.0, 97.9%**; without: 95.8, 93.4). Runs beside chem_g12w;
+  either passing takes chem from L5 to L1s. (chem_g12x, the L1c variant, stays unstarted: the model 18–34%.)
+  True chem L1c, where the barrels go (seed 3): 125 of them on a 34-tile dead-end belt into the wax-barrel machine
+  (planned 0.0001 crafts/s), the rest in the water-barrel loop (ulric, run at 142–169% of plan); every barrel recipe
+  returns its barrels, so they fill buffers rather than leak. arqad-filled-comb-1 waits for barrels 88% of the time
+  (15% of plan). Testing longer warm-ups (the kit and starters until its end): 4 h seeds 1, 2; 6 h seed 1.
