@@ -1902,3 +1902,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   true chem L1c fails on the layout's barrel return routing (returned barrels don't reach the fillers that need them),
   not on the rules: it needs layout work (or a barrel return to the busy fillers). chem L1c parked; the two L1s
   checks run on.
+
+**04:54 UTC 12-04** — py2's L1c failure, from the model's item balance (py2nb, 3 h warm-up, cap_n 20, seed 1: packs 3,
+  2, 4, 6, 4, 4, then 0 from hour 6; 35.8%): the fish loop deadlocks with its stock out of reach. 308 fish queue past
+  the fish-egg breeder (breed-fish-egg-1, short of fish) toward the zipir-egg makers, 295 fish eggs past the fish
+  breeder (breed-fish-2-agressive-selection, short of eggs) toward fungal-substrate-03 and the xyhiphoe cubs, 204 fish
+  past the full-render-fish makers. Each loop member stands short while its input lies further down its belt; neither
+  can make the other's input again once the starters stop. Same class as chem's barrels: the layout's user order on a
+  belt (a loop's own user ahead of a slower one at the end), not the rules. Testing the model's --loop-belts (each belt
+  end closed back into its chain, as a return belt would) on true L1c for chem and py2: if it holds, the designer fix
+  is a loop's own user (or the biggest) last on its belt, or return belts.
