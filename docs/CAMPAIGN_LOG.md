@@ -1875,3 +1875,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **33.1, 42.5%**; 6 h seed 1 58.8% — the packs stop 3–5 h after the kit, every time. Barrels are filled faster
   than emptied (used 0.185/s, made 0.181/s: about 16 an hour into filled-barrel buffers; the water-barrel filler at
   142% of plan). Testing: the six barrel fillers without fills and with ahead 1 (seeds 1, 2).
+
+**03:25 UTC 12-04** — true chem L1c, barrel fillers without fills (ahead 1): **6.7, 2.3%** — far worse: every barrel
+  loop then runs at 15–50% from the start (the loops' long belts need a stock of barrels in circulation). The barrels
+  must come from the warm-up's kit instead: does what the kit gives level off? Running the L1s export (kit through)
+  for 24 h and 48 h (12 h: 731 barrels).
