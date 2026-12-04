@@ -381,9 +381,11 @@ impl Flow {
         let loop_window = num(p.get("loop_window")).unwrap_or(1800.0);
         // History: kept for the longest window, a step for about 240 entries.
         let mut keep = quota_window.max(loop_window).max(600.0) * 60.0;
+        // (long enough for the rate cap's window too: cap_n planned crafts)
+        let cn = num(p.get("cap_n")).unwrap_or(3.0);
         if let Some(c) = crafts {
-            if c > 0.0 && c * 600.0 < 3.0 {
-                keep = keep.max((3.0 / c).min(14400.0) * 60.0);
+            if c > 0.0 && c * 600.0 < cn {
+                keep = keep.max((cn / c).min(14400.0) * 60.0);
             }
         }
         for g in ings.iter() {

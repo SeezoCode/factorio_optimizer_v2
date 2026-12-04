@@ -44,7 +44,9 @@ return function(ctx)
   -- History: crafts every 10 seconds, kept for the longest window.
   local h = mem.hist
   local keep = math.max(p.quota_window or 1800, p.loop_window or 1800, 600) * 60
-  if p.crafts and p.crafts > 0 and p.crafts * 600 < 3 then keep = math.max(keep, math.min(3 / p.crafts, 14400) * 60) end
+  -- (Long enough for the rate cap's window too: cap_n planned crafts.)
+  local cn = p.cap_n or 3
+  if p.crafts and p.crafts > 0 and p.crafts * 600 < cn then keep = math.max(keep, math.min(cn / p.crafts, 14400) * 60) end
   for _, g in pairs(p.ings) do
     if g.take and g.take > 0 and g.amt and g.amt > 0 and (g.take / g.amt) * (p.quota_window or 1800) < 3 then
       keep = math.max(keep, math.min(3 * g.amt / g.take, 14400) * 60)
