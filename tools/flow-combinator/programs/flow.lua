@@ -228,8 +228,11 @@ return function(ctx)
   if wanted and not p.target and p.rate_cap and p.rate_cap > 0 and p.crafts and p.crafts > 0 then
     -- (Cap slow: a machine planned for fewer than three crafts in ten minutes is capped over the time three planned
     -- crafts take, four hours at most, plus one craft.)
+    -- (cap_n: with it, a machine planned for fewer than cap_n crafts in ten minutes is capped over the time cap_n
+    -- planned crafts take, plus one craft: slack 3 in ten minutes let a machine planned for five there run at 160%.)
+    local cn = p.cap_n or 3
     local win, slack = 600, p.slack or 3
-    if p.cap_slow ~= false and p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
+    if p.cap_slow ~= false and p.crafts * 600 < cn then win, slack = math.min(cn / p.crafts, 14400), 1 end
     local made, span = made_since(win)
     -- (Fill for a by-product only up to fill_cap times the plan: chem's melamine, planned at 0.0001 crafts/s, made
     -- CO2 and sludge on the side and ran at 150 times its plan for an acetic acid plant behind on CO2, on scarce

@@ -200,6 +200,7 @@ pub struct Flow {
     loop_hold_s: Option<f64>,
     relief_keep_s: f64,
     cap_slow: bool,
+    cap_n: Option<f64>,
     behind_slow: bool,
     loop_quiet: bool,
     quota_hold: bool,
@@ -428,6 +429,7 @@ impl Flow {
             loop_hold_s: num(p.get("loop_hold_s")),
             relief_keep_s: num(p.get("relief_keep_s")).unwrap_or(60.0),
             cap_slow: !matches!(p.get("cap_slow"), Some(Value::Bool(false))),
+            cap_n: num(p.get("cap_n")),
             behind_slow: is_true(p.get("behind_slow")),
             loop_quiet: is_true(p.get("loop_quiet")),
             quota_hold: is_true(p.get("quota_hold")),
@@ -795,8 +797,9 @@ impl Flow {
         if wanted && !self.target && self.rate_cap.map_or(false, |r| r > 0.0) && has_cp {
             let rc = self.rate_cap.unwrap();
             let (mut win, mut slack) = (600.0, self.slack);
-            if self.cap_slow && cp * 600.0 < 3.0 {
-                win = (3.0 / cp).min(14400.0);
+            let cn = self.cap_n.unwrap_or(3.0);
+            if self.cap_slow && cp * 600.0 < cn {
+                win = (cn / cp).min(14400.0);
                 slack = 1.0;
             }
             let (made, span) = ms(&self.mem.hist, tick, crafts, win);
