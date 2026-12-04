@@ -1833,3 +1833,17 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   <out>/checkpoint; `--resume` starts from it. The helpers moved out of storage; tested on auto_c1 (killed at game
   1162 s, resumed, ran to the end, PASS). chem_g12w restarted on it at 00:56 (ends ~13:40 UTC). After a container
   restart: `scratchpad/start_<solve>.sh resume` (appends to verify.out).
+
+**01:59 UTC 12-04** — the model on chem_g12w's export:
+  - L1s forecast over five seeds: 95.8, 93.4, 98.8, 100.0, 100.0% (4 of 5 pass, mean 97.6%). chem_g12w (restarted
+    00:56, runs at 0.8x real time) ends ~16:20 UTC; it checkpoints every 20 min (4 MB, 1 s each).
+  - chem L1c diagnosis: the small ammonia users run at 130–220% of plan whether or not they fill (fill off for them
+    only: 87.2%, unchanged), so the cause is the rate cap's window, not fills: a machine planned for under 3 crafts
+    in 10 min may make one more per window (up to +33%), one planned for 3–10 there 3 more (a machine planned for
+    5 ran at 160%). And cobalt extract: 150 items end up on the stainless/nisi belts (about 6 h of tpa's needs)
+    while tpa, 400 tiles away, starves; nisi (cobalt in 2, back 2 at 50%) runs at 167% and its relief exit voids
+    46 of its by-product.
+  - New opt-in setting **cap_n** (commit 43e660e; Lua program and model): machines planned for under N crafts in
+    10 min are capped over the time N planned crafts take, plus one craft. chem L1c seed 1: cap_n 10 **92.8%**
+    (was 85.5%), cap_n 6 75.4% (fell to 0 at the end); L1s seed 2: cap_n 10 96.8% (was 93.4%).
+    Running: cap_n 10 seeds 2, 3; cap_n 20.

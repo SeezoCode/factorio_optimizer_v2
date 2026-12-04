@@ -154,7 +154,7 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g; again on the right odds + share_strict: logi_g12k, 12-03), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
 - **Running** (01:00 UTC 12-04): game check chem_g12w (chem L1s by circuit + ahead=3 + share_strict + busy_free=0.9 +
   share_hands + share_sources + fill_cap 2 + rate_cap 1.1 + mean crafts; restarted 00:56 after a container restart,
-  ends ~13:40 UTC; the model's forecast 95.8%). chem_g12u died in the restart at game 30242 s (~87% measured, short).
+  ends ~16:20 UTC at 0.8x real time; the model's forecast 4 of 5 seeds, mean 97.6%). chem_g12u died in the restart at game 30242 s (~87% measured, short).
   chem_g12v stopped at 23:56 (its share flow ignored the phosphate input port; fixed by share_sources). py2_nb1 stopped
   at 22:58 (the model 39.3%: the fish loop starves). **py2_g12e PASS (L1s, 18:05 UTC)**. The free cores run the model:
   chem L1c best 87.4% (share_hands + fill_cap 2 + rate_cap 1.1 + mean crafts); py2 L1c best 52.3% (3 h warm-up).
