@@ -1847,3 +1847,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
     10 min are capped over the time N planned crafts take, plus one craft. chem L1c seed 1: cap_n 10 **92.8%**
     (was 85.5%), cap_n 6 75.4% (fell to 0 at the end); L1s seed 2: cap_n 10 96.8% (was 93.4%).
     Running: cap_n 10 seeds 2, 3; cap_n 20.
+
+**02:20 UTC 12-04** — cap_n, continued (chem_g12w's export as L1c, 12 h):
+  - The craft history was kept for three planned crafts at most, cutting a longer cap_n window short (fixed, commit
+    636bd33, Lua and model). After the fix: cap_n 10 seed 1 87.8%, seed 2 100.0%; cap_n 20 seed 1 **96.6%** (packs
+    7, 6, 6, 5, 7, 4, 7, 7, 7, 7, 8, 8). ammonium-chloride-2 still runs at about 190% (to look at).
+  - The model ran an L1s export as L1c with the carrier kit through the run; a check at L1c hands carriers out in
+    the warm-up only. `--seed-stop=` now ends the kit at the warm-up's end too (commit c902269), so the chem L1c
+    figures since 00:10 (87.4% etc.) had the kit through. Running: cap_n 20, seeds 1–3, kit in the warm-up only.
