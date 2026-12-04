@@ -1,0 +1,1 @@
+py-science-pack-1_m2 + the moss farm's self-exit built into the blueprint (tag.py --built --merge-only) --prime-all --warmup 7200 --measure 36000

@@ -331,6 +331,8 @@ def main():
                                     "--export-built FILE): its overflow exits and fluid voids are added to the blueprint")
     ap.add_argument("--loop-deep", type=int, default=None, metavar="D",
                     help="an item with no user within three recipe steps of a maker, but one within D, is a loop item too")
+    ap.add_argument("--merge-only", action="store_true",
+                    help="no flow-mod tags: only the parts from --built (a plain blueprint for the levels without the mod)")
     ap.add_argument("-o", "--output", help="where to write the tagged string (default <out>/flow_blueprint.txt)")
     a = ap.parse_args()
     job = json.load(open(a.job))
@@ -342,7 +344,7 @@ def main():
     plan = json.load(open(rebalanced if os.path.exists(rebalanced) else os.path.join(a.out, "plan.json")))
     ports = json.load(open(os.path.join(a.out, "ports.json")))
     bp = decode(open(os.path.join(a.out, a.blueprint)).read())
-    machines, ends = tag(bp, plan, ports, targets, recipes, a.loop_deep)
+    machines, ends = (0, 0) if a.merge_only else tag(bp, plan, ports, targets, recipes, a.loop_deep)
     added = {}
     if a.built:
         # (Pipes: the kinds the blueprint itself uses; the check extends a port with the neighbouring pipe's own kind.)
