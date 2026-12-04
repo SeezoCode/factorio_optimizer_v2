@@ -201,8 +201,12 @@ fn main() {
             }
         }
     }
-    if args.iter().any(|a| a == "--loop-belts") {
-        let k = w.belts.loop_dead_ends();
+    let lbox = args.iter().find_map(|a| a.strip_prefix("--loop-belts-box=")).map(|v| {
+        let f: Vec<f64> = v.split(',').map(|x| x.parse().expect("--loop-belts-box=x0,y0,x1,y1")).collect();
+        (f[0], f[1], f[2], f[3])
+    });
+    if args.iter().any(|a| a == "--loop-belts") || lbox.is_some() {
+        let k = w.belts.loop_dead_ends_in(lbox);
         if !quiet {
             eprintln!("loop-belts: {} belt ends closed into loops", k);
         }

@@ -283,7 +283,22 @@ impl Belts {
     /// Model experiment (--loop-belts): each dead-end path (a belt end) exits into the start of its chain (walking back
     /// through continuations), as if a return belt closed the chain into a loop. Returns how many it closed.
     pub fn loop_dead_ends(&mut self) -> usize {
+        self.loop_dead_ends_in(None)
+    }
+
+    /// --loop-belts-box=x0,y0,x1,y1: only the belt ends with a belt of their path inside that box (game tiles).
+    pub fn loop_dead_ends_in(&mut self, bx: Option<(f64, f64, f64, f64)>) -> usize {
         let n = self.paths.len();
+        let mut inside = vec![bx.is_none(); n];
+        if let Some((x0, y0, x1, y1)) = bx {
+            for e in self.ents.iter() {
+                if e.pos.0 >= x0 && e.pos.0 <= x1 && e.pos.1 >= y0 && e.pos.1 <= y1 {
+                    for l in e.lanes.iter().flatten() {
+                        inside[l.0] = true;
+                    }
+                }
+            }
+        }
         let mut pred: Vec<Option<usize>> = vec![None; n];
         for (i, p) in self.paths.iter().enumerate() {
             if let Exit::Path(q, e) = p.exit {
@@ -294,7 +309,7 @@ impl Belts {
         }
         let mut closed = 0;
         for d in 0..n {
-            if self.paths[d].exit != Exit::None {
+            if self.paths[d].exit != Exit::None || !inside[d] {
                 continue;
             }
             let mut h = d;
