@@ -2032,3 +2032,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **L1s**. The free core runs py3 in the model (L1s, baseline and with every belt end closed, --loop-belts) to size a
   layout re-search for py3. Note: tools/py-campaign/progress.py mis-reads the newer runs (it dropped py2's L1s pass):
   the table was patched by hand.
+
+**20:42 UTC 12-04** — py3 in the model at L1s (py3_cx export + util; relief_keep, fill_cap 2, share_strict,
+  catalyst_fill, loop_hold_s 300, cap_n 20, loop_keep 4, busy_free 0.9; starters and kit through), seed 1: **32.3%**
+  (11-15 crafts an hour of the plan's 24.5, dead at hour 9). With every belt end closed into its chain (--loop-belts,
+  1,080 ends): **20.4%**, dead at hour 6. So py3's shortfall is not belt order: a last_user re-search would not lift
+  it; py3 stays at L5. Next on the free core: which help chem's L1s pass leans on, starters or the kit (chem_g12w's
+  export, seed 1: starters in the warm-up only with the kit through; then the kit in the warm-up only with the
+  starters through).
