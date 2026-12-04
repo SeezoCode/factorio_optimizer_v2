@@ -6094,7 +6094,8 @@ script.on_event(defines.events.on_tick, function()
         for item in pairs(wants) do
           if carrier[item] and r then
             m.cshort[item] = m.cshort[item] or game.tick
-            if game.tick - m.cshort[item] >= 7200 and not full[item] then
+            -- (params.kit_after_s: after that long short, not two minutes)
+            if game.tick - m.cshort[item] >= (run.params.kit_after_s or 120) * 60 and not full[item] then
               local amount = 1
               for _, ing in pairs(r.ingredients) do if ing.name == item then amount = ing.amount end end
               local rate = ((run.params.demand_of or {})[r.name] or {})[item] or 0

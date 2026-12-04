@@ -160,6 +160,16 @@ fn main() {
             eprintln!("kit-through: the carrier kit through the run");
         }
     }
+    // (--kit-after=S, or the check's params.kit_after_s: the kit hands in after a machine stood short of a carrier S
+    // seconds, not 120)
+    if let Some(s) = args.iter().find_map(|a| a.strip_prefix("--kit-after=")).map(|s| s.parse::<f64>().expect("--kit-after=seconds"))
+        .or_else(|| w.params.get("kit_after_s").and_then(|v| v.as_f64()))
+    {
+        w.kit_after = Some((s * 60.0) as u64);
+        if !quiet {
+            eprintln!("kit-after: the kit hands in after {s} s short");
+        }
+    }
     // (--tank neutron=25000,...: model experiment, a storage tank of that capacity on each pipe segment of the fluid)
     if let Some(i) = args.iter().position(|a| a == "--tank") {
         for kv in args.get(i + 1).cloned().unwrap_or_default().split(',') {

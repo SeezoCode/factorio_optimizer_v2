@@ -833,6 +833,8 @@ def main():
     ap.add_argument("--relief-main", action="store_true",
                     help="with --relief or --relief-gate: only a product the machine was planned for (the plan's main "
                          "product of its recipe) counts as still wanted, never a by-product")
+    ap.add_argument("--kit-after", type=float, default=None, metavar="S",
+                    help="with --carrier-kit: hand in after a machine stood S seconds short of a carrier (default 120)")
     ap.add_argument("--carrier-kit", nargs="?", const="warmup", choices=["warmup", "run"],
                     help="loop carriers as a player's kit: the check hands in only the empty form (barrels, cages, plain "
                          "bricks: a carrier some recipe makes from no other carrier), never a filled one (a caged animal "
@@ -1547,6 +1549,9 @@ def main():
               f"the check puts in loop carriers as a player would")
     if args.carrier_kit:
         params["carrier_kit"] = args.carrier_kit
+        if args.kit_after is not None:
+            params["kit_after_s"] = args.kit_after
+            print(f"kit-after: the kit hands in after a machine stood {args.kit_after:g} s short of a carrier (not 120)")
         # (The kit hands in where --flow's or --bootstrap's shortage records show a starved carrier user: without
         # either, as at the built level (L1), it never handed in anything. Py logistic science's water-barrel fillers
         # stood with water and no empty barrels, the mukmoux calves without water barrels, and no barrel came back.)

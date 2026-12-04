@@ -116,6 +116,8 @@ pub struct World {
     pub seed_through: bool,
     /// The carrier kit through the run (the check's --carrier-kit run).
     pub kit_through: bool,
+    /// the kit hands in after a machine stood short of a carrier this many ticks (default 7200: two minutes)
+    pub kit_after: Option<u64>,
     // measurement
     pub measuring: bool,
     pub target_items: Vec<Sig>,

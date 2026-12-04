@@ -1419,7 +1419,7 @@ impl World {
                 if !self.carrier_base.contains(&s) {
                     continue;
                 }
-                if tick - since >= 7200 && !full.contains(&s) {
+                if tick - since >= self.kit_after.unwrap_or(7200) && !full.contains(&s) {
                     let rname = self.recipes[r].name.clone();
                     let a = self.recipes[r].ingredients.iter().find(|i| i.sig == s).map(|i| i.amount).unwrap_or(1.0);
                     let rate = self.demand_of.get(&(rname, s)).cloned().unwrap_or(0.0);
