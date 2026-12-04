@@ -1976,3 +1976,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   3 h 6, 1, 0; with loop_keep 4 97.3%, dead at hour 9): py2's fish stock still drains slowly (40-50 an hour), and the
   third warm-up hour's starters carry it through the 10 measured hours, so py2 L1c needs the 3 h warm-up for now
   (py2_g13a's extra). Forecast runs on py2_g13a's own export (seeds 4, 5) one at a time.
+
+**08:50 UTC 12-04** — Forecast on py2_g13a's own export (the game check's rules, 3 h warm-up), seeds 4 and 5: **PASS
+  100.0%** both (last 3 h 5, 5, 4 and 6, 4, 0): with nb2x's seeds 1-3, **5 of 5** in the model. Next in the model
+  queue: py2 with the fair 2 h warm-up and outside users held off the fish loop longer (loop_hold_s 1800 and unlimited
+  instead of 300), to see whether the hold stops the slow fish drain.
