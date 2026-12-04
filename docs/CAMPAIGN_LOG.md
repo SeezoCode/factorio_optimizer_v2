@@ -1987,3 +1987,11 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   fish made 0.205/s and used 0.203/s (with 300 s: made 0.162, used 0.173, the slow drain), so the longer hold stops
   the drain. Unlimited hold: PASS 99.9% too but uneven (an hour of 1 pack, last 3 h 7, 2, 3). Running: loop_hold_s
   1800 on seeds 2 and 3; if they pass, a fair-warm-up py2 L1c game check follows when a core frees.
+
+**10:13 UTC 12-04** — py2 fair L1c (2 h warm-up) with loop_hold_s 1800: seeds 2 and 3 **FAIL** (86.6%, dead at hour 8;
+  94.7%, dead at hour 9): 1 of 3, so the fair-warm-up game check (solves/py2_g13b, prepared) waits. On seed 2 the fish
+  breeder ran at 134% of plan and the two fish renderers (full-render-fish) at 192% (30-70 crafts an hour, plan 13):
+  a slow machine's rate cap (2x plan over the time 20 planned crafts take, plus one) gives way to a fill. Capping
+  every loop's outside users (loop_out_cap) saves the fish but starves the other animal loops' users (vrauks, arqad):
+  1.5 **71.5%**, 1.2 **50.6%** (seed 2). Next on seed 2: the cap only while the loop is short (loop_out_short), then
+  the model's diagnosis to see what keeps the renderers asked.
