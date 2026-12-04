@@ -1880,3 +1880,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   loop then runs at 15–50% from the start (the loops' long belts need a stock of barrels in circulation). The barrels
   must come from the warm-up's kit instead: does what the kit gives level off? Running the L1s export (kit through)
   for 24 h and 48 h (12 h: 731 barrels).
+
+**04:05 UTC 12-04** — the model: chem L1s with cap_n 20 (chem_g12y's rules), seeds 1–3: 100.0, 97.9, **93.9%** (2 of 3;
+  without cap_n 4 of 5, mean 97.6%) — the two checks have about the same odds. The L1s export over 24 h (kit
+  through, cap_n 20): 100.0% (packs 4–8 an hour to the end), the kit handed in 894 barrels (731 by 12 h: about 14 an
+  hour by then, 34 before). New: `--kit-after S` (commit 78eb5dc; check and model): the kit hands in after a machine
+  stood S seconds short of a carrier instead of 120, to fill the barrel loops within the warm-up. Running: true L1c
+  with kit-after 20 s (2 h and 4 h warm-ups); the 48 h run.
