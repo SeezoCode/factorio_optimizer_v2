@@ -1981,3 +1981,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   100.0%** both (last 3 h 5, 5, 4 and 6, 4, 0): with nb2x's seeds 1-3, **5 of 5** in the model. Next in the model
   queue: py2 with the fair 2 h warm-up and outside users held off the fish loop longer (loop_hold_s 1800 and unlimited
   instead of 300), to see whether the hold stops the slow fish drain.
+
+**09:17 UTC 12-04** — py2_nb2x true L1c with the **fair 2 h warm-up**, loop_keep 4 and outside users held off the fish
+  loop up to 1800 s in a row (loop_hold_s 1800, was 300), seed 1: **PASS 99.9%** (packs by hour 3, 5, 5, 6, 6, 6, 5, 5, 6, 5, 6, 3);
+  fish made 0.205/s and used 0.203/s (with 300 s: made 0.162, used 0.173, the slow drain), so the longer hold stops
+  the drain. Unlimited hold: PASS 99.9% too but uneven (an hour of 1 pack, last 3 h 7, 2, 3). Running: loop_hold_s
+  1800 on seeds 2 and 3; if they pass, a fair-warm-up py2 L1c game check follows when a core frees.
