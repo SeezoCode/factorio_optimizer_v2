@@ -1817,7 +1817,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
 
 **00:20 UTC 12-04** — chem L1c model sweep on chem_g12v's export (share_hands, fill_cap 2, mean crafts), 12 h chains:
   rate_cap 1.1 seed 1 **87.4%** (C), seed 2 81.9% (D); rate_cap 1.0 seed 1 41.2% (E: no headroom for the loops, fish
-  made at 30% of plan, packs stop at hour 9 on pu-238 under the silicate chain); rate_cap 1.2 seed 1 67.1% (A).
+  made at 30% of plan, packs stop at hour 9 on pu-238 under the silicate chain); (A, quota_factor 1.2: 67.1%, logged at 00:10.)
   1.1 it is. The ammonia users still run 130–220% of plan (ammonium chloride 216%, microfiber 185–192%, rayon 148%):
   a cell filling for a main product that runs behind may go to fill_cap_main (4×) past the rate cap. Next: fill_cap_main
   2 and 1.5 (F, G), after the model's forecast of chem_g12w (L1s as built, and L1c with seed-stop 7200).
