@@ -2023,3 +2023,12 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (last 3 h 2, 0, 0). **Game check py2_g13b started 12:12**: py2 fair L1c (2 h warm-up, starters and the carrier kit
   in it only) with py2_g13a's set + loop_hold_s 900 + loop_out_cap 1.5 + loop_out_short (the model 2 of 4 seeds); ends
   ~05:00 12-05. Four checks on the four cores; the model waits for chem_g12w's end (~18:45).
+
+**19:54 UTC 12-04** — **chem_g12w PASS: chemical science passes L1s in the game** (2 h warm-up + 10 h measured, chem_cx3
+  layout, circuit control with the loop starters and the carrier kit all along): 96.1% of plan at the port, 19 pack
+  crafts in the last 3 hours of 18.4 planned; pack crafts 40, 50, 61, 70, 79 at game hours 6, 7.2, 8.4, 9.6, 10.8 (7.5-9
+  an hour, plan 6.1). The kit handed in 354 barrels, only 18 of them while measured; the starters while measured were
+  large (sand 145,790, iron oxide 97,303, fish 8,433; py2's L1s pass py2_g12e was alike). Chemical's fairest pass: L5 →
+  **L1s**. The free core runs py3 in the model (L1s, baseline and with every belt end closed, --loop-belts) to size a
+  layout re-search for py3. Note: tools/py-campaign/progress.py mis-reads the newer runs (it dropped py2's L1s pass):
+  the table was patched by hand.
