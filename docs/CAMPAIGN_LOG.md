@@ -2006,3 +2006,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   filler and ulric-cub-4 stand short with barrels on their own pickup belt, their inserters held (the long loop hold
   holds barrel users too). The hot-air chain also waits on coal at hour 8. Next on seed 2: the short-only cap with
   holds of 300 s and 900 s.
+
+**11:03 UTC 12-04** — py2 fair L1c (2 h warm-up), seed 2, short-only loop_out_cap 1.5 with shorter holds: loop_hold_s
+  300 FAIL on kept on by a hair (100.0% at the port, 9 crafts in the last 3 h of 9.8 needed; packs 3, 6, 5, 6, 6, 6, 6,
+  5, 7, 5, 4, 0); **loop_hold_s 900 PASS 100.0%** (packs 3, 6, 5, 6, 6, 6, 5, 7, 6, 7, 4, 4; fish made 0.189/s, used
+  0.200/s; barrels made 0.175/s, used 0.154/s). Seed 2 was the hard one; running the same on seeds 1, 3, 4.
