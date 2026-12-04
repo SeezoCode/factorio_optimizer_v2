@@ -2040,3 +2040,14 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   it; py3 stays at L5. Next on the free core: which help chem's L1s pass leans on, starters or the kit (chem_g12w's
   export, seed 1: starters in the warm-up only with the kit through; then the kit in the warm-up only with the
   starters through).
+
+**21:08 UTC 12-04** — What chem's L1s pass leans on (chem_g12w's export, seed 1, the model): starters only in the
+  warm-up with the kit through **85.5%** (alive to the end, 4-9 crafts an hour); the kit only in the warm-up with the
+  starters through **PASS 100.0%** (6-9 an hour). So the **starters**, not the barrels, carry chem's L1s pass. In the
+  game (chem_g12w, measured 10 h) the starters handed in a large share of several items' planned use: sand 4.05/s
+  (39% of the plan's 10.26/s), iron oxide 2.70/s (43%), acetone 1.73/s (46%), seaweed 40%, biomass 51%, fish 36%,
+  nickel plate 29%, ash and guar seeds 106%. py2's L1s pass (py2_g12e) alike: saline water 86%, coke 123%, moss 83%,
+  fish 72%. **L1s ("built + starters") is a heavily fed level** for Py: a starter tops up any primed machine standing
+  short of a loop item every two minutes, and with --prime-all every machine is primed. The unfed circuit level is
+  L1c (starters and kit in the warm-up only): logistic and py1 pass it; py2's two L1c checks run. Running: chem's
+  diagnosis without starters (kit through) to find what holds it at 85%.
