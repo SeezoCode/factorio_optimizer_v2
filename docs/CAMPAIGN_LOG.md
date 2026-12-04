@@ -1798,3 +1798,13 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   6, 6, 7, 6, 6, 6, 0; seed 1 82.2%). Now the pack waits on tpa <- cobalt extract <- cyanic acid <- ammonia: its
   maker at 140% of plan and still short, its users over plan (ammonium chloride 212%, microfiber 177%, rayon 151%,
   melamine 417%: slow machines, whose cap window allows a craft over). Next: quota_factor 1.2, rate_cap 1.1.
+- 00:10 UTC 12-04, the model: chem L1c (share_hands, fill_cap 2, mean crafts) with rate_cap 1.1 **87.4%** (packs 7,
+  7, 3, 8, 6, 4, 3, 5, 5, 6, 8, 4: kept on to the end, the last 3 hours 18 of 18.4); + quota_factor 1.2 67.1% (not).
+  **chem_g12v stopped** (game hour 6, about 57% of plan measured, 1 craft in its last 1.2 h; the model had forecast 4
+  of 4 PASS): the pack waits on stainless steel, its molten stainless steel on phosphate rock, whose belt (60 tiles
+  from meat-to-phosphate) is empty. Meat-to-phosphate's plan shares were 98.7% to p2s5's belt and 1.3% to the stainless
+  steel's: the share flow counted p2s5's whole intake (5.5/s, from the phosphate port) against the one machine making
+  phosphate rock (0.044/s, 56% of it planned for stainless steel); with both belts waiting, the stainless one, past its
+  1.3%, stood held (its inserter disabled_by_control_behavior), while meat-to-phosphate ran at 207% of plan for p2s5.
+  New opt-in circuit setting **share_sources**: raw input belts are makers of their item (at their planned rate) in
+  the share flow (verify.py passes params.source_rates; control.lua). chem_g12u (same layout, no busy_free) runs on.

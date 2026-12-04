@@ -1018,6 +1018,11 @@ def main():
         params["input_ports"] = [[i["x"] + 0.5, i["y"] + 0.5, i["item"].split("#")[0], i["rate"] * args.input_cap]
                                  for i in ports.get("inputs", []) if not i.get("fluid") and i["rate"] > 0]
         print(f"input-cap: {len(params['input_ports'])} raw input belts given at most {args.input_cap:g} times their planned rate")
+    if ports:
+        # (Each raw input belt's planned rate, for the circuit's share_sources: a raw input is a maker of its item in
+        # the plan shares.)
+        params["source_rates"] = [[i["x"] + 0.5, i["y"] + 0.5, i["item"].split("#")[0], i["rate"]]
+                                  for i in ports.get("inputs", []) if not i.get("fluid") and i["rate"] > 0]
     if args.dump:
         params["dump"] = True
     if args.prime_all:

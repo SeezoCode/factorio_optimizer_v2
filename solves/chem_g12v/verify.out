@@ -1,0 +1,17 @@
+seed-through: loop starters are handed out while measuring too, counted by the hour
+relief: a product blocking a machine is taken out while another used product of it still leaves
+relief-exits: an inserter, a chest and deciders at each machine that needs them, built in the game
+seeding production loops with acetone, acidgas, arqad-maggot, ash, biomass, bones, caged-simik, caged-vrauks, carbon-dioxide, filled-comb, fish, grade-1-nickel, grade-2-chromite, grade-3-chromite, grade-4-zinc, guar-seeds, honeycomb, hot-air, hot-residual-mixture, hydrogen-chloride, iron-oxide, methanal, molten-steel-barrel, moondrop-seeds-mk02, muddy-sludge, naphtha-barrel, nickel-plate, nitrogen, olefin-barrel, sand, sap-tree-mk04, sb-grade-04, sea-sponge, seaweed, simik-food-01, steam#150, stone-brick, syngas, tailings, tall-oil-barrel, trits, ulric-cub, warm-stone-brick, warmer-stone-brick, waste-water, water-barrel, water-saline, wax-barrel, zinc-nanocompound
+circuit: 539 machines tagged with the plan; flow combinators run them ({'relief_keep': True, 'fb_cap': 8.0, 'target_cap': 1.1, 'rate_cap': 1.5, 'loop_hold_s': 300.0, 'catalyst_fill': True, 'loop_fluid_off': True, 'fill_cap_main': 4.0, 'ahead': 3.0, 'share_strict': True, 'busy_free': 0.9})
+carrier-kit: empty carriers only, counted through the run; no overflow takes barrel, cage, caged-simik, caged-vrauks, empty-honeycomb, honeycomb, hot-stone-brick, hydrogen, hydrogen-chloride, olefin-barrel, stone-brick, tall-oil-barrel, warm-stone-brick, warmer-stone-brick, water-barrel
+real-voids: fluid ports end in an overflow valve and Py's exhaust pipe or sinkhole
+server up (base, pymodpack, pyraworesgraphics, pyrawores, pyindustry, pyindustrygraphics, pypostprocessing, pycoalprocessing, pycoalprocessinggraphics, pypetroleumhandlinggraphics, pypetroleumhandling, pyfusionenergy, pyfusionenergygraphics, pyhightechgraphics, pyhightech, pyalternativeenergygraphics, pyalternativeenergy, cargo-bays-and-unloaders, enable-all-feature-flags, pyalienlife, pyalienlifegraphics3, pyalienlifegraphics2, pyalienlifegraphics); sending the blueprint (468,853 characters)
+built 42769 of 42769 entities, 539 machines, 1 power networks; running 7200.0 s warm-up + 36000.0 s measuring
+flow-sim model written to /home/user/factorio_optimizer_v2/solves/chem_g12v/flow_sim_model.json (19,271,295 bytes)
+  warmup: 0 of 43200 game seconds (0.1x real time); 0 of 539 machines working, target crafts 0
+  warmup: 4322 of 43200 game seconds (0.8x real time); 60 of 539 machines working, target crafts 6
+  measure: 8642 of 43200 game seconds (0.9x real time); 46 of 539 machines working, target crafts 12
+  measure: 12960 of 43200 game seconds (0.9x real time); 47 of 539 machines working, target crafts 16
+  measure: 17282 of 43200 game seconds (0.9x real time); 51 of 539 machines working, target crafts 19
+  measure: 21602 of 43200 game seconds (0.9x real time); 51 of 539 machines working, target crafts 20
+stopped 2026-12-04 00:11 UTC at game hour 6 (20 crafts, about 14 measured in 4 h: 57% of plan): the pack waited on stainless steel; meat-to-phosphate's plan share sent 98.7% of its phosphate rock to p2s5's belt (the share counted p2s5's whole intake, which the phosphate port feeds), 1.3% to molten stainless steel's

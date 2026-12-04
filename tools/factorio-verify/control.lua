@@ -1634,6 +1634,27 @@ local function start(params)
             end
           end
         end
+        -- (With share_sources: each raw input belt is a maker of its item at its planned rate. Without it a user fed
+        -- from a raw input counted its whole intake against the machines making the item too: chem's meat-to-phosphate
+        -- (0.044 phosphate rock/s, 56% of it planned for molten stainless steel) sent 98.7% to the belt of p2s5, whose
+        -- 5.5/s comes from the phosphate port, and held the stainless steel's belt; the pack waited on stainless steel.)
+        if (C.settings or {}).share_sources and run.params.source_rates then
+          for si, s in pairs(run.sources or {}) do
+            local b = s.loader and s.loader.valid and ((s.loader.belt_neighbours or {}).outputs or {})[1]
+            local net = b and run.net_of and run.net_of[b.unit_number]
+            if net then
+              for _, p in pairs(run.params.source_rates) do
+                local fits = false
+                for _, k in pairs(s.keep or {}) do if k.name == p[3] then fits = true end end
+                if fits and math.abs(p[1] - s.pos.x) + math.abs(p[2] - s.pos.y) <= 3.5 and (use_rate[p[3]] or {})[net] then
+                  local key = "source" .. si
+                  supply[p[3]] = supply[p[3]] or {}; supply[p[3]][key] = (supply[p[3]][key] or 0) + p[4]
+                  reach[p[3]] = reach[p[3]] or {}; reach[p[3]][key] = reach[p[3]][key] or {}; reach[p[3]][key][net] = true
+                end
+              end
+            end
+          end
+        end
         for item, sup in pairs(supply) do
           -- edges maker -> user with the networks they share
           local edges, dem, tot_s, tot_d = {}, {}, 0, 0
