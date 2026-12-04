@@ -1870,3 +1870,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   (planned 0.0001 crafts/s), the rest in the water-barrel loop (ulric, run at 142–169% of plan); every barrel recipe
   returns its barrels, so they fill buffers rather than leak. arqad-filled-comb-1 waits for barrels 88% of the time
   (15% of plan). Testing longer warm-ups (the kit and starters until its end): 4 h seeds 1, 2; 6 h seed 1.
+
+**03:10 UTC 12-04** — true chem L1c with longer warm-ups (kit and starters until its end), cap_n 20: 4 h seeds 1, 2
+  **33.1, 42.5%**; 6 h seed 1 58.8% — the packs stop 3–5 h after the kit, every time. Barrels are filled faster
+  than emptied (used 0.185/s, made 0.181/s: about 16 an hour into filled-barrel buffers; the water-barrel filler at
+  142% of plan). Testing: the six barrel fillers without fills and with ahead 1 (seeds 1, 2).
