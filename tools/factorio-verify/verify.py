@@ -216,7 +216,7 @@ def prepare(work, enabled, have, flow_mod=False, circuit=False):
     with open(os.path.join(mods_dir, "mod-list.json"), "w") as f:
         json.dump({"mods": mod_list}, f, indent=1)
     user = os.path.join(work, "user")
-    os.makedirs(user)
+    os.makedirs(os.path.join(user, "saves"))  # /server-save (checkpoints) needs it
     ini = os.path.join(work, "config.ini")
     with open(ini, "w") as f:
         f.write(f"[path]\nread-data=__PATH__system-read-data__\nwrite-data={user}\n")
@@ -233,14 +233,55 @@ def log_tail(log, n=3000):
         return f.read()[-n:]
 
 
+def save_checkpoint(rcon, game, user, log, ck_dir, started, st):
+    """Save the running game (/server-save) and copy it to ck_dir, with the state verify.py needs to go on from it
+    (--resume). The check's own state lives in the save (storage), so a container restart costs only the time since."""
+    off = os.path.getsize(log)
+    t = time.time()
+    rcon.command("/server-save verify-checkpoint")
+    src = os.path.join(user, "saves", "verify-checkpoint.zip")
+    text = ""
+    while time.time() - t < 600:
+        if game.poll() is not None:
+            sys.exit(f"the game stopped while saving (log in {log}):\n{log_tail(log)}")
+        with open(log, errors="replace") as f:
+            f.seek(off)
+            text = f.read()
+        if "Saving finished" in text or "Saving failed" in text:
+            break
+        time.sleep(1)
+    if "Saving finished" not in text or not os.path.exists(src):
+        print(f"  checkpoint not saved: {text[-300:].strip()}", flush=True)
+        return
+    os.makedirs(ck_dir, exist_ok=True)
+    shutil.copy(src, os.path.join(ck_dir, "verify.zip.tmp"))
+    with open(os.path.join(ck_dir, "checkpoint.json.tmp"), "w") as f:
+        json.dump({"started": started, "game_s": st.get("game_s", 0), "phase": st.get("phase"),
+                   "saved_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())}, f)
+    os.replace(os.path.join(ck_dir, "verify.zip.tmp"), os.path.join(ck_dir, "verify.zip"))
+    os.replace(os.path.join(ck_dir, "checkpoint.json.tmp"), os.path.join(ck_dir, "checkpoint.json"))
+    print(f"  checkpoint at {st.get('game_s', 0):.0f} game seconds ({os.path.getsize(src):,} bytes, "
+          f"{time.time() - t:.0f} s)", flush=True)
+
+
 def run_game(args, bp, params, enabled, have):
     work = tempfile.mkdtemp(prefix="factorio-verify-")
     base, user, settings = prepare(work, enabled, have, flow_mod=getattr(args, "flow_mod", False), circuit=getattr(args, "circuit", False))
     save = os.path.join(work, "verify.zip")
     log = os.path.join(work, "factorio.log")
-    created = subprocess.run(base + ["--create", save], capture_output=True, text=True)
-    if created.returncode != 0 or not os.path.exists(save):
-        sys.exit("creating the game failed:\n" + created.stdout[-3000:])
+    out_dir = getattr(args, "out_dir", None)
+    ck_dir = os.path.join(out_dir, "checkpoint") if out_dir else None
+    resume = bool(getattr(args, "resume", False) and ck_dir and os.path.exists(os.path.join(ck_dir, "verify.zip")))
+    if getattr(args, "resume", False) and not resume:
+        print("resume: no checkpoint found, starting afresh", flush=True)
+    if resume:
+        shutil.copy(os.path.join(ck_dir, "verify.zip"), save)
+    else:
+        created = subprocess.run(base + ["--create", save], capture_output=True, text=True)
+        if created.returncode != 0 or not os.path.exists(save):
+            sys.exit("creating the game failed:\n" + created.stdout[-3000:])
+        if ck_dir and os.path.exists(ck_dir):
+            shutil.rmtree(ck_dir, ignore_errors=True)  # an old run's checkpoint
     port, password = free_port(), "".join(random.choice(string.ascii_letters) for _ in range(20))
     env = dict(os.environ, SteamAppId="427520", SteamGameId="427520")
     cmd = base + ["--start-server", save, "--server-settings", settings, "--port", str(free_port(socket.SOCK_DGRAM)),
@@ -260,6 +301,13 @@ def run_game(args, bp, params, enabled, have):
                     time.sleep(1)
             else:
                 time.sleep(1)
+        if resume:
+            with open(os.path.join(ck_dir, "checkpoint.json")) as f:
+                ck = json.load(f)
+            started = ck["started"]
+            print(f"server up ({', '.join(enabled)}); resumed from the checkpoint at {ck['game_s']:.0f} game seconds "
+                  f"({ck['phase']}, saved {ck['saved_at']})", flush=True)
+            return wait_game(args, params, rcon, game, user, log, ck_dir, started)
         print(f"server up ({', '.join(enabled)}); sending the blueprint ({len(bp):,} characters)", flush=True)
         rcon.json("/verify_clear")
         for i in range(0, len(bp), CHUNK):
@@ -287,36 +335,7 @@ def run_game(args, bp, params, enabled, have):
                 print(f"built copy written to {params['export_built']}", flush=True)
             else:
                 print("the built copy was not written: " + "; ".join(started.get("warnings") or []), flush=True)
-        t0, last = time.time(), -1
-        while True:
-            if game.poll() is not None:
-                sys.exit(f"the game stopped (log in {log}):\n{log_tail(log)}")
-            st = rcon.json("/verify_status")
-            if st.get("phase") == "done":
-                break
-            if time.time() - t0 > args.timeout + (params["warmup_s"] + params["measure_s"]) * 2:
-                sys.exit(f"timed out at {st} (log in {log})")
-            pct = int(100 * st.get("game_s", 0) / max(1, st.get("total_s", 1)))
-            if pct // 10 != last // 10:
-                rate = st.get("game_s", 0) / max(1e-9, time.time() - t0)
-                extra = ""
-                if st.get("machines"):
-                    extra = f"; {st.get('working', 0)} of {st['machines']} machines working, target crafts {st.get('target_crafts', 0)}"
-                    for k, label in (("off", "switched off"), ("held", "inserters held"), ("stopped", "held on fluids"), ("gates", "gates closed"), ("capped", "capped for side products"), ("metered", "held by the meter"), ("belt_held", "output inserters held"), ("fgates_open", "fluid overflows open")):
-                        if st.get(k) is not None:
-                            extra += f", {st[k]} {label}"
-                print(f"  {st.get('phase')}: {st.get('game_s', 0):.0f} of {st.get('total_s', 0):.0f} game seconds ({rate:.1f}x real time){extra}", flush=True)
-                last = pct
-            time.sleep(2)
-        report_file = os.path.join(user, "script-output", REPORT)
-        with open(report_file) as f:
-            report = json.load(f)
-        # Lua writes an empty list as {}.
-        for k in ("machines", "outputs", "inputs", "fluid_outputs", "stuck_inserters", "stuck_belts", "warnings"):
-            if isinstance(report.get(k), dict):
-                report[k] = list(report[k].values())
-        report["started"] = started
-        return report
+        return wait_game(args, params, rcon, game, user, log, ck_dir, started)
     finally:
         if rcon is not None:
             try:
@@ -336,6 +355,46 @@ def run_game(args, bp, params, enabled, have):
             print(f"work folder kept: {work}")
         else:
             shutil.rmtree(work, ignore_errors=True)
+
+
+def wait_game(args, params, rcon, game, user, log, ck_dir, started):
+    """Run the started check to its end (with a checkpoint every --checkpoint-min real minutes) and read its report."""
+    ck_every, ck_last = 60 * (getattr(args, "checkpoint_min", 0) or 0), time.time()
+    t0, last, g0 = time.time(), -1, None
+    while True:
+        if ck_dir and ck_every > 0 and time.time() - ck_last >= ck_every:
+            save_checkpoint(rcon, game, user, log, ck_dir, started, rcon.json("/verify_status"))
+            ck_last = time.time()
+        if game.poll() is not None:
+            sys.exit(f"the game stopped (log in {log}):\n{log_tail(log)}")
+        st = rcon.json("/verify_status")
+        if g0 is None:
+            g0 = st.get("game_s", 0)  # (resumed: from the checkpoint's)
+        if st.get("phase") == "done":
+            break
+        if time.time() - t0 > args.timeout + (params["warmup_s"] + params["measure_s"]) * 2:
+            sys.exit(f"timed out at {st} (log in {log})")
+        pct = int(100 * st.get("game_s", 0) / max(1, st.get("total_s", 1)))
+        if pct // 10 != last // 10:
+            rate = (st.get("game_s", 0) - g0) / max(1e-9, time.time() - t0)
+            extra = ""
+            if st.get("machines"):
+                extra = f"; {st.get('working', 0)} of {st['machines']} machines working, target crafts {st.get('target_crafts', 0)}"
+                for k, label in (("off", "switched off"), ("held", "inserters held"), ("stopped", "held on fluids"), ("gates", "gates closed"), ("capped", "capped for side products"), ("metered", "held by the meter"), ("belt_held", "output inserters held"), ("fgates_open", "fluid overflows open")):
+                    if st.get(k) is not None:
+                        extra += f", {st[k]} {label}"
+            print(f"  {st.get('phase')}: {st.get('game_s', 0):.0f} of {st.get('total_s', 0):.0f} game seconds ({rate:.1f}x real time){extra}", flush=True)
+            last = pct
+        time.sleep(2)
+    report_file = os.path.join(user, "script-output", REPORT)
+    with open(report_file) as f:
+        report = json.load(f)
+    # Lua writes an empty list as {}.
+    for k in ("machines", "outputs", "inputs", "fluid_outputs", "stuck_inserters", "stuck_belts", "warnings"):
+        if isinstance(report.get(k), dict):
+            report[k] = list(report[k].values())
+    report["started"] = started
+    return report
 
 
 def fmt(v):
@@ -622,6 +681,10 @@ def main():
     ap.add_argument("--machines", action="store_true", help="list every machine (default: all when 40 or fewer, else the idle ones)")
     ap.add_argument("--belts", type=int, default=10, help="stuck belts to list (default 10)")
     ap.add_argument("--timeout", type=int, default=600, help="seconds to wait for the server, on top of the run")
+    ap.add_argument("--checkpoint-min", type=float, default=20, metavar="M",
+                    help="save the running game every M real minutes to <out>/checkpoint (default 20; 0: never)")
+    ap.add_argument("--resume", action="store_true",
+                    help="go on from <out>/checkpoint (after a container restart) instead of building afresh")
     ap.add_argument("--input-cap", type=float, default=None, metavar="F",
                     help="each raw input belt is given at most F times its planned rate (ports.json), with at most a "
                          "minute's worth saved up, as a mine or train stop of the planned size would deliver (default: "
@@ -1749,6 +1812,7 @@ def main():
         params["bootstrap"] = True
         print("bootstrap: starved loops get their carriers from the check, as from a player")
     params = {k: v for k, v in params.items() if v is not None}
+    args.out_dir = out
     report = run_game(args, bp, params, enabled, have)
     if report is None:  # --export-only
         sys.exit(0)

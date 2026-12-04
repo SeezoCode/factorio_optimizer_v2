@@ -22,6 +22,9 @@ local REPORT = "factorio-optimizer-verify.json"
 local SAMPLE = 47
 
 local STATUS = {}
+-- Helper functions the tick handler sets each tick: kept here, not in storage.run (a save cannot hold functions;
+-- --checkpoint-min saves the game). Gone after a load until the handler sets them again (their callers check).
+local FN = {}
 for k, v in pairs(defines.entity_status) do STATUS[v] = k end
 
 local CRAFTERS = { ["assembling-machine"] = true, ["furnace"] = true, ["rocket-silo"] = true }
@@ -5076,7 +5079,7 @@ script.on_event(defines.events.on_tick, function()
     for _, id in pairs(segments(e, name)) do if t[id] then return true end end
     return false
   end
-  run.fhit = fhit
+  FN.fhit = fhit
   if (run.params.pull or run.params.flow or run.params.bootstrap) and game.tick % 60 == 0 and run.drops then
     local SHORT = { [defines.entity_status.no_ingredients] = true, [defines.entity_status.item_ingredient_shortage] = true,
       [defines.entity_status.fluid_ingredient_shortage] = true, [defines.entity_status.no_fuel] = true }
@@ -5132,7 +5135,7 @@ script.on_event(defines.events.on_tick, function()
       if #run.debug >= 400 then table.remove(run.debug, 1) end
       run.debug[#run.debug + 1] = game.tick .. " " .. m.pos.x .. "," .. m.pos.y .. " " .. what
     end
-    run.dlog = dlog
+    FN.dlog = dlog
     for _, m in pairs(run.machines) do
       local e = m.e
       -- A furnace-type machine with no planned recipe on record (a layout from before blueprints carried it) is taken
@@ -5586,7 +5589,7 @@ script.on_event(defines.events.on_tick, function()
         -- (A machine whose outputs could not be traced keeps running. So does one that only destroys a surplus, Py's
         -- burner with a void recipe (sinks.burn): nobody waits for its ash, and it is there to run whenever it is fed.)
         local off = known and not wanted and not (e.name == "py-burner" or r.name:find("-pyvoid", 1, true))
-        if run.dlog then
+        if FN.dlog then
           local ds = {}
           for n in pairs(drops) do ds[#ds + 1] = tostring(n) end
           local sw = {}
@@ -5596,7 +5599,7 @@ script.on_event(defines.events.on_tick, function()
             if sn then for n in pairs(sn) do ns[#ns + 1] = tostring(n) end end
             sw[#sw + 1] = p.name .. "<-[" .. table.concat(ns, " ") .. "]"
           end
-          run.dlog(m, "pull recipe " .. r.name .. " drops [" .. table.concat(ds, " ") .. "] waited " .. table.concat(sw, "; ") .. " known " .. tostring(known) .. " wanted " .. tostring(wanted))
+          FN.dlog(m, "pull recipe " .. r.name .. " drops [" .. table.concat(ds, " ") .. "] waited " .. table.concat(sw, "; ") .. " known " .. tostring(known) .. " wanted " .. tostring(wanted))
         end
         if off then run.pulled_off = run.pulled_off + 1 end
         if off or e.disabled_by_script then e.disabled_by_script = off end
@@ -5925,7 +5928,7 @@ script.on_event(defines.events.on_tick, function()
         -- (Not what a full maker pushes to it: taking that stops no one behind.)
         local feeds, pushed = (run.feeds or {})[e.unit_number] or {}, run.short.push_at[e.unit_number] or {}
         local function is_pushed(ing)
-          if ing.type == "fluid" then return run.fhit(run.short.push_fluid, e, ing.name) end
+          if ing.type == "fluid" then return FN.fhit and FN.fhit(run.short.push_fluid, e, ing.name) end
           if pushed[ing.name] then return true end
           local pn = run.short.push_net[ing.name]
           if pn then for net in pairs(feeds) do if pn[net] then return true end end end
@@ -6035,7 +6038,7 @@ script.on_event(defines.events.on_tick, function()
         end
         if stop then run.quota_stopped = run.quota_stopped + 1; e.disabled_by_script = true end
         -- (Why, for a machine under params.debug_at: what held or stopped it here.)
-        if #why > 0 and run.dlog then run.dlog(m, "quota/loop " .. (stop and "stopped " or "held ") .. table.concat(why, " ")) end
+        if #why > 0 and FN.dlog then FN.dlog(m, "quota/loop " .. (stop and "stopped " or "held ") .. table.concat(why, " ")) end
       end
     end
   end
