@@ -2011,3 +2011,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   300 FAIL on kept on by a hair (100.0% at the port, 9 crafts in the last 3 h of 9.8 needed; packs 3, 6, 5, 6, 6, 6, 6,
   5, 7, 5, 4, 0); **loop_hold_s 900 PASS 100.0%** (packs 3, 6, 5, 6, 6, 6, 5, 7, 6, 7, 4, 4; fish made 0.189/s, used
   0.200/s; barrels made 0.175/s, used 0.154/s). Seed 2 was the hard one; running the same on seeds 1, 3, 4.
+
+**11:44 UTC 12-04** — py2 fair L1c, loop_hold_s 900 + short-only loop_out_cap 1.5, seeds 1-4: **2 of 4** (seed 1 83.2%,
+  dead at hour 8; seed 2 PASS 100.0%; seed 3 PASS 100.2%; seed 4 87.0%, dead at hour 8). Where it fails the fish loop
+  runs dry (made 0.13/s, used 0.14/s); where it passes it drains too, more slowly. Last tries on the failing seeds
+  1 and 4: the same with an unlimited hold, and with loop_keep 6; then the fair-warm-up game check (py2_g13b) starts
+  with the best set.
