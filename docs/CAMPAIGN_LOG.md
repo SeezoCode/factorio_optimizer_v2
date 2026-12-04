@@ -2060,3 +2060,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   waiting); under it chem_g12y has no stuck inserter. Chemical's L1s pass stands on chem_g12w either way. The two
   running py2 checks loaded the old verify.py: if one fails on this alone, its report decides. The free cores: chem
   without starters (kit through) + loop_keep 4, cap_n 20; chem's diagnosis without starters.
+- **Py science 1 toward L0** (2026-12-04 21:35 UTC): py1 passes L1 with built parts (pull deciders, the moss farm's
+  self-exit, reserve gates, relief exits, voids). Its L0 fail came from the moss farm's coarse loop draining to the
+  port. Two game checks, 2 h warm-up + 10 h measured each: `solves/py1_L0s` (L0 plus `--self-exit-built` only)
+  and `solves/py1_L0b` (pure L0: `--prime-all` and nothing else, on a blueprint that carries the self-exit
+  itself: one green wire from the moss farm, reading its contents without the craft in hand, to its exit inserter,
+  which runs only while the farm holds 30 coarse or more; added from a short check's built copy with
+  `tag.py --built --merge-only`, without the 2 port pipes of the test copy).
