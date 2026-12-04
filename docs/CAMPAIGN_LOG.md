@@ -2067,3 +2067,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   itself: one green wire from the moss farm, reading its contents without the craft in hand, to its exit inserter,
   which runs only while the farm holds 30 coarse or more; added from a short check's built copy with
   `tag.py --built --merge-only`, without the 2 port pipes of the test copy).
+- **py1_L0b restarted** (2026-12-04 22:06 UTC): the check builds the test copy (`test_output_string.txt`), not
+  `best_output_string.txt`, so its first run was plain L0 with the self-exit only in the player's string. That run
+  is a control: 50 pack crafts by game hour 2.4 and still 50 at hour 4.8 (stalled; kept as
+  `solves/py1_L0b/verify_plain_L0.out`), while py1_L0s (the check's self-exit) went 50 -> 164 over the same hours.
+  The wire is now in both strings (`tag.py --blueprint test_output_string.txt --built ... --merge-only`).
