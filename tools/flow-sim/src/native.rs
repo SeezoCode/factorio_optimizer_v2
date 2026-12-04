@@ -211,6 +211,7 @@ pub struct Flow {
     gain_keep_fluid: bool,
     free_keep: bool,
     loop_out_one: bool,
+    loop_out_short: bool,
     loop_fluid_off: bool,
     loop_route: bool,
     share_strict: bool,
@@ -442,6 +443,7 @@ impl Flow {
             gain_keep_fluid: is_true(p.get("gain_keep_fluid")),
             free_keep: is_true(p.get("free_keep")),
             loop_out_one: is_true(p.get("loop_out_one")),
+            loop_out_short: is_true(p.get("loop_out_short")),
             loop_fluid_off: is_true(p.get("loop_fluid_off")),
             loop_route: is_true(p.get("loop_route")),
             share_strict: is_true(p.get("share_strict")),
@@ -839,7 +841,7 @@ impl Flow {
             }
         }
         if wanted && !self.target && self.loop_out_cap.map_or(false, |b| b > 0.0) && has_cp {
-            if self.ings.iter().any(|g| g.loop_out) {
+            if self.ings.iter().any(|g| g.loop_out && (!self.loop_out_short || field(bus(g.agg), 0) > 0.0)) {
                 let (mut win, mut slack) = (600.0, self.slack);
                 if cp * 600.0 < 3.0 {
                     win = (3.0 / cp).min(14400.0);

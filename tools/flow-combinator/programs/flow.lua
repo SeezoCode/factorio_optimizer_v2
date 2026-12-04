@@ -273,7 +273,10 @@ return function(ctx)
   -- same way). params.loop_out_cap.)
   if wanted and not p.target and p.loop_out_cap and p.loop_out_cap > 0 and p.crafts and p.crafts > 0 then
     local lo = false
-    for _, g in pairs(p.ings) do if g.loop_out then lo = true end end
+    -- (Only while that loop's own users wait, when params.loop_out_short is set: outside users then take the loop's
+    -- surplus freely but not its seed. Capped all along, py2's agar (seaweed, steam) and hot-air maker (pressured air)
+    -- on the pack's chain stood at the cap while the pack waited on them (the model, 82.1% with the fish loop held).)
+    for _, g in pairs(p.ings) do if g.loop_out and (p.loop_out_short ~= true or field(bus(g.agg), 0) > 0) then lo = true end end
     if lo then
       local win, slack = 600, p.slack or 3
       if p.crafts * 600 < 3 then win, slack = math.min(3 / p.crafts, 14400), 1 end
