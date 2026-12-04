@@ -1,0 +1,1 @@
+copy of chem_g12v (chem_cx3 layout); L1s by circuit: chem_g12v's flags + share_hands, share_sources (raw inputs count in the plan shares: meat-to-phosphate's phosphate rock), fill_cap 2, rate_cap 1.1, tag.py's mean crafts; the model (L1c) on chem_g12v's export with these but share_sources: 87.4%

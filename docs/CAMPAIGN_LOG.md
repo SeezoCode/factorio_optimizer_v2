@@ -1808,3 +1808,9 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   1.3%, stood held (its inserter disabled_by_control_behavior), while meat-to-phosphate ran at 207% of plan for p2s5.
   New opt-in circuit setting **share_sources**: raw input belts are makers of their item (at their planned rate) in
   the share flow (verify.py passes params.source_rates; control.lua). chem_g12u (same layout, no busy_free) runs on.
+
+**00:16 UTC 12-04** — started game check **chem_g12w** (chem L1s, same layout as chem_g12v) with share_sources
+  on top of share_hands, fill_cap 2, rate_cap 1.1, busy_free 0.9 and tag.py's mean crafts. Its export shows the
+  fix landed: meat-to-phosphate's phosphate rock now splits 0.437 (brain/cottongut) / 0.563 (stainless line),
+  where chem_g12v gave the stainless line 1.3%; breed-fish-2 is told the mean 0.0167 crafts/s. Ends ~13:30 UTC.
+  The model will forecast it (L1s as exported, and L1c with seed-stop 7200) when the sweep frees two cores.
