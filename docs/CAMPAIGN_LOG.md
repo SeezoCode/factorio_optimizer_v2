@@ -1855,3 +1855,10 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   - The model ran an L1s export as L1c with the carrier kit through the run; a check at L1c hands carriers out in
     the warm-up only. `--seed-stop=` now ends the kit at the warm-up's end too (commit c902269), so the chem L1c
     figures since 00:10 (87.4% etc.) had the kit through. Running: cap_n 20, seeds 1–3, kit in the warm-up only.
+
+**02:35 UTC 12-04** — true chem L1c (kit in the warm-up only), cap_n 20, seeds 1–3: **33.5, 24.4, 17.8%** (packs stop
+  at hour 4–6). The chem L1c progress since 00:10 rested on the carrier kit through the run. What stops: the comb loop
+  (wax → empty-comb ×8 → filled-comb with tall-oil barrels → bitumen-comb → used-comb → wax-buffed → wax; it gains
+  combs, 5 used make 12 empty), here bitumen-comb waits for filled combs: the barrels run out. The kit through the run
+  gave 731 barrels (388 in the warm-up): barrels leak about 34 an hour after it. chem_g12x (L1c, cap_n 20) prepared, not
+  started. Running: where the barrels go; cap_n 20 on L1s (a backup for chem_g12w).
