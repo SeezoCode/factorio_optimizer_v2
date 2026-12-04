@@ -135,7 +135,7 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
+As of 2026-12-04 07:40 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
 
 - **The user's Mac is disconnected** (the user, 2026-12-03): do not use it. Keep 4 cores busy (game checks first),
   a Monitor armed (re-arm at each 30-minute expiry). The container restarted twice on 12-02 (~23:33, ~00:33 UTC):
@@ -152,12 +152,16 @@ As of 2026-12-03 04:00 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
 - Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
   salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g; again on the right odds + share_strict: logi_g12k, 12-03), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
-- **Running** (01:00 UTC 12-04): game check chem_g12w (chem L1s by circuit + ahead=3 + share_strict + busy_free=0.9 +
-  share_hands + share_sources + fill_cap 2 + rate_cap 1.1 + mean crafts; restarted 00:56 after a container restart,
-  ends ~16:20 UTC at 0.8x real time; the model's forecast 4 of 5 seeds, mean 97.6%). chem_g12u died in the restart at game 30242 s (~87% measured, short).
-  chem_g12v stopped at 23:56 (its share flow ignored the phosphate input port; fixed by share_sources). py2_nb1 stopped
-  at 22:58 (the model 39.3%: the fish loop starves). **py2_g12e PASS (L1s, 18:05 UTC)**. The free cores run the model:
-  chem L1c best 87.4% (share_hands + fill_cap 2 + rate_cap 1.1 + mean crafts); py2 L1c best 52.3% (3 h warm-up).
+- **Running** (07:40 UTC 12-04): three game checks. chem_g12w (chem L1s by circuit + ahead=3 + share_strict +
+  busy_free=0.9 + share_hands + share_sources + fill_cap 2 + rate_cap 1.1 + mean crafts; restarted 00:56, ends ~18:40
+  UTC; on plan at game hour 4.3; the model 4 of 5 seeds, mean 97.6%). chem_g12y (chem_g12w + cap_n 20; ends ~21:00).
+  **py2_g13a** (py2 true L1c on py-science-pack-2_nb2, block 19 re-searched under route.last_user_below 0.5 +
+  route.last_user_loop; py2's rule set + cap_n 20 + loop_keep 4; 3 h warm-up (an extra over the fair 2 h), then 10 h;
+  started 07:37, ends ~02:00-03:00 12-05; the model 3 of 3 seeds PASS 100.0%). Start scripts:
+  scratchpad/start_chem_g12w.sh, start_chem_g12y.sh, start_py2_g13a.sh (each takes `resume`). chem L1c (true) is
+  parked: its barrels drift between the barrel loops (the water-barrel loop over plan, the tall-oil loop starved);
+  closing every belt end in the model gives 40.6% only. py2's L1c fix (12-04): the fish loop's stock queued past its
+  own breeders (layout), then outside users over plan (loop_keep 4 lets the loop grow to carry them).
 - **Checkpoints**: verify.py saves the running game every 20 real minutes to <out>/checkpoint; after a container
   restart run `scratchpad/start_<solve>.sh resume` (it passes --resume and appends to verify.out). Keep functions out
   of the verify mod's storage (a save cannot hold them; the server dies).
