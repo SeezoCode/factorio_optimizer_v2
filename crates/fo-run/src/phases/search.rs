@@ -9,6 +9,7 @@ use crate::results::{write_result, ResultInput};
 use crate::rundir::Phase;
 use anyhow::Result;
 use fo_core::blocks::{block_from_json, block_json};
+use fo_core::search::search::TemplateFn;
 use fo_core::search::{port_manifest, Search, SearchEvent, ATTEMPTS_HEADER};
 use fo_core::util::fmt::fixed;
 use serde_json::{json, Value};
@@ -92,7 +93,12 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         }
         SearchEvent::Stage { .. } => {}
     };
-    let mut s = Search::new(&data, &config, &tuning, &plan, &observer, None, initial, None);
+    // A ready-made layout to start from where one fits (the job's "templates", as runSearch).
+    let templates: Option<TemplateFn<'_>> = config.templates.then(|| {
+        let (d, c, p) = (&*data, &config, &plan);
+        Box::new(move |note: &mut dyn FnMut(String)| super::templates::layouts_noted(d, c, p, note)) as TemplateFn<'_>
+    });
+    let mut s = Search::new(&data, &config, &tuning, &plan, &observer, None, initial, templates);
     let control = s.control();
     let done = AtomicBool::new(false);
     let t0 = Instant::now();

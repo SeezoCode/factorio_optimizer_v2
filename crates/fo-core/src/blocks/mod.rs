@@ -15,6 +15,7 @@ pub mod resume;
 pub mod rotate;
 pub mod split;
 pub mod stitch;
+pub mod templates;
 
 pub use compact::{compact_layout, Compaction};
 pub use engine::{block_config, critical_blocks, run_engine, BlockStatus, EngineCommand, EngineEvent, EngineOutcome, EngineSetup, EngineStatus, Job};
@@ -37,3 +38,4 @@ pub use resume::{
     block_from_json, block_json, deadlock_of, load_block, load_split, recipe_counts, resume_problem, save_all, save_block,
     save_split, saved_job, split_fits, split_from_json, split_json, unstitchable,
 };
+pub use templates::{column_capacity, column_machine, column_recipes, layouts, MAX_INGREDIENTS, MAX_MODULES};

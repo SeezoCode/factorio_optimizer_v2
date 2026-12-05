@@ -62,6 +62,9 @@ pub fn split_and_plans_in(
     Ok((split, bps))
 }
 
+/// A block's templates, or why working them out failed.
+type Templates = Result<Vec<TrialResult>, String>;
+
 pub fn block_file(run_blocks: &Path, b: usize) -> PathBuf {
     run_blocks.join(format!("block_{}.json", b + 1))
 }
@@ -192,14 +195,28 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             block_config(&config, 1e7, aspect, None)
         })
         .collect();
-    // Ready-made layouts for simple blocks, offered next to whatever the search finds.
+    // Ready-made layouts for simple blocks, offered next to whatever the search finds. (Blocks in parallel, as many
+    // as there are threads: a wide column's header search takes a second or two, a large block's more.)
+    let found: Vec<Mutex<Option<Templates>>> = bps.iter().map(|_| Mutex::new(None)).collect();
+    if cfg.templates {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..(ctx.threads(&config).max(1) as usize).min(bps.len()) {
+                s.spawn(|| loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(bp) = bps.get(i) else { break };
+                    let bc = block_config(&config, 1e7, base_aspect(bp.index), None);
+                    *found[i].lock().unwrap() = Some(super::templates::layouts(&data, &bc, &bp.plan));
+                });
+            }
+        });
+    }
     let extras: Vec<Vec<Arc<TrialResult>>> = bps
         .iter()
-        .map(|bp| {
-            if !cfg.templates {
-                return vec![];
-            }
-            match super::templates::layouts(&data, &block_config(&config, 1e7, base_aspect(bp.index), None), &bp.plan) {
+        .zip(found)
+        .map(|(bp, f)| {
+            let Some(r) = f.into_inner().unwrap() else { return vec![] };
+            match r {
                 Ok(ts) => {
                     if !ts.is_empty() {
                         let sizes: Vec<String> = ts.iter().map(|t| format!("{} x {}", t.w, t.h)).collect();
