@@ -2117,3 +2117,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   **2 of 6** (seeds 1 and 5 pass; 2, 3, 4, 6 stop at hours 7-9, the last 3 hours 0-8 of 9.8 needed). py2_g13b's set
   (3 of 6) stays the best fair one; no hedge check started. py2_g13b at game hour 9.6: 55 crafts (8 in the last 1.2 h,
   plan about 4.1 an hour).
+- 00:55 UTC: **py3: is it capacity?** (the model, py3_cx export + util at L1s, every machine 1.15x its speed and each
+  cell's planned share of speed scaled to match, as a 15% planner margin would give): seeds 1, 2 **32.7%, 30.6%** (the
+  same set at 1.0x: 32.3%); 13-16 crafts an hour of 24.5, dead at hour 8 either way. Not capacity: a re-plan with
+  more margin (all layouts are at 2%) would not lift py3. It stays at L5.
