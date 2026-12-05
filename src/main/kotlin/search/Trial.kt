@@ -217,6 +217,7 @@ fun runTrial(
     val beaconSpots = if (bspec != null && beaconLatticeOn) beaconLattice(w, h, bspec, plan, config.beacons!!.perMachine, config.beacons.pitch, static) else emptyList()
     fun spotTiles(spots: List<Tile>) = spots.flatMap { t -> geom.Rect(t.x, t.y, bspec!!.size, bspec.size).tiles() }
     val model = PlaceModel(plan, config, tuning.place, w, h, static + spotTiles(beaconSpots), beaconSpots, bspec)
+    TrialTrace.emit("model", listOf(w, h, seed, static, beaconSpots, lattice, beaconLatticeOn))
     // The router keeps only the spots that serve the placed machines; the others are free for belts and pipes.
     fun usedSpots(p: Placement) = if (beaconSpots.isEmpty()) beaconSpots
         else pickBeaconSpots(bspec!!, beaconNeeds(plan, p.machines.associate { it.id to Tile(it.x, it.y) }), p.machines.map { pm ->
@@ -248,6 +249,7 @@ fun runTrial(
         pt.duos && config.beacons == null && config.heat.mode == "off" -> place.diClusters(plan, duosOnly = true)
         else -> emptyList()
     }
+    TrialTrace.emit("clusters", clusters)
     if (clusters.isNotEmpty()) {
         annealer.setClusters(clusters)
         notes += "${clusters.size} direct-insertion clusters (${clusters.groupingBy { it.kind }.eachCount()})"
@@ -255,15 +257,17 @@ fun runTrial(
     val columns = clusters.isEmpty() && (pt.initial == "columns" || (pt.initial == "mixed" && seed % 2 == 0L)) && annealer.initialColumns(plan)
     val warmed = clusters.isEmpty() && !columns && warm != null && annealer.initialFrom(legalize(warm, model))
     val started = columns || warmed || annealer.initialRandom() || annealer.initialRows(plan)
+    TrialTrace.emit("start", listOf(if (columns) "columns" else if (warmed) "warm" else if (started) "random or rows" else "none", if (model.placed) model.placement() else null))
     if (!started) return fail("placement")
     if (columns) notes += "column start"
     val budget = maxMoves(plan, tuning)
-    when {
+    val stats0 = when {
         columns -> annealer.anneal(maxMoves = budget, startRange = pt.columnStartRange, refine = true, t0Scale = pt.columnT0Scale)
         // A given placement without a temperature of its own (merged factory blocks): refine it, keep its shape.
         warmed && warmT0 == null -> annealer.anneal(maxMoves = budget, startRange = 3, refine = true, t0Scale = pt.columnT0Scale)
         else -> annealer.anneal(t0 = if (warmed && warmT0 != null) warmT0 / tuning.search.warmT0Divisor else null, maxMoves = budget, startRange = if (warmed) 4 else null)
     }
+    TrialTrace.emit("anneal", listOf(stats0, model.placement()))
 
     // Routing with feedback to the placer.
     var routed: RouteResult? = null
@@ -276,6 +280,7 @@ fun runTrial(
         if (System.currentTimeMillis() > deadline) return fail("route", routed)
         routed = route(RouteProblem(plan, config, tuning.route, model.placement(), obstaclesFor(model.placement()),
             debugDir = debugDir?.let { java.io.File(it, "round$round") }))
+        TrialTrace.emit("route", listOf("round $round", routed))
         consider(routed)
         if (routed.success) break
         val sc = routed.overuse + tuning.route.unroutedPenalty * routed.failedNets.size
@@ -285,7 +290,8 @@ fun runTrial(
         if (round == tuning.place.feedbackRounds) break
         routed.history.forEach { (t, v) -> history.merge(t, v, Double::plus) }
         model.setHistory(history, tuning.place.beta2)
-        annealer.anneal(t0 = annealer.lastT0 / tuning.place.feedbackT0Divisor, maxMoves = budget / 2, startRange = 3)
+        val stats = annealer.anneal(t0 = annealer.lastT0 / tuning.place.feedbackT0Divisor, maxMoves = budget / 2, startRange = 3)
+        TrialTrace.emit("anneal", listOf(stats, model.placement()))
     }
     var result = routed!!
     // Not close yet: spread the machines around the remaining conflicts apart and route again.
@@ -293,8 +299,10 @@ fun runTrial(
         for (attempt in 1..tuning.place.spreadAttempts) {
             if (System.currentTimeMillis() > deadline || !annealer.initialFrom(bestPlacement!!)) break
             val moved = spreadAround(model, bestConflicts, tuning.place.spreadRadius)
+            TrialTrace.emit("spread", listOf(moved, model.placement()))
             if (moved == 0) break
             val again = route(RouteProblem(plan, config, tuning.route, model.placement(), obstaclesFor(model.placement()), endgameSeed = 100L + attempt))
+            TrialTrace.emit("route", listOf("spread $attempt", again))
             consider(again)
             notes += "spread retry $attempt ($bestScore): moved $moved machines, overuse ${again.overuse}, failed nets ${again.failedNets}"
             result = again
@@ -309,7 +317,9 @@ fun runTrial(
         for (attempt in 1..tuning.place.nearMissAttempts) {
             if (System.currentTimeMillis() > deadline || !annealer.initialFrom(bestPlacement)) break
             val moved = nudgeNear(model, bestConflicts, rnd)
+            TrialTrace.emit("nudge", listOf(moved, model.placement()))
             val again = route(RouteProblem(plan, config, rt, model.placement(), obstaclesFor(model.placement()), endgameSeed = attempt.toLong()))
+            TrialTrace.emit("route", listOf("near miss $attempt", again))
             consider(again)
             notes += "near miss ($bestScore) retry $attempt${moved?.let { " moving machine $it" } ?: ""}: overuse ${again.overuse}, failed nets ${again.failedNets}"
             result = again
@@ -329,7 +339,9 @@ fun runTrial(
         val ringed0 = if (config.portsOnRing) ringPorts(result.entities, result.sources, result.outputs, w, h, GameConstants.beltTier(config.beltTier).belt)
             else RingedPorts(result.entities, result.sources, result.outputs)
         // Port ends that belong to the block (route.withPortEnds): chests, requesters and voids just outside the box.
+        TrialTrace.emit("ringed", listOf(attempt, ringed0))
         val ends = route.withPortEnds(ringed0.entities, ringed0.sources, ringed0.outputs, plan, config, w, h)
+        TrialTrace.emit("ends", ends)
         val ringed = RingedPorts(ends.entities, ends.sources, ends.outputs)
         // Crackers work only on what other machines leave of their oil (a tank and red wires, see addSurplusControl).
         val ctl0 = route.addSurplusControl(ringed.entities, plan, config, w, h, listOf(geom.Rect(0, 0, w, h)))
@@ -342,13 +354,16 @@ fun runTrial(
         val ctl = route.addLoopGates(ctl1.entities, ctl1.circuitWires) { n -> plan.nets.getOrNull(n)?.item?.takeIf { it !in plan.mixed.values } }
             .let { g -> route.SurplusControl(g.entities, g.circuitWires, ctl1.notes + g.notes) }
         if (attempt == 0) notes += ctl.notes
+        TrialTrace.emit("control", listOf(ctl0, ctl1, ctl))
         val harness = if (config.testMode) buildHarness(ringed.sources, ctl.entities, w, h, config, ringed.outputs) else null
+        TrialTrace.emit("harness", harness)
         harness?.warnings?.let { notes += it }
         val outside = (harness?.tiles ?: emptySet()) + ends.outside
         // Beacons before poles (they need power too): free lattice spots, more where machines are short, unused ones out.
         val reservedTiles = config.reservedRects(w, h).flatMap { it.tiles() }.toSet()
         val beacons = if (bspec == null) null else placeBeacons(ctl.entities + (harness?.entities ?: emptyList()), bspec,
             beaconNeeds(plan, placement.machines.associate { it.id to Tile(it.x, it.y) }), spots, w, h, reservedTiles)
+        TrialTrace.emit("beacons", beacons)
         if (beacons != null && !beacons.ok) {
             notes += "beacons attempt $attempt: ${beacons.short.size} machine(s) short"
             if (attempt < 2) {
@@ -356,6 +371,7 @@ fun runTrial(
                 val r = bspec!!.size + bspec.supply
                 beacons.short.forEach { u -> for (dy in -r..r + 2) for (dx in -r..r + 2) bias.merge(Tile(u.x + dx, u.y + dy), 0.5, Double::plus) }
                 val again = route(RouteProblem(plan, config, tuning.route, placement, obstacles, tileBias = bias, warmHistory = result.rawHistory))
+                TrialTrace.emit("route", listOf("reroute $attempt", again))
                 if (again.success) result = again
                 continue
             }
@@ -369,10 +385,12 @@ fun runTrial(
         val drains = if (config.spoilage.mode != "drain") null else route.placeDrains(
             ctl.entities + (harness?.entities ?: emptyList()) + (beacons?.beacons ?: emptyList()), config, w, h, obstacles + reservedTiles + outside,
             validationSpec(data, plan, config, placement, if (config.testMode) emptyList() else ringed.sources, requirePower = false, outputs = ringed.outputs))
+        TrialTrace.emit("drains", drains)
         if (drains != null && !drains.ok && attempt < attempts) {
             notes += "spoilage attempt $attempt: ${drains.stuck.size} belt end(s) without room for a drain"
             drains.stuck.forEach { u -> for (dy in -2..2) for (dx in -2..2) bias.merge(Tile(u.x + dx, u.y + dy), 1.0, Double::plus) }
             val again = route(RouteProblem(plan, config, tuning.route, placement, obstacles, tileBias = bias, warmHistory = result.rawHistory))
+            TrialTrace.emit("route", listOf("reroute $attempt", again))
             if (again.success) result = again
             continue
         }
@@ -383,10 +401,12 @@ fun runTrial(
         val heatFirst = config.heat.mode != "off" && !config.heat.poles
         fun heatOf(es: List<PlacedEntity>) = power.placeHeatPipes(es, w, h, heatPortTiles(config.heat.edge, w, h), config.heat.poles, maxPorts = config.heat.ports, seeds = heatRows)
         val heat0 = if (heatFirst) heatOf(built) else null
+        TrialTrace.emit("heat0", heat0)
         if (heat0 != null && !heat0.ok && attempt < attempts) {
             notes += "heat attempt $attempt: ${heat0.cold.size} entities cold"
             heat0.cold.forEach { u -> for (dy in -2..2) for (dx in -2..2) bias.merge(Tile(u.x + dx, u.y + dy), 1.0, Double::plus) }
             val again = route(RouteProblem(plan, config, tuning.route, placement, obstacles, tileBias = bias, warmHistory = result.rawHistory))
+            TrialTrace.emit("route", listOf("reroute $attempt", again))
             if (again.success) result = again
             continue
         }
@@ -405,10 +425,12 @@ fun runTrial(
                 Quad(ps.poles, ps.wires, ps.ok, ps.uncovered.map { it.tile })
             }
         }
+        TrialTrace.emit("poles", listOf(poles, wires, ok, uncovered))
         if (!ok && config.power.mode == "set-cover" && !lattice && attempt < 2) {
             notes += "power attempt $attempt: ${uncovered.size} uncovered"
             uncovered.forEach { u -> for (dy in -3..3) for (dx in -3..3) bias.merge(Tile(u.x + dx, u.y + dy), 0.5, Double::plus) }
             val again = route(RouteProblem(plan, config, tuning.route, placement, obstacles, tileBias = bias, warmHistory = result.rawHistory))
+            TrialTrace.emit("route", listOf("reroute $attempt", again))
             if (again.success) result = again
             continue
         }
@@ -417,10 +439,12 @@ fun runTrial(
             return runTrial(data, plan, config, given, w, h, seed, placement, annealer.lastT0, deadline, lattice = true, debugDir = debugDir, beaconLatticeOn = beaconLatticeOn)
         }
         val heat1 = if (config.heat.mode != "off" && !heatFirst) heatOf(entities + poles) else null
+        TrialTrace.emit("heat1", heat1)
         if (heat1 != null && !heat1.ok && attempt < attempts) {
             notes += "heat attempt $attempt: ${heat1.cold.size} entities cold"
             heat1.cold.forEach { u -> for (dy in -2..2) for (dx in -2..2) bias.merge(Tile(u.x + dx, u.y + dy), 1.0, Double::plus) }
             val again = route(RouteProblem(plan, config, tuning.route, placement, obstacles, tileBias = bias, warmHistory = result.rawHistory))
+            TrialTrace.emit("route", listOf("reroute $attempt", again))
             if (again.success) result = again
             continue
         }
@@ -447,6 +471,7 @@ fun runTrial(
         val crowded = listOfNotNull(crowdedLanePair(ringed.sources, ringed.outputs)).map { s ->
             ValidationError(validate.ErrorType.UNSUPPORTED, s.tile, "a port beside the ${s.item} lane pair's port") }
         val errors = validate(layout, spec) + split + missing + crowded + ends.missing.map { ValidationError(validate.ErrorType.UNSUPPORTED, Tile(0, 0), it) }
+        TrialTrace.emit("layout", listOf(layout, errors))
         if (beacons != null && !beacons.ok) return fail("beacons", result, errors, layout)
         if (!ok) return fail("power", result, errors, layout)
         if (errors.isNotEmpty()) return fail("validate", result, errors, layout)

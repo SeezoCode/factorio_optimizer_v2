@@ -77,7 +77,8 @@ tests/golden/           outputs of the Kotlin version for parity checks (kept af
   `IndexMap`/`IndexSet`. Kotlin `HashMap`/`HashSet` iterate in Java's hash order: where that order changes a result
   (which of several maximum flows a max flow finds, the order of errors or of items in a message), the Rust version
   iterates in the same order with `util::jhash::{JMap, JSet}` (Java's bucket layout: hash spread, table doubling,
-  insertion order within a bucket; not Java's tree bins for 9+ colliding keys). Lookup-only maps are `HashMap`. Where
+  insertion order within a bucket, a bucket of 9 doubling a table under 64; not Java's tree bins for 9+ colliding
+  keys in a larger table). Hot loops over int sets use `java_int_set_order` on a scratch list instead. Lookup-only maps are `HashMap`. Where
   a deterministic order of its own is used instead, the difference is listed under "Known differences" below.
 - **Floats**: f64 everywhere Kotlin has Double; formatting of reports follows Kotlin's (`%.1f` etc.): `util::fmt::fixed`
   rounds the shortest decimal form half up, as Java's Formatter does (3.815, just below in binary, prints "3.82").
@@ -110,7 +111,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 | plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending |
 | validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word; 4-5x faster (tests/validate_parity.rs) |
 | route | route/ | |
-| place | place/ | |
+| place | place/ | exact: clusters, start placements and every anneal (first and after each routing round, history fed back) of 74 search trials of 40 jobs, incl. column starts, column-only moves, clusters and cells, snap moves, the path belt cost, beacon lattices (tests/place_parity.rs) |
 | power | power/ | |
 | search | search/ | |
 | blocks (stitch on command) | blocks/ | |
@@ -140,6 +141,10 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
   the data) into another machine made the Kotlin version fail (`machineOutput(it)!!`); the Rust version leaves that
   pair out of direct insertion. Validator goldens of whole blueprints are taken without rate checks for this reason.
 
+- Router endgame: the Kotlin version gave it a wall-clock budget (a multiple of the negotiation's time), so its rounds
+  differed from run to run. The Rust version counts work instead (deterministic); the goldens were taken with
+  `TrialTrace.untimed` (no budget, the endgame's rounds alone bound it).
+
 ## Kotlin bugs kept for parity (fix after sign-off)
 
 - Reading a blueprint, a machine's seed requests (inventory 2) are read as modules too (emit/blueprint.rs to_layout).
@@ -155,3 +160,6 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 - 2026-12-05 16:30 UTC (clock): validator (`validate`, with `place::connections_of`, `power::heat`): exact on every golden
   layout and breakage (ValidateDump.java). Java hash order emulated where it matters (`util::jhash`); `fixed` now
   rounds as Java's Formatter does.
+- 2026-12-05 16:58 UTC: placer (`place`: placement, cost model, annealer, clusters): exact on every trial's start and
+  anneals. Trial traces: `search/TrialTrace.kt` (a hook the Kotlin trial calls at each stage; off unless set) and
+  TrialDump.java write every stage of a trial (tests/golden/trials, variants in tests/golden/jobs_trials).

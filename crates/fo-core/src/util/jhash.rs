@@ -5,8 +5,9 @@
 //!
 //! Java's HashMap keeps its entries in a table of `capacity` buckets (16, doubled whenever it holds more than three
 //! quarters of that), an entry in bucket `spread(hash) & (capacity - 1)`, and iterates bucket by bucket, each bucket in
-//! the order its entries were added (a resize keeps that order). Not reproduced: buckets of nine and more colliding
-//! keys, which Java turns into trees and orders differently.
+//! the order its entries were added (a resize keeps that order). A bucket that reaches nine keys doubles a table of
+//! fewer than 64 buckets (Java's `treeifyBin`). Not reproduced: such a bucket in a larger table, which Java turns into a
+//! tree and orders differently.
 
 use indexmap::map::Entry;
 use indexmap::IndexMap;
@@ -57,6 +58,9 @@ impl JavaHash for crate::geom::Tile {
     }
 }
 
+/// Keys in one bucket at which Java's `HashMap` treeifies it (or, in a table under 64 buckets, doubles the table).
+const TREEIFY: usize = 9;
+
 fn bucket(h: i32, cap: usize) -> usize {
     let h = h as u32;
     ((h ^ (h >> 16)) as usize) & (cap - 1)
@@ -104,9 +108,16 @@ impl<K: Hash + Eq + JavaHash, V> JMap<K, V> {
         m
     }
 
-    fn added(&mut self) {
+    /// After a new key of hash [h]: a crowded bucket in a small table, then the load factor, may double the table.
+    fn added(&mut self, h: i32) {
         if self.cap == 0 {
             self.cap = 16;
+        }
+        if self.cap < 64 {
+            let b = bucket(h, self.cap);
+            if self.map.keys().filter(|k| bucket(k.java_hash(), self.cap) == b).count() >= TREEIFY {
+                self.cap *= 2;
+            }
         }
         if self.map.len() > self.cap / 4 * 3 {
             self.cap *= 2;
@@ -131,9 +142,10 @@ impl<K: Hash + Eq + JavaHash, V> JMap<K, V> {
 
     /// `put`: a new key goes last in its bucket; an existing one keeps its place.
     pub fn insert(&mut self, k: K, v: V) -> Option<V> {
+        let h = k.java_hash();
         let old = self.map.insert(k, v);
         if old.is_none() {
-            self.added();
+            self.added(h);
         }
         old
     }
@@ -142,8 +154,9 @@ impl<K: Hash + Eq + JavaHash, V> JMap<K, V> {
     pub fn get_or_insert_with(&mut self, k: K, f: impl FnOnce() -> V) -> &mut V {
         let new = !self.map.contains_key(&k);
         if new {
+            let h = k.java_hash();
             self.map.insert(k, f());
-            self.added();
+            self.added(h);
             let i = self.map.len() - 1;
             return self.map.get_index_mut(i).unwrap().1;
         }
@@ -214,6 +227,14 @@ impl<K: Hash + Eq + JavaHash> JSet<K> {
     pub fn new() -> Self {
         Self::default()
     }
+    /// `HashSet(collection)`: a table sized for [items] (at least 16), then each added in order.
+    pub fn from_collection(items: impl ExactSizeIterator<Item = K>) -> Self {
+        let mut s = JSet { map: JMap { map: IndexMap::new(), cap: collection_capacity(items.len()) } };
+        for k in items {
+            s.insert(k);
+        }
+        s
+    }
     /// `add`: whether it was new.
     pub fn insert(&mut self, k: K) -> bool {
         self.map.insert(k, ()).is_none()
@@ -235,6 +256,31 @@ impl<K: Hash + Eq + JavaHash> JSet<K> {
     pub fn contains_all(&self, o: &JSet<K>) -> bool {
         o.map.map.keys().all(|k| self.contains(k))
     }
+}
+
+/// The table `HashSet(collection)` makes for [n] elements: `tableSizeFor(max((int) (n / .75f) + 1, 16))`.
+pub fn collection_capacity(n: usize) -> usize {
+    table_size_for((((n as f32) / 0.75f32) as usize + 1).max(16))
+}
+
+/// Java's iteration order of a `HashSet<Integer>` that started with a table of [cap] buckets (0: the default 16) and
+/// had the distinct values [vals] added in that order: [vals] reordered in place. Allocation free, for hot loops.
+pub fn java_int_set_order(vals: &mut [i32], cap: usize) {
+    let mut cap = if cap == 0 { 16 } else { cap };
+    // The table's growth as the values came.
+    for n in 1..=vals.len() {
+        if cap < 64 {
+            let b = bucket(vals[n - 1], cap);
+            if vals[..n].iter().filter(|&&v| bucket(v, cap) == b).count() >= TREEIFY {
+                cap *= 2;
+            }
+        }
+        if n > cap / 4 * 3 {
+            cap *= 2;
+        }
+    }
+    // Stable: values in one bucket keep the order they came in.
+    vals.sort_by_key(|&v| bucket(v, cap));
 }
 
 #[cfg(test)]
@@ -265,5 +311,26 @@ mod tests {
         // 13 entries: capacity 32, keys k*16 fall in buckets 0 and 16, each in insertion order.
         let ks: Vec<usize> = big.keys().copied().collect();
         assert_eq!(ks, vec![192, 160, 128, 96, 64, 32, 0, 176, 144, 112, 80, 48, 16]);
+    }
+
+    #[test]
+    fn crowded_bucket_doubles_a_small_table() {
+        // Nine keys in bucket 0 of 16: Java doubles the table to 32 (treeifyBin under 64 buckets), so 16, 48, 80, 112
+        // and 144 move to bucket 16 (keeping their order) and iterate after the others.
+        let keys: Vec<i32> = (0..9).map(|i| i * 16).collect();
+        let mut s: JSet<i32> = JSet::new();
+        for &k in &keys {
+            s.insert(k);
+        }
+        let want = vec![0, 32, 64, 96, 128, 16, 48, 80, 112];
+        assert_eq!(s.iter().copied().collect::<Vec<_>>(), want);
+        let mut v = keys.clone();
+        java_int_set_order(&mut v, 0);
+        assert_eq!(v, want);
+        // HashSet(collection) of 13: max(13 / .75 + 1, 16) = 18 -> 32 buckets.
+        assert_eq!(collection_capacity(13), 32);
+        assert_eq!(collection_capacity(3), 16);
+        let c = JSet::from_collection([40, 3, 20].into_iter());
+        assert_eq!(c.iter().copied().collect::<Vec<_>>(), vec![3, 20, 40]);
     }
 }

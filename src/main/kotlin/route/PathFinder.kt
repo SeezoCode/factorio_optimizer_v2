@@ -1680,7 +1680,8 @@ class PathFinder(internal val p: RouteProblem) {
             overuse <= maxOf(tun.endgameMaxOveruse, (tun.endgameOverusePerChain * nets.size).toInt()) &&
             unrouted.size + failedFluids.size <= tun.endgameMaxUnrouted) {
             val before = "overuse $overuse, unrouted ${unrouted.size + failedFluids.size}"
-            val rounds = endgame(order, ::ok, deadline = minOf(p.deadlineMs, System.currentTimeMillis() + ((System.currentTimeMillis() - t0) * tun.endgameTimeFactor).toLong()))
+            val rounds = endgame(order, ::ok, deadline = if (search.TrialTrace.untimed) p.deadlineMs
+                else minOf(p.deadlineMs, System.currentTimeMillis() + ((System.currentTimeMillis() - t0) * tun.endgameTimeFactor).toLong()))
             unrouted = nets.filter { routed[it.idx]?.ok != true }.map { it.idx }
             failedFluids = pr?.failed() ?: emptyList()
             overuse = totalOveruse()

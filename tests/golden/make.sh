@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the golden files from the Kotlin version (build/install, ./gradlew installDist; JDK 25).
+# Regenerates the golden files from the Kotlin version (build/install and build/libs: ./gradlew installDist jar; JDK 25).
 # Only while the Kotlin code is in the repository (the kotlin-legacy branch keeps it afterwards).
 set -e
 cd "$(dirname "$0")/../.."
@@ -49,5 +49,26 @@ v "trial|krastorio_red_green|jobs/krastorio_red_green.json|30,36|1"
 v "bp|py_auto_L0|$P|solves/auto_L0/best_output_string.txt|20" "bp|py_auto_L0_test|$P|solves/auto_L0/test_output_string.txt|20" \
   "bp|py_py1_L5|$P|solves/py1_L5/best_output_string.txt|12" "bp|py_chem_L1|$P|solves/chem_L1/best_output_string.txt|12" \
   "bp|py_logi_x2|$P|solves/logi_x2/best_output_string.txt|12" "bp|py_py3_L5_test|$P|solves/py3_L5/test_output_string.txt|8"
+# Trials: every stage of the trials the validator's cases ran, and variants for the placer's other paths (column starts,
+# clusters and cells, snap moves, the path belt cost), traced through search/TrialTrace.kt: the trace hook is in the jar
+# (./gradlew jar), which goes first on the class path. The router's endgame runs untimed so that runs repeat exactly.
+t() { java --enable-native-access=ALL-UNNAMED -cp "build/libs/factorio_optimizer_v2-2.0.jar:build/install/factorio_optimizer_v2/lib/*" \
+    tests/golden/src/TrialDump.java tests/golden/trials "$@"; }
+T=tests/golden/jobs_trials
+t "t1|$J/t1.json|8,10|1,2" "t2|$J/t2.json|12,14|1,2" "t3|$J/t3.json|24|1,2" "t4|$J/t4.json|24|1,2" \
+  "acid|$J/acid.json|16,24|1" "cross|$J/cross.json|20,28|1" "fork|$J/fork.json|16,24|1" "pair|$J/pair.json|16,24|1" \
+  "t1_heat|$V/t1_heat.json|12,14|1,2" "t2_heat_lattice|$V/t2_heat_lattice.json|22|1,2" "t3_test|$V/t3_test.json|24|1" \
+  "t4_infinity|$V/t4_infinity.json|24|1,2" "gleba|$V/gleba.json|20,24|1,2" "stacking|$V/stacking.json|18|1,2" \
+  "plastic_out|$V/plastic_out.json|24,30|1" "beacons|$JP/beacons.json|24,28|1" "quality_recycle|$JP/quality_recycle.json|16,36|1" \
+  "biochamber|$JP/biochamber.json|16|1" "platform|$JP/platform.json|24|1" "uranium|$JP/uranium.json|24|1" \
+  "kovarex|$JP/kovarex.json|24|1" "chest_sinks|$JP/chest_sinks.json|20,24|1" "plastic_sinks|$JP/plastic.json|24,30|1" \
+  "stone_furnace|$JP/stone_furnace.json|16|1" "foundry_research|$JP/foundry_research.json|20|1" "di_duos|$JP/di_duos.json|20|1" \
+  "acid_made|$JP/acid_made.json|24|1" "scrap_mixed|$JP/scrap_mixed.json|20|1" \
+  "red_1_am1|$C/red_1_am1.json|20,24|1" "green_1_am1|$C/green_1_am1.json|24,28|1" "circuit_6_am2_fast|$C/circuit_6_am2_fast.json|24|1" \
+  "rg_1p5_am2|$C/rg_1p5_am2.json|28,32|1" "t4_manual|$V/t4_manual.json|24|1" \
+  "t3_columns|$T/t3_columns.json|24|1,2" "t4_columns_only|$T/t4_columns_only.json|24|1" "t4_mixed_across|$T/t4_mixed_across.json|24|1,2" \
+  "t3_path|$T/t3_path.json|24|1" "circuit_clusters|$T/circuit_clusters.json|24|1" "green_clusters|$T/green_clusters.json|24|1" \
+  "red_snap|$T/red_snap.json|20|1" "chem_cells|$T/chem_cells.json|40|1"
+t "krastorio_red_green|jobs/krastorio_red_green.json|30,36|1"
 # The verification kit, as data for the Rust version.
 j tests/golden/src/VerifyKitDump.java crates/fo-core/resources/verify_kit.json
