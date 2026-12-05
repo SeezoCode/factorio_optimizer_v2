@@ -383,6 +383,8 @@ fn place_poles_large(
         c_grid.entry(key(cx, cy)).or_default().push(ci);
     }
     let mut guard = 0;
+    // Pairs no bridge could join (no free candidate between them): the next nearest pair is tried instead.
+    let mut blocked: HashSet<(usize, usize)> = HashSet::new();
     loop {
         let g0 = guard;
         guard += 1;
@@ -406,6 +408,15 @@ fn place_poles_large(
                 most = n;
             }
         }
+        // The nearest pair of poles in different components, one of them outside the largest. (The Kotlin version
+        // took the first such pole in index order and the nearest to it, its rings starting one cell out: a far
+        // component was bridged from a pole on its far side, wire reach by wire reach, until free tiles ran out.)
+        let (mut x0, mut x1, mut y0, mut y1) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+        for &p in &pg.poles {
+            let (cx, cy) = pg.cell_of(p);
+            (x0, x1, y0, y1) = (x0.min(cx), x1.max(cx), y0.min(cy), y1.max(cy));
+        }
+        let cell = pg.reach_cell as f64;
         let (mut bi, mut bj, mut bd) = (usize::MAX, usize::MAX, f64::MAX);
         for i in 0..pg.poles.len() {
             if comp[i] == main {
@@ -413,8 +424,10 @@ fn place_poles_large(
             }
             let (cx, cy) = pg.cell_of(pg.poles[i]);
             let (ax, ay) = center(spec, pg.poles[i]);
-            let mut r: i32 = 1;
-            while (r < 4096 && bd == f64::MAX) || r <= 2 {
+            let max_r = (cx - x0).max(x1 - cx).max(cy - y0).max(y1 - cy);
+            let mut r: i32 = 0;
+            // (A pole in ring r is at least r - 1 cells away.)
+            while r <= max_r && ((r - 1).max(0) as f64) * cell <= bd {
                 for dy in -r..=r {
                     for dx in -r..=r {
                         if dx.abs().max(dy.abs()) != r {
@@ -422,14 +435,15 @@ fn place_poles_large(
                         }
                         if let Some(l) = pg.grid.get(&key(cx + dx, cy + dy)) {
                             for &j in l {
-                                if comp[j] != comp[i] {
-                                    let (bx, by) = center(spec, pg.poles[j]);
-                                    let d = hypot(ax - bx, ay - by);
-                                    if d < bd {
-                                        bd = d;
-                                        bi = i;
-                                        bj = j;
-                                    }
+                                if comp[j] == comp[i] || blocked.contains(&(i.min(j), i.max(j))) {
+                                    continue;
+                                }
+                                let (bx, by) = center(spec, pg.poles[j]);
+                                let d = hypot(ax - bx, ay - by);
+                                if d < bd || (d == bd && (i, j) < (bi, bj)) {
+                                    bd = d;
+                                    bi = i;
+                                    bj = j;
                                 }
                             }
                         }
@@ -437,23 +451,31 @@ fn place_poles_large(
                 }
                 r += 1;
             }
-            if bi != usize::MAX {
-                break;
-            }
         }
         if bi == usize::MAX {
             break;
         }
-        let (gx, gy) = pg.cell_of(pg.poles[bi]);
-        let near: Vec<Tile> = (-1..=1)
-            .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
-            .flat_map(|(dx, dy)| c_grid.get(&key(gx + dx, gy + dy)).map(|l| l.as_slice()).unwrap_or(&[]))
-            .map(|&ci| cands[ci])
-            .filter(|t| reach(spec, pg.poles[bi], *t) && fits(spec, occupied, *t))
-            .collect();
-        let Some(bridge) = bridge_pole(pg.poles[bi], pg.poles[bj], spec, &near) else { break };
-        pg.add(bridge);
-        mark_occupied(bridge, spec, occupied);
+        // A bridge pole from either end towards the other.
+        let near = |from: usize, occupied: &HashSet<Tile>| -> Vec<Tile> {
+            let (gx, gy) = pg.cell_of(pg.poles[from]);
+            (-1..=1)
+                .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
+                .flat_map(|(dx, dy)| c_grid.get(&key(gx + dx, gy + dy)).map(|l| l.as_slice()).unwrap_or(&[]))
+                .map(|&ci| cands[ci])
+                .filter(|t| reach(spec, pg.poles[from], *t) && fits(spec, occupied, *t))
+                .collect()
+        };
+        let bridge = bridge_pole(pg.poles[bi], pg.poles[bj], spec, &near(bi, occupied))
+            .or_else(|| bridge_pole(pg.poles[bj], pg.poles[bi], spec, &near(bj, occupied)));
+        match bridge {
+            Some(b) => {
+                pg.add(b);
+                mark_occupied(b, spec, occupied);
+            }
+            None => {
+                blocked.insert((bi.min(bj), bi.max(bj)));
+            }
+        }
     }
     let disconnected = pg.comps().iter().max().copied().unwrap_or(0) > 0;
     let wires = mst(&pg.poles, spec);

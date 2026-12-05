@@ -583,27 +583,30 @@ pub fn to_layout_in(g: &GameTables, bp: &Blueprint, w: i32, h: i32) -> Result<La
             e.request = request_of(b).map(|r| r.1);
             e.bar = b.bar;
         }
-        // Every requested stack counts as a module slot, seeds too (as the Kotlin version read them).
-        e.modules = b.items.as_ref().and_then(|reqs| {
-            let mut slots: BTreeMap<i32, String> = BTreeMap::new();
-            for r in reqs {
-                let Some(o) = r.as_object() else { continue };
-                let Some(name) = content(o.get("id").and_then(|i| i.as_object()).and_then(|i| i.get("name"))) else {
-                    continue;
-                };
-                let stacks = o.get("items").and_then(|i| i.as_object()).and_then(|i| i.get("in_inventory"));
-                for st in stacks.and_then(|s| s.as_array()).into_iter().flatten() {
-                    if let Some(k) = content_int(st.as_object().and_then(|s| s.get("stack"))) {
-                        slots.insert(k, name.clone());
-                    }
+        // Requested stacks: a crafting machine's input slots hold seeds (item, stack, count), any other inventory its
+        // or a beacon's modules. (The Kotlin version read seeds as modules too.)
+        let mut slots: BTreeMap<i32, String> = BTreeMap::new();
+        let mut seeds: Vec<(String, i32, i32)> = Vec::new();
+        for r in b.items.iter().flatten() {
+            let Some(o) = r.as_object() else { continue };
+            let Some(name) = content(o.get("id").and_then(|i| i.as_object()).and_then(|i| i.get("name"))) else {
+                continue;
+            };
+            let stacks = o.get("items").and_then(|i| i.as_object()).and_then(|i| i.get("in_inventory"));
+            for st in stacks.and_then(|s| s.as_array()).into_iter().flatten() {
+                let st = st.as_object();
+                let Some(k) = content_int(st.and_then(|s| s.get("stack"))) else { continue };
+                let inv = content_int(st.and_then(|s| s.get("inventory")));
+                if kind == Kind::Machine && inv == Some(gc::MACHINE_INPUT_INVENTORY) {
+                    let count = content_int(st.and_then(|s| s.get("count"))).unwrap_or(1);
+                    seeds.push((name.clone(), k, count));
+                } else {
+                    slots.insert(k, name.clone());
                 }
             }
-            if slots.is_empty() {
-                None
-            } else {
-                Some(slots.into_values().collect())
-            }
-        });
+        }
+        e.modules = if slots.is_empty() { None } else { Some(slots.into_values().collect()) };
+        e.seeds = if seeds.is_empty() { None } else { Some(seeds) };
         list.push(e);
     }
     let number_to_index: HashMap<i32, usize> = sorted.iter().enumerate().map(|(i, b)| (b.entity_number, i)).collect();

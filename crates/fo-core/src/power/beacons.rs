@@ -167,10 +167,12 @@ pub fn place_beacons(
         reach.push(r);
         from_lattice.push(lat);
     };
-    // (Free before any is added: the lattice's spots do not overlap.)
-    let free_spots: Vec<Tile> = lattice.iter().copied().filter(|t| free(&occupied, *t)).collect();
-    for t in free_spots {
-        add(&mut occupied, &mut have, t, true);
+    // Each spot checked as it is added, so spots that overlap never both get a beacon (the lattice's do not; the
+    // Kotlin version checked them all first).
+    for &t in lattice {
+        if free(&occupied, t) {
+            add(&mut occupied, &mut have, t, true);
+        }
     }
 
     // Greedy cover of the shortfall.

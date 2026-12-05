@@ -172,7 +172,8 @@ pub fn with_port_ends(
     for o in outputs {
         let end = end_of(o.port);
         match end {
-            "chest" | "provider" => {
+            // (Not a fluid: it cannot go into a chest. The Kotlin version gave one an inserter and a chest.)
+            "chest" | "provider" if !o.fluid => {
                 let e = ends.at(o.tile);
                 let net = e.and_then(|e| e.net);
                 let d = e.filter(|e| e.kind.belt_family()).map(|e| e.dir).unwrap_or_else(|| outward(o.tile));
@@ -228,6 +229,10 @@ pub fn with_port_ends(
                         outs.push(OutputSpec { local: true, sink: Some(sink), ..o.clone() });
                     }
                 }
+            }
+            "chest" | "provider" => {
+                missing.push(format!("{} is a fluid: no {} for it at {}", o.item, end, o.tile));
+                outs.push(o.clone());
             }
             _ => outs.push(o.clone()),
         }

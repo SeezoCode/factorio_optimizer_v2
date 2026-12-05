@@ -193,9 +193,10 @@ pub fn place_roboports(
             let Some(u) = queue.pop_front() else { break };
             let bx = nodes[u].x / (2 * r);
             let by = nodes[u].y / (2 * r);
-            for ddy in -1..=1 {
+            // (The first goal found is the one taken. The Kotlin version's break ended only the cell, so a goal in a
+            // later cell, as near, replaced it.)
+            'scan: for ddy in -1..=1 {
                 for ddx in -1..=1 {
-                    // (A goal found ends this cell only: a later cell's goal is the one taken.)
                     for &v in bucket.get(&(bx + ddx, by + ddy)).map(|l| l.as_slice()).unwrap_or(&[]) {
                         if from[v] != -2 || !linked(nodes[u], nodes[v]) {
                             continue;
@@ -203,7 +204,7 @@ pub fn place_roboports(
                         from[v] = u as i64;
                         if goal.contains(&nodes[v]) {
                             hit = Some(v);
-                            break;
+                            break 'scan;
                         }
                         queue.push_back(v);
                     }

@@ -194,21 +194,23 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   missing"): every floorplan of a merged block on the edge failed so, and any floorplan putting such a block on the
   edge. No golden has such a stitch.
 
-## Kotlin bugs kept for parity (fix after sign-off)
+## Kotlin bugs fixed (were kept for parity until the user dropped exact parity, 2026-12-05 21:40 UTC)
 
-- Reading a blueprint, a machine's seed requests (inventory 2) are read as modules too (emit/blueprint.rs to_layout).
-- Pole search on a whole factory (power.rs `place_poles_large`, over 150 000 candidate tiles): every bridge starts from
-  the first pole (in index order) of a component other than the largest, not from the one nearest the other component,
-  so a chain never gets more than one wire reach away from that pole. Components farther apart end with every free tile
-  in reach of it holding a pole, and disconnected (power.json.gz's sparse 400 x 400 cases: 456 poles, 3 components).
-  Its nearest-pole search also starts one grid cell out, so poles of another component in the same cell are not seen.
-- Roboports (roboports.rs): the path search's `break` on reaching a chest's spot leaves only the current grid cell, so
-  a goal found in a later neighbouring cell replaces it.
-- Beacons (beacons.rs `place_beacons`): lattice spots are all checked free before any is added, so overlapping spots
-  would all be taken (`beacon_lattice`'s spots never overlap).
-- Port ends (port_ends.rs `with_port_ends`): an output whose end is `chest` or `provider` gets an inserter and a chest
-  even when it is a fluid (only `requester` checks for fluids). blocks never asks this of a fluid (local sinks and
-  robot links are items only), so no layout has one.
+The user: if it works and the tests pass, exact parity with the Kotlin version is not needed, least of all where the
+Kotlin version has bugs. The goldens stay as regression tests; a fix that changes one updates the test (the case is
+checked for what it should do instead).
+
+- Reading a blueprint, a machine's seed requests (inventory 2) were read as modules too; they are seeds now.
+- Pole search on a whole factory (power.rs `place_poles_large`): bridges joined the first pole (in index order) of a
+  component other than the largest to the pole nearest it, its rings starting one grid cell out, and stopped at the
+  first pair no bridge could join. Now the nearest pair of poles in different components is bridged (from either
+  end), and a pair that cannot be is set aside for the next nearest.
+- Roboports (roboports.rs): the path search's `break` on reaching a chest's spot left only the current grid cell, so
+  a goal in a later cell replaced it; the first goal found is taken now.
+- Beacons (beacons.rs `place_beacons`): lattice spots were all checked free before any was added; each is checked as
+  it is added now.
+- Port ends (port_ends.rs `with_port_ends`): an output whose end is `chest` or `provider` got an inserter and a chest
+  even when it was a fluid; a fluid is left as it is now, with a note.
 
 ## Log
 
