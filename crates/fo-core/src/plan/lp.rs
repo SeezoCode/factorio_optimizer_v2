@@ -1038,12 +1038,21 @@ fn fixed_charge(f: FixedCharge) -> Option<Sol> {
         write_mps: std::env::var("FO_MIP_DUMP").ok(),
         ..Default::default()
     });
+    if std::env::var("FO_PLAN_TRACE").is_ok() {
+        eprintln!("planner: fixed charge over {} recipes: {} objective {}", f.cands.len(), sol.status, sol.objective);
+    }
     if !sol.status.has_solution() {
         return None;
     }
+    // A recipe the program left off (y = 0 within the solver's integrality tolerance, which HiGHS fills: y = 1e-10)
+    // can still carry crafts of up to 500 machines times that y, a sliver it paid nothing for, that would cost a whole
+    // machine in the plan (Pyanodon's chem_margin: 45 of them, 380 tiles of machines). Those are dropped: what they
+    // made is made up when the chosen recipes are balanced exactly below.
     let mut xs = vec![0.0; f.choices.len()];
     for (j, &k) in f.cands.iter().enumerate() {
-        xs[k] = sol.value(x[j]);
+        if sol.value(y[j]) >= 0.5 {
+            xs[k] = sol.value(x[j]);
+        }
     }
     Some(Sol {
         x: xs,
