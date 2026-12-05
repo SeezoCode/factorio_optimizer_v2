@@ -1,0 +1,29 @@
+{
+  "targets": [
+    {
+      "name": "electronic-circuit",
+      "amount": 2.0
+    }
+  ],
+  "sources": [
+    {
+      "name": "iron-plate",
+      "edge": "west"
+    },
+    {
+      "name": "copper-plate",
+      "edge": "west"
+    }
+  ],
+  "search": {
+    "threads": 1,
+    "seeds_per_size": 2,
+    "time_budget_s": 100000,
+    "seed": 7
+  },
+  "tuning": {
+    "search": {
+      "extra_rounds": 3
+    }
+  }
+}

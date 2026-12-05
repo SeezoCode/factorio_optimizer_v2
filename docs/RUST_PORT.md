@@ -125,12 +125,12 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | emit: verify kit | emit/VerifyKit.kt | exact: 28 cases + t1-hand, as data (resources/verify_kit.json) |
 | plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending |
 | validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word; 4-5x faster (tests/validate_parity.rs) |
-| route | route/ | |
+| route | route/ | exact: the path finder and pipe router on every routing run of the trials (124 runs: feedback rounds, spread retries, near misses with the longer endgame; 2 beacon trials with their spots), same entities, log, congestion history (f32, Java order), conflicts, direct insertion, chain statistics (tests/route_parity.rs); 2-3x faster |
 | route: ports, ends, control, drains | route/RingPorts.kt, PortEnds.kt, SurplusControl.kt, LoopGates.kt, OverflowLast.kt, Spoilage.kt (placeDrains) | exact: ring ports, port ends, cracking control, loop gates and drains of the 64 trial attempts that reach them, and 5001 more calls of every public function (other belts and boxes, walled ports, exit rooms, fluid voids, overflow exits, provider bars and levels, drains with other chests, inserters and blocked tiles; finished layouts; 7 Pyanodon blocks from solves/*/resume; the Kotlin tests' cases) (tests/route_helpers_parity.rs) |
 | place | place/ | exact: clusters, start placements and every anneal (first and after each routing round, history fed back) of 74 search trials of 40 jobs, incl. column starts, column-only moves, clusters and cells, snap moves, the path belt cost, beacon lattices (tests/place_parity.rs) |
 | power | power/ | exact: every power stage of the 63 trial attempts that reach it (poles, harness, beacons, beacon and heat lattices, heat) and 2104 more calls of every public function (other poles, rings, heat ports and seeds, lanes, beacon needs, roboports, test copies, overflow valves, seed requests, Pyanodon farm modules, the large pole search, the Kotlin tests' cases) (tests/power_parity.rs, tests/power_unit.rs) |
-| search | search/ | |
-| blocks (stitch on command) | blocks/ | |
+| search | search/Trial.kt, Search.kt | exact: 74 trials of 40 jobs stage by stage, end to end (tests/trial_parity.rs), and 7 whole searches on one thread (tests/search_parity.rs); templates: to do |
+| blocks (stitch on command) | blocks/ | exact: turned layouts, compaction, global routing, floorplanner (optimise, pack, critical, soft shapes) on 430 calls (tests/blocks_parity.rs); split: the partition of 11 jobs, and every function after it (sizes, links, local sinks, robot links, shared outputs, block plans, sliver moves, estimates) on Kotlin's split (tests/split_parity.rs). Written, parity to do: stitch, finish, assemble, merge |
 | phases, events, queue, CLI | Main.kt, blocks/Resume.kt | |
 | server + UI | ui/Server.kt, resources/ui | |
 | flow model from layout, sim phase | tools/flow-sim | |
@@ -160,6 +160,16 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 - Router endgame: the Kotlin version gave it a wall-clock budget (a multiple of the negotiation's time), so its rounds
   differed from run to run. The Rust version counts work instead (deterministic); the goldens were taken with
   `TrialTrace.untimed` (no budget, the endgame's rounds alone bound it).
+
+- Split: the rebalance LP (HiGHS) can end on another vertex than GLOP with the same imbalance, so splits are compared
+  by objective there and the partition and everything after it is fed Kotlin's numbers. The Kotlin `Set<Dir>`s of a
+  split (touches, sides) iterate in insertion order here; the split goldens were taken with `-XX:hashCode=2`, which
+  makes the JVM's identity hashes (and so the `HashSet<Dir>` order) the same.
+- Assembling a factory of blocks (blocks/assemble.rs): floorplan tries run on worker threads as in Kotlin, but their
+  results are kept by try number, so with `stop_after` the lowest try that found one wins (Kotlin: the first to finish).
+  A stop request is seen between routings, not inside one. Reshuffling a batch leaves reserved areas alone (Kotlin
+  took them for blocks and failed on their missing layouts). The unused first `optimise(null)` of a new stitching is
+  not run. A failed stitch is handed to a callback (the UI shows it) instead of drawn to a PNG.
 
 ## Kotlin bugs kept for parity (fix after sign-off)
 
@@ -195,7 +205,24 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   modules, heat, beacons, roboports): exact on every power stage of the trials and on PowerDump.java's 2104 further
   calls (tests/golden/power.json.gz: every function, its arguments with it). New helpers: `util::jmath::hypot`
   (Java's fdlibm), `util::jqueue::JavaPriorityQueue`, presized `JSet`/`JMap`.
+- 2026-12-05 17:35 UTC: router (`route::path_finder`, `route::pipes`): exact on every routing run of the trials. The
+  endgame's wall-clock budget is now a work budget (A* expansions), see Known differences.
+- 2026-12-05 18:00 UTC: trial and search written (`search::trial`, `search::search`). Both report through observers
+  instead of writing files: [TrialEvent] per stage (the parity test compares each with TrialDump's trace), [SearchEvent]
+  for progress lines, attempts.tsv rows, trials and improvements; the run folder and the live view take them from
+  there. A search runs as steps and its deadline moves from any thread (`SearchControl`). Trials that end in routing
+  failure already match Kotlin end to end (tests/trial_parity.rs); the rest wait for the route helpers. Search goldens
+  (SearchDump.java): whole searches of 7 small jobs on one thread, ended by their extra rounds, so they repeat.
+- 2026-12-05 18:05 UTC: block pieces (`blocks::{rotate, compact, global_route, floorplan}`): exact on BlocksDump.java's
+  430 calls. `DirSet` (a bit set) stands for the Kotlin `Set<Dir>`s, whose `HashSet` order was the JVM's identity
+  hashes (only membership is asked).
 - 2026-12-05 18:30 UTC: route helpers (`route::{ring_ports, port_ends, surplus_control, loop_gates, overflow_last}`,
   `route::spoilage::place_drains`): exact on every trial's stage 4 calls and on RouteHelpersDump.java's 5001 further
   calls (tests/golden/route_helpers.json.gz). No known differences. The test ports search/Trial.kt `validationSpec`
   until search is ported.
+- 2026-12-05 19:40 UTC: split (`blocks::{partition, rebalance, split}`): the partition exact on 11 jobs (SplitDump.java,
+  tests/golden/splits.json.gz with each job and plan), the rebalance at equal objective, every function after it exact
+  on Kotlin's split. Written, parity next: stitching (`blocks::stitch`, the router on a floorplan's corridors, grow and
+  tighten), finishing (`blocks::finish`: compaction, control, harness, robot links, heat, poles, validation),
+  assembling (`blocks::assemble`: floorplan tries, squeeze, reshuffle, checkpoints) and merging two blocks
+  (`blocks::merge`). The route helpers test now uses `search::trial::validation_spec`.

@@ -1350,5 +1350,8 @@ fn port_geom(plan: &ProductionPlan, pid: usize, w: i32, h: i32) -> PortGeom {
             None => fixed.push(Tile::new(s.x.unwrap(), s.y.unwrap())),
         }
     }
+    // A range that starts past the box's side (a fixed port row 12 in a box 11 high) gives no tiles. (The Kotlin
+    // version kept the empty segment and failed in coerceIn, ending the whole search.)
+    segs.retain(|s| s[0] <= s[2] && s[1] <= s[3]);
     PortGeom { fixed, segments: segs }
 }

@@ -79,3 +79,31 @@ j tests/golden/src/PowerDump.java tests/golden/trials tests/golden/power.json.gz
 j tests/golden/src/RouteHelpersDump.java tests/golden/trials tests/golden/route_helpers.json.gz
 # The verification kit, as data for the Rust version.
 j tests/golden/src/VerifyKitDump.java crates/fo-core/resources/verify_kit.json
+# Searches: whole box-size searches of small jobs, one thread, a budget no search reaches (the extra rounds end them),
+# the endgame untimed: they repeat exactly. Job files in tests/golden/jobs_search (fork's port moved to row 2: with row
+# 12 the Kotlin search died in PlaceModel.computeNet once the box was shorter).
+S=tests/golden/jobs_search
+java --enable-native-access=ALL-UNNAMED -cp "build/libs/factorio_optimizer_v2-2.0.jar:build/install/factorio_optimizer_v2/lib/*" \
+    tests/golden/src/SearchDump.java tests/golden/searches.json.gz "t1|$S/t1.json" "t1_wide|$S/t1_wide.json" "t2|$S/t2.json" \
+    "t2_stop|$S/t2_stop.json" "fork|$S/fork.json" "pair|$S/pair.json" "acid|$S/acid.json"
+# Block pieces: turned layouts, compaction, global routing, floorplans (trial layouts run here, random inputs written out).
+java --enable-native-access=ALL-UNNAMED -cp "build/libs/factorio_optimizer_v2-2.0.jar:build/install/factorio_optimizer_v2/lib/*" \
+    tests/golden/src/BlocksDump.java tests/golden/blocks.json.gz
+# Splits: the partition, links, whole machines, local sinks, bot links and block plans of 11 jobs, each function also
+# on the Kotlin split as input. -XX:hashCode=2 makes every identity hash 1, so Kotlin's HashSet<Dir> (identity hashes)
+# iterates in insertion order and the dump repeats. The solves/jobs files are local (untracked); the golden holds each
+# job and plan it ran on.
+java -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 --enable-native-access=ALL-UNNAMED \
+    -cp "build/libs/factorio_optimizer_v2-2.0.jar:build/install/factorio_optimizer_v2/lib/*" \
+    tests/golden/src/SplitDump.java tests/golden/splits.json.gz \
+    "blocks_ok|tests/golden/jobs_invalid/blocks_ok.json|-" \
+    "rocket_silo|jobs/rocket_silo.json|tests/golden/plans/jobs__rocket_silo.json.gz" \
+    "py_science_1|jobs/py_science_1.json|tests/golden/plans/jobs__py_science_1.json.gz" \
+    "py1_m2|solves/jobs/py-science-pack-1_m2.json|tests/golden/plans/solves__jobs__py-science-pack-1_m2.json.gz" \
+    "py_red_factory|jobs/py_red_factory.json|tests/golden/plans/jobs__py_red_factory.json.gz" \
+    "krastorio_singularity|jobs/krastorio_singularity.json|tests/golden/plans/jobs__krastorio_singularity.json.gz" \
+    "logistic_m2|solves/jobs/logistic-science-pack_m2.json|tests/golden/plans/solves__jobs__logistic-science-pack_m2.json.gz" \
+    "py2_m2|solves/jobs/py-science-pack-2_m2.json|tests/golden/plans/solves__jobs__py-science-pack-2_m2.json.gz" \
+    "chemical_m2|solves/jobs/chemical-science-pack_m2.json|tests/golden/plans/solves__jobs__chemical-science-pack_m2.json.gz" \
+    "production_s3_c40|solves/jobs/production-science-pack_s3_c40.json|tests/golden/plans/solves__jobs__production-science-pack_s3_c40.json.gz" \
+    "py4_s3|solves/jobs/py-science-pack-4_s3.json|tests/golden/plans/solves__jobs__py-science-pack-4_s3.json.gz"

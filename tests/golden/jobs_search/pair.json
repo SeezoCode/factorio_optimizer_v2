@@ -1,0 +1,29 @@
+{
+  "targets": [
+    {
+      "name": "automation-science-pack",
+      "amount": 0.6
+    }
+  ],
+  "sources": [
+    {
+      "name": "copper-plate",
+      "edge": "west"
+    },
+    {
+      "name": "iron-gear-wheel",
+      "edge": "west"
+    }
+  ],
+  "search": {
+    "threads": 1,
+    "seeds_per_size": 1,
+    "time_budget_s": 100000,
+    "seed": 7
+  },
+  "tuning": {
+    "search": {
+      "extra_rounds": 3
+    }
+  }
+}

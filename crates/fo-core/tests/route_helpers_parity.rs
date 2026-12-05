@@ -8,7 +8,7 @@
 //!   for ours (so a difference does not carry on): ringPorts on the last successful routing, withPortEnds on what it
 //!   ringed, addSurplusControl on the ends, addLoopGates on the Kotlin trial's moduled entities (its ctl1), and
 //!   placeDrains (Gleba) on the controlled entities, harness and beacons, with the trial's blocked tiles and its
-//!   validation spec (search's validationSpec, not ported yet: rebuilt here).
+//!   validation spec (search::trial::validation_spec).
 //! - tests/golden/route_helpers.json.gz (RouteHelpersDump.java): more calls of every function than the trials make,
 //!   each with its arguments: the trials' stage inputs with other belts, boxes, port ends, chest names, inserters,
 //!   cracking controls, net items, blocked tiles and spoilage settings; finished trial layouts; Pyanodon blocks that
@@ -26,13 +26,12 @@ use fo_core::config::RunConfiguration;
 use fo_core::data::data_model::RootData;
 use fo_core::data::game_constants as gc;
 use fo_core::data::load_root_data;
-use fo_core::data::temperatures::game_name;
 use fo_core::geom::{CircuitCondition, Dir, Kind, PlacedEntity, Rect, Tile};
 use fo_core::plan::model::inserter_rate;
-use fo_core::plan::{beacon_need, beacon_spec, prepare, BeaconSpec, ProductionPlan, Role};
+use fo_core::plan::{beacon_spec, prepare, BeaconSpec, ProductionPlan};
 use fo_core::power::{beacon_needs, pick_beacon_spots};
 use fo_core::route::*;
-use fo_core::util::ksum;
+use fo_core::search::trial::validation_spec;
 use fo_core::validate::{recipe_info_from, MachineSpec, OutputSpec, SourceSpec, ValidationSpec};
 use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
@@ -296,108 +295,6 @@ fn item_of_net(plan: &ProductionPlan, n: i32, all: bool) -> Option<String> {
 
 // ---- the trial goldens ----
 
-/// search/Trial.kt validationSpec (search is not ported yet): what the validator should expect of [plan] on the
-/// placed machines ([placed]: id, top-left tile). Kotlin's arguments, one for one.
-#[allow(clippy::too_many_arguments)]
-fn validation_spec<'a>(
-    data: &'a RootData,
-    plan: &ProductionPlan,
-    config: &'a RunConfiguration,
-    placed: &[(usize, Tile)],
-    w: i32,
-    h: i32,
-    srcs: Vec<SourceSpec>,
-    require_power: bool,
-    outs: Vec<OutputSpec>,
-) -> ValidationSpec<'a> {
-    let recipe_info = recipe_info_from(data);
-    let targets: HashSet<&str> = config.targets.iter().map(|t| t.name.as_str()).collect();
-    let mut machines: HashMap<Tile, MachineSpec> = HashMap::new();
-    for &(id, at) in placed {
-        let inst = &plan.machines[id];
-        let info = recipe_info(&inst.recipe, Some(&inst.machine)).expect("recipe info");
-        let item_products = inst.item_products();
-        // Products that leave on a mixed belt count as one product, the belt's name.
-        let mut grouped: IndexMap<String, Vec<f64>> = IndexMap::new();
-        for (k, v) in &item_products {
-            grouped.entry(plan.mixed.get(k).cloned().unwrap_or_else(|| k.clone())).or_default().push(*v);
-        }
-        let items: IndexMap<String, f64> = grouped.into_iter().map(|(k, vs)| (k, ksum(vs))).collect();
-        // (maxByOrNull: the first of the largest.)
-        let mut product: Option<(&String, f64)> = None;
-        for (k, v) in &items {
-            if product.is_none_or(|(_, b)| *v > b) {
-                product = Some((k, *v));
-            }
-        }
-        let mut ingredients = info.ingredients.clone();
-        ingredients.extend(inst.demand.keys().cloned());
-        let sink_terms: Vec<_> =
-            plan.terminals.iter().filter(|t| t.machine == Some(id as i32) && t.role == Role::Sink).collect();
-        let mut sinks: IndexMap<String, Vec<f64>> = IndexMap::new();
-        for t in &sink_terms {
-            sinks.entry(t.item.clone()).or_default().push(t.rate);
-        }
-        let mut filter_aliases: IndexMap<String, String> = IndexMap::new();
-        for p in item_products.keys() {
-            if let Some(m) = plan.mixed.get(p) {
-                filter_aliases.insert(p.clone(), m.clone());
-                filter_aliases.insert(game_name(p).to_string(), m.clone());
-            }
-        }
-        let u = if item_products.keys().any(|k| targets.contains(k.as_str())) { 1.0 } else { plan.headroom };
-        let top = inst.crafts.max(u * inst.max_crafts);
-        let full_rates: IndexMap<String, f64> = if inst.crafts > 1e-12 && top > inst.crafts + 1e-12 {
-            items.iter().map(|(k, v)| (k.clone(), v * top / inst.crafts)).collect()
-        } else {
-            IndexMap::new()
-        };
-        machines.insert(
-            at,
-            MachineSpec {
-                product: product.map(|(k, _)| k.clone()).unwrap_or_else(|| inst.product.clone()),
-                ingredients,
-                output_rate: ksum(items.values().copied()),
-                sink_rate: ksum(sink_terms.iter().map(|t| t.rate)),
-                demand: inst.demand.clone(),
-                needs_fluid: inst.needs_fluid.clone(),
-                fluid_in: inst.fluid_in.clone(),
-                fluid_out: inst.fluid_out.clone(),
-                fluid_demand: Some(inst.fluid_demand.clone()),
-                products: if items.len() > 1 { items.clone() } else { IndexMap::new() },
-                filter_aliases,
-                sinks: sinks.into_iter().map(|(k, vs)| (k, ksum(vs))).collect(),
-                beacon_need: beacon_need(inst.crafts, &inst.beacon_crafts),
-                full_rates,
-            },
-        );
-    }
-    let outside: HashSet<Tile> = srcs
-        .iter()
-        .map(|s| s.tile)
-        .chain(outs.iter().map(|o| o.tile))
-        .filter(|t| !(0..w).contains(&t.x) || !(0..h).contains(&t.y))
-        .collect();
-    let g = gc::game();
-    ValidationSpec {
-        machines,
-        sources: srcs,
-        outputs: outs,
-        pole_ring: if config.power.allow_outside_ring { 1 } else { 0 },
-        outside_allowed: outside,
-        require_power,
-        fluid_mode: config.fluids.mode.clone(),
-        check_rates: true,
-        split_tolerance: config.split_output_tolerance,
-        inserter_rate: Box::new(move |n: &str, fb: bool, tb: bool| inserter_rate(&g, n, config, fb, tb)),
-        recipe_info: Box::new(recipe_info),
-        beacon: beacon_spec(data, config).expect("beacon"),
-        heat: None,
-        belt_stack: config.belt_stack_size,
-        spoilage: config.spoilage.mode == "drain",
-    }
-}
-
 /// What the model event says (search/Trial.kt: w, h, seed, static obstacles, beacon spots, pole lattice, beacon lattice).
 struct Model {
     w: i32,
@@ -596,8 +493,18 @@ fn run_trial_file(path: &std::path::Path, tally: &mut Tally) {
                     }
                     blocked.extend(tiles(&e["outside"]));
                     let srcs = if config.test_mode { Vec::new() } else { sources(&e["sources"]) };
-                    let spec =
-                        validation_spec(&data, &plan, &config, &placed, m.w, m.h, srcs, false, outputs(&e["outputs"]));
+                    let mut placement = common::kotlin::placement(p);
+                    (placement.w, placement.h) = (m.w, m.h);
+                    let spec = validation_spec(
+                        &data,
+                        &plan,
+                        &config,
+                        &placement,
+                        &srcs,
+                        false,
+                        &HashSet::new(),
+                        &outputs(&e["outputs"]),
+                    );
                     let ours = place_drains(&es, &config, m.w, m.h, &blocked, &spec);
                     tally.record(
                         "placeDrains",

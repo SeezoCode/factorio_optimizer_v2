@@ -53,3 +53,10 @@ pub fn jmin(a: f64, b: f64) -> f64 {
 pub fn ksum<I: IntoIterator<Item = f64>>(xs: I) -> f64 {
     xs.into_iter().fold(0.0, |a, b| a + b)
 }
+
+/// Kotlin's `roundToInt` (Java's `Math.round`): to the nearest integer, ties toward positive infinity
+/// (2.5 -> 3, -2.5 -> -2; 0.49999999999999994 -> 0).
+pub fn jround(x: f64) -> i32 {
+    let f = x.floor();
+    (if x - f >= 0.5 { f + 1.0 } else { f }) as i32
+}

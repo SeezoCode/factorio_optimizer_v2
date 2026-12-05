@@ -13,5 +13,7 @@ pub mod place;
 pub mod plan;
 pub mod power;
 pub mod route;
+pub mod search;
+pub mod blocks;
 pub mod util;
 pub mod validate;

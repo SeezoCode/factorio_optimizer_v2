@@ -1,0 +1,6 @@
+{
+  "targets": [{ "name": "iron-gear-wheel", "amount": 1.0 }],
+  "sources": [{ "name": "iron-plate", "edge": "west" }],
+  "search": { "threads": 1, "seeds_per_size": 2, "time_budget_s": 100000, "seed": 7 },
+  "tuning": { "search": { "extra_rounds": 3 } }
+}

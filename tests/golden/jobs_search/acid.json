@@ -1,0 +1,33 @@
+{
+  "targets": [
+    {
+      "name": "sulfuric-acid",
+      "amount": 50.0
+    }
+  ],
+  "sources": [
+    {
+      "name": "sulfur",
+      "edge": "west"
+    },
+    {
+      "name": "iron-plate",
+      "edge": "west"
+    },
+    {
+      "name": "water",
+      "edge": "north"
+    }
+  ],
+  "search": {
+    "threads": 1,
+    "seeds_per_size": 1,
+    "time_budget_s": 100000,
+    "seed": 7
+  },
+  "tuning": {
+    "search": {
+      "extra_rounds": 3
+    }
+  }
+}

@@ -900,12 +900,12 @@ impl<'a> PathFinder<'a> {
             // Kotlin's associateBy: the last producer of a machine wins.
             let mut makers: IndexMap<i32, EffectiveTerminal> = IndexMap::new();
             for pr in producers.iter().filter(|e| term(e).machine.is_some()) {
-                makers.insert(term(pr).machine.unwrap(), pr.clone());
+                makers.insert(term(pr).machine.unwrap(), *pr);
             }
             let loopers: Vec<EffectiveTerminal> =
                 consumers.iter().filter(|c| makers.contains_key(&term(c).machine.unwrap())).cloned().collect();
             for c in loopers {
-                let pr = makers[&term(&c).machine.unwrap()].clone();
+                let pr = makers[&term(&c).machine.unwrap()];
                 let own = jmin(c.rate, pr.rate);
                 if own <= 1e-9 {
                     continue;
@@ -985,7 +985,7 @@ impl<'a> PathFinder<'a> {
         let groups: Vec<Vec<EffectiveTerminal>> = if consumers.len() as i32 >= gn {
             self.group_within(&consumers, gn, &center, &|n| out_rate / n as f64)
         } else {
-            let mut v: Vec<Vec<EffectiveTerminal>> = consumers.iter().map(|c| vec![c.clone()]).collect();
+            let mut v: Vec<Vec<EffectiveTerminal>> = consumers.iter().map(|c| vec![*c]).collect();
             for _ in 0..(gn - consumers.len() as i32) {
                 v.push(vec![]);
             }
@@ -997,7 +997,7 @@ impl<'a> PathFinder<'a> {
             None => vec![],
         };
 
-        let mut remaining: Vec<(EffectiveTerminal, f64)> = producers.iter().map(|p| (p.clone(), p.rate)).collect();
+        let mut remaining: Vec<(EffectiveTerminal, f64)> = producers.iter().map(|p| (*p, p.rate)).collect();
         for group in &groups {
             let idx = self.nets.len();
             let demand = ksum(group.iter().map(|e| e.rate)) + out_share;
@@ -1211,8 +1211,8 @@ impl<'a> PathFinder<'a> {
             rate,
             k: if (rate - t.rate).abs() < 1e-9 { t.k } else { inserter_count(rate, per) },
         };
-        let mut prod_left: Vec<(EffectiveTerminal, f64)> = producers.iter().map(|p| (p.clone(), p.rate)).collect();
-        let mut src_left: Vec<(EffectiveTerminal, f64)> = sources.iter().map(|s| (s.clone(), s.rate)).collect();
+        let mut prod_left: Vec<(EffectiveTerminal, f64)> = producers.iter().map(|p| (*p, p.rate)).collect();
+        let mut src_left: Vec<(EffectiveTerminal, f64)> = sources.iter().map(|s| (*s, s.rate)).collect();
         let left_of =
             |m: &[(EffectiveTerminal, f64)], e: &EffectiveTerminal| m.iter().find(|x| x.0.base == e.base).unwrap().1;
         fn set_left(m: &mut [(EffectiveTerminal, f64)], e: &EffectiveTerminal, v: f64) {
@@ -1259,7 +1259,7 @@ impl<'a> PathFinder<'a> {
         };
         // 0. One maker that both feeds consumers here and sends the rest out (no input port): one chain from it past its
         // consumers on to the output port, when that fits one belt.
-        let sole_out = if outputs.len() == 1 && outputs[0].rate > 1e-9 { Some(outputs[0].clone()) } else { None };
+        let sole_out = if outputs.len() == 1 && outputs[0].rate > 1e-9 { Some(outputs[0]) } else { None };
         if let Some(so) = &sole_out {
             if sources.is_empty()
                 && producers.len() == 1
@@ -1282,7 +1282,7 @@ impl<'a> PathFinder<'a> {
         // 0b. One input port and makers here, no output but an overflow, all of it on one belt: one chain from the port
         // past every consumer, the makers dropping onto it too (route.port_one_chain).
         let live_src: Vec<&EffectiveTerminal> = sources.iter().filter(|s| s.rate > 1e-9).collect();
-        let sole_src = if live_src.len() == 1 { Some(live_src[0].clone()) } else { None };
+        let sole_src = if live_src.len() == 1 { Some(*live_src[0]) } else { None };
         if let Some(ss) = &sole_src {
             if self.tun.port_one_chain
                 && !producers.is_empty()
@@ -1312,7 +1312,7 @@ impl<'a> PathFinder<'a> {
             && sources.is_empty()
             && !producers.is_empty()
         {
-            Some(outputs[0].clone())
+            Some(outputs[0])
         } else {
             None
         };
@@ -1344,7 +1344,7 @@ impl<'a> PathFinder<'a> {
                             }
                         };
                         if better {
-                            src = Some(s.clone());
+                            src = Some(*s);
                         }
                     }
                     if let Some(s) = &src {
@@ -1365,7 +1365,7 @@ impl<'a> PathFinder<'a> {
                     Some(s) if single(s) => pending.entry(s.base).or_default().push(Pending {
                         parts,
                         src_rate,
-                        out: o.clone(),
+                        out: *o,
                         out_rate: r,
                     }),
                     _ => self.add_chain(net, parts, src.as_ref(), src_rate, Some(o), r, rect_of),
@@ -1373,7 +1373,7 @@ impl<'a> PathFinder<'a> {
             }
         }
         // 2. Consumers nearest each input port, fed by it.
-        let mut need: Vec<(EffectiveTerminal, f64)> = consumers.iter().map(|c| (c.clone(), c.rate)).collect();
+        let mut need: Vec<(EffectiveTerminal, f64)> = consumers.iter().map(|c| (*c, c.rate)).collect();
         // Input ports no chain starts from (a 0/s port: a block's overflow coming into a factory's corridor).
         let mut idle_sources: VecDeque<EffectiveTerminal> = VecDeque::new();
         let mut sorted_sources = sources.clone();
@@ -1421,7 +1421,7 @@ impl<'a> PathFinder<'a> {
                     let o = overflow_outs.pop_front();
                     self.add_chain(net, mine.clone(), Some(s), mine_rate, o.as_ref(), 0.0, rect_of);
                 } else {
-                    idle_sources.push_back(s.clone());
+                    idle_sources.push_back(*s);
                 }
                 // More outputs passing through this port still get chains: their output ports must exist.
                 for p in ps.iter().skip(1) {
@@ -1437,7 +1437,7 @@ impl<'a> PathFinder<'a> {
         }
         // Pass-through chains whose port fed no consumers here.
         for (sb, ps) in std::mem::take(&mut pending) {
-            let s = sources.iter().find(|e| e.base == sb).unwrap().clone();
+            let s = *sources.iter().find(|e| e.base == sb).unwrap();
             for p in ps {
                 self.add_chain(net, p.parts, Some(&s), p.src_rate, Some(&p.out), p.out_rate, rect_of);
             }
@@ -1519,7 +1519,7 @@ impl<'a> PathFinder<'a> {
             bins[lane] += take;
             left -= take;
             // Each piece a terminal of its own, so its inserters drop what the lane it was packed on has room for.
-            got.push((remaining[pi].0.clone(), take, inserter_count(take, drop_rate)));
+            got.push((remaining[pi].0, take, inserter_count(take, drop_rate)));
         }
         (got, left)
     }
@@ -1589,7 +1589,7 @@ impl<'a> PathFinder<'a> {
             }
         }
         (0..g)
-            .map(|c| (0..cs.len()).filter(|&i| assign[i] == c).map(|i| cs[i].clone()).collect::<Vec<_>>())
+            .map(|c| (0..cs.len()).filter(|&i| assign[i] == c).map(|i| cs[i]).collect::<Vec<_>>())
             .filter(|v| !v.is_empty())
             .collect()
     }
