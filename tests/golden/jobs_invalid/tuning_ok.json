@@ -1,0 +1,1 @@
+{"targets": [{"name": "electronic-circuit", "amount": 1}], "tuning": {"route": {"p_mult": 1.2}, "search": {"grow_rounds": 5}}}

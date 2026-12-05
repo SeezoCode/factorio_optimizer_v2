@@ -27,10 +27,7 @@ fn mix32(mut z: u64) -> i32 {
 
 impl SplittableRandom {
     pub fn new(seed: i64) -> Self {
-        SplittableRandom {
-            seed: seed as u64,
-            gamma: GOLDEN_GAMMA,
-        }
+        SplittableRandom { seed: seed as u64, gamma: GOLDEN_GAMMA }
     }
 
     fn next_seed(&mut self) -> u64 {
@@ -124,9 +121,7 @@ const MASK: u64 = (1 << 48) - 1;
 
 impl JavaRandom {
     pub fn new(seed: i64) -> Self {
-        JavaRandom {
-            seed: (seed as u64 ^ MULTIPLIER) & MASK,
-        }
+        JavaRandom { seed: (seed as u64 ^ MULTIPLIER) & MASK }
     }
 
     fn next(&mut self, bits: u32) -> i32 {
@@ -201,47 +196,25 @@ mod tests {
         assert_eq!(got, expect("sr_nextInt"));
         let got: Vec<String> = (0..8).map(|_| r.next_long().to_string()).collect();
         assert_eq!(got, expect("sr_nextLong"));
-        let got: Vec<String> = (0..8)
-            .map(|_| (r.next_double().to_bits() as i64).to_string())
-            .collect();
+        let got: Vec<String> = (0..8).map(|_| (r.next_double().to_bits() as i64).to_string()).collect();
         assert_eq!(got, expect("sr_nextDouble"));
         let got: Vec<String> = (0..8).map(|_| r.next_boolean().to_string()).collect();
         assert_eq!(got, expect("sr_nextBoolean"));
         let bounds = [1, 2, 3, 7, 10, 64, 1000, 1 << 30];
-        let got: Vec<String> = bounds
-            .iter()
-            .map(|&b| r.next_int_bound(b).to_string())
-            .collect();
+        let got: Vec<String> = bounds.iter().map(|&b| r.next_int_bound(b).to_string()).collect();
         assert_eq!(got, expect("sr_nextIntBound"));
-        let ranges = [
-            (-1, 2),
-            (-3, 4),
-            (0, 1),
-            (5, 13),
-            (-100, -50),
-            (i32::MIN, i32::MAX),
-            (0, 1 << 30),
-            (-7, 9),
-        ];
-        let got: Vec<String> = ranges
-            .iter()
-            .map(|&(a, b)| r.next_int_range(a, b).to_string())
-            .collect();
+        let ranges = [(-1, 2), (-3, 4), (0, 1), (5, 13), (-100, -50), (i32::MIN, i32::MAX), (0, 1 << 30), (-7, 9)];
+        let got: Vec<String> = ranges.iter().map(|&(a, b)| r.next_int_range(a, b).to_string()).collect();
         assert_eq!(got, expect("sr_nextIntRange"));
 
         let mut j = JavaRandom::new(-42);
         let got: Vec<String> = (0..8).map(|_| j.next_int().to_string()).collect();
         assert_eq!(got, expect("jr_nextInt"));
-        let got: Vec<String> = bounds
-            .iter()
-            .map(|&b| j.next_int_bound(b).to_string())
-            .collect();
+        let got: Vec<String> = bounds.iter().map(|&b| j.next_int_bound(b).to_string()).collect();
         assert_eq!(got, expect("jr_nextIntBound"));
         let got: Vec<String> = (0..8).map(|_| j.next_long().to_string()).collect();
         assert_eq!(got, expect("jr_nextLong"));
-        let got: Vec<String> = (0..8)
-            .map(|_| (j.next_double().to_bits() as i64).to_string())
-            .collect();
+        let got: Vec<String> = (0..8).map(|_| (j.next_double().to_bits() as i64).to_string()).collect();
         assert_eq!(got, expect("jr_nextDouble"));
         let mut v: Vec<i32> = (0..20).collect();
         shuffle(&mut v, &mut JavaRandom::new(7));

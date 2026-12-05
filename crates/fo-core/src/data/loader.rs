@@ -9,22 +9,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 /// The files the Kotlin version had on its classpath (src/main/resources), built into the program.
 const BUILT_IN: [(&str, &str); 4] = [
-    (
-        "recipes.json",
-        include_str!("../../../../src/main/resources/recipes.json"),
-    ),
-    (
-        "config.json",
-        include_str!("../../../../src/main/resources/config.json"),
-    ),
-    (
-        "example_config.json",
-        include_str!("../../../../src/main/resources/example_config.json"),
-    ),
-    (
-        "tuning.json",
-        include_str!("../../../../src/main/resources/tuning.json"),
-    ),
+    ("recipes.json", include_str!("../../../../src/main/resources/recipes.json")),
+    ("config.json", include_str!("../../../../src/main/resources/config.json")),
+    ("example_config.json", include_str!("../../../../src/main/resources/example_config.json")),
+    ("tuning.json", include_str!("../../../../src/main/resources/tuning.json")),
 ];
 
 /// A built-in file by name ("recipes.json", "/recipes.json"), if there is one.
@@ -43,10 +31,7 @@ pub fn read_resource_or_file(name: &str) -> Result<String> {
     if p.exists() {
         return std::fs::read_to_string(p).with_context(|| format!("reading {}", name));
     }
-    Err(anyhow!(
-        "Could not find {} on the classpath or on disk",
-        name
-    ))
+    Err(anyhow!("Could not find {} on the classpath or on disk", name))
 }
 
 fn loaded() -> &'static Mutex<HashMap<String, Arc<RootData>>> {
@@ -70,15 +55,9 @@ pub fn load_root_data(name: &str) -> Result<Arc<RootData>> {
         Some(d) => d,
         None => {
             let d = Arc::new(
-                parse_root_data(&read_resource_or_file(name)?)
-                    .with_context(|| format!("game data {}", name))?,
+                parse_root_data(&read_resource_or_file(name)?).with_context(|| format!("game data {}", name))?,
             );
-            loaded()
-                .lock()
-                .expect("loaded")
-                .entry(name.to_string())
-                .or_insert(d)
-                .clone()
+            loaded().lock().expect("loaded").entry(name.to_string()).or_insert(d).clone()
         }
     };
     // The tables follow the data loaded last.

@@ -5,6 +5,7 @@
 //! (`validate`), routing (`route`), placement (`place`), power, beacons and test copies (`power`), the layout search
 //! (`search`) and factories of blocks (`blocks`).
 
+pub mod config;
 pub mod data;
 pub mod geom;
 pub mod util;

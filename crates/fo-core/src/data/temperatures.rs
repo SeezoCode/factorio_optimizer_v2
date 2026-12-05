@@ -82,42 +82,28 @@ impl Temps {
 /// One difference from the Kotlin version: the new fluids are added to [RootData::fluids] in the order of their
 /// names (Kotlin: Java's hash order of the names). Only their position in the map differs.
 pub fn with_fluid_temperatures(mut data: RootData) -> RootData {
-    let defaults: BTreeMap<String, f64> = data
-        .fluids
-        .iter()
-        .map(|(k, f)| (k.clone(), f.default_temperature.unwrap_or(15.0)))
-        .collect();
+    let defaults: BTreeMap<String, f64> =
+        data.fluids.iter().map(|(k, f)| (k.clone(), f.default_temperature.unwrap_or(15.0))).collect();
     let default = |f: &str| -> f64 { defaults.get(f).copied().unwrap_or(15.0) };
     // Temperatures each fluid is made at (products without one come out at the fluid's default).
     let mut made: BTreeMap<String, Temps> = BTreeMap::new();
     for r in data.recipes.values() {
         for p in r.products.iter().filter(|p| p.type_ == "fluid") {
-            made.entry(p.name.clone())
-                .or_default()
-                .insert(p.temperature.unwrap_or_else(|| default(&p.name)));
+            made.entry(p.name.clone()).or_default().insert(p.temperature.unwrap_or_else(|| default(&p.name)));
         }
     }
     // Pumped or mined fluids come out at the resource's temperature (Py's geothermal water at 3000°).
     if let Some(res) = &data.resources {
         for r in res.values() {
             for p in r.products.iter().flatten().filter(|p| p.type_ == "fluid") {
-                made.entry(p.name.clone())
-                    .or_default()
-                    .insert(p.temperature.unwrap_or_else(|| default(&p.name)));
+                made.entry(p.name.clone()).or_default().insert(p.temperature.unwrap_or_else(|| default(&p.name)));
             }
         }
     }
     // Only fluids whose data gives a default temperature (older data files have none: left as they are).
     let split: BTreeSet<String> = made
         .iter()
-        .filter(|(f, ts)| {
-            ts.len() > 1
-                && data
-                    .fluids
-                    .get(*f)
-                    .and_then(|x| x.default_temperature)
-                    .is_some()
-        })
+        .filter(|(f, ts)| ts.len() > 1 && data.fluids.get(*f).and_then(|x| x.default_temperature).is_some())
         .map(|(f, _)| f.clone())
         .collect();
     if split.is_empty() {
@@ -145,11 +131,7 @@ pub fn with_fluid_temperatures(mut data: RootData) -> RootData {
             .map(|p| {
                 if p.type_ == "fluid" && split.contains(&p.name) {
                     let mut q = p.clone();
-                    q.name = fluid_at(
-                        &p.name,
-                        p.temperature.unwrap_or_else(|| default(&p.name)),
-                        default(&p.name),
-                    );
+                    q.name = fluid_at(&p.name, p.temperature.unwrap_or_else(|| default(&p.name)), default(&p.name));
                     q
                 } else {
                     p.clone()
@@ -175,18 +157,12 @@ pub fn with_fluid_temperatures(mut data: RootData) -> RootData {
                     let opts: Vec<Ingredient> = made[&ing.name]
                         .iter()
                         .filter(|&t| accepts(ing, t))
-                        .map(|t| Ingredient {
-                            name: fluid_at(&ing.name, t, d),
-                            ..ing.clone()
-                        })
+                        .map(|t| Ingredient { name: fluid_at(&ing.name, t, d), ..ing.clone() })
                         .collect();
                     if opts.is_empty() {
                         // Nothing made in range: a temperature nothing makes, so the recipe is never planned without a source.
                         let t = ing.temperature.or(ing.minimum_temperature).unwrap_or(d);
-                        vec![Ingredient {
-                            name: fluid_at(&ing.name, t, d),
-                            ..ing.clone()
-                        }]
+                        vec![Ingredient { name: fluid_at(&ing.name, t, d), ..ing.clone() }]
                     } else {
                         opts
                     }
@@ -209,21 +185,13 @@ pub fn with_fluid_temperatures(mut data: RootData) -> RootData {
         }
         let single = combos.len() == 1;
         for ings in combos {
-            let temps: Vec<f64> = ings
-                .iter()
-                .filter(|i| i.is_fluid())
-                .filter_map(|i| temperature_of(&i.name))
-                .collect();
+            let temps: Vec<f64> =
+                ings.iter().filter(|i| i.is_fluid()).filter_map(|i| temperature_of(&i.name)).collect();
             let name = if single || temps.is_empty() {
                 r.name.clone()
             } else {
                 let t: Vec<String> = temps.iter().map(|&t| fmt(t)).collect();
-                format!(
-                    "{}{}{}",
-                    r.name,
-                    TEMPERATURE_MARK,
-                    t.join(&TEMPERATURE_MARK.to_string())
-                )
+                format!("{}{}{}", r.name, TEMPERATURE_MARK, t.join(&TEMPERATURE_MARK.to_string()))
             };
             let nr = Recipe {
                 name: name.clone(),
@@ -257,11 +225,7 @@ pub fn with_fluid_temperatures(mut data: RootData) -> RootData {
             if let Some(ps) = r.products.as_mut() {
                 for p in ps.iter_mut() {
                     if p.type_ == "fluid" && split.contains(&p.name) {
-                        p.name = fluid_at(
-                            &p.name,
-                            p.temperature.unwrap_or_else(|| default(&p.name)),
-                            default(&p.name),
-                        );
+                        p.name = fluid_at(&p.name, p.temperature.unwrap_or_else(|| default(&p.name)), default(&p.name));
                     }
                 }
             }

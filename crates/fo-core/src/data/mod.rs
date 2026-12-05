@@ -6,6 +6,8 @@ pub mod loader;
 pub mod temperatures;
 
 pub use data_model::*;
-pub use game_constants::{game, GameTables};
+pub use game_constants::{
+    game, is_chest, register, BeltTier, GameTables, InserterSpec, PoleSpec, MARKER_TILES, MAX_BELT_STACK, QUALITIES,
+};
 pub use loader::{load_default_data, load_root_data, read_resource_or_file};
 pub use temperatures::{fluid_at, game_name, temperature_of};

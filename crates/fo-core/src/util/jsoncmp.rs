@@ -26,10 +26,7 @@ fn walk(a: &Value, b: &Value, path: &str, tol: f64, max: usize, out: &mut Vec<St
     }
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => {
-            let (x, y) = (
-                x.as_f64().unwrap_or(f64::NAN),
-                y.as_f64().unwrap_or(f64::NAN),
-            );
+            let (x, y) = (x.as_f64().unwrap_or(f64::NAN), y.as_f64().unwrap_or(f64::NAN));
             let same = x == y
                 || (x.is_nan() && y.is_nan())
                 || (tol > 0.0 && (x - y).abs() <= tol * x.abs().max(y.abs()).max(1e-12));
@@ -53,14 +50,7 @@ fn walk(a: &Value, b: &Value, path: &str, tol: f64, max: usize, out: &mut Vec<St
         }
         (Value::Array(x), Value::Array(y)) => {
             if x.len() != y.len() {
-                out.push(format!(
-                    "{}: {} items vs {} ({} vs {})",
-                    path,
-                    x.len(),
-                    y.len(),
-                    short(a),
-                    short(b)
-                ));
+                out.push(format!("{}: {} items vs {} ({} vs {})", path, x.len(), y.len(), short(a), short(b)));
                 return;
             }
             for (i, (va, vb)) in x.iter().zip(y).enumerate() {
@@ -82,13 +72,7 @@ mod tests {
 
     #[test]
     fn compares_by_value() {
-        assert!(diff(
-            &json!({"a": 1, "b": [1.0, 2]}),
-            &json!({"b": [1, 2.0], "a": 1.0}),
-            0.0,
-            10
-        )
-        .is_empty());
+        assert!(diff(&json!({"a": 1, "b": [1.0, 2]}), &json!({"b": [1, 2.0], "a": 1.0}), 0.0, 10).is_empty());
         assert!(diff(&json!({"a": null}), &json!({}), 0.0, 10).is_empty());
         assert_eq!(diff(&json!({"a": 1}), &json!({"a": 2}), 0.0, 10).len(), 1);
         assert!(diff(&json!(1.0), &json!(1.0 + 1e-12), 1e-9, 10).is_empty());

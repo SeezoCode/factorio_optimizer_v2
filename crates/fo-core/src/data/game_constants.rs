@@ -70,38 +70,10 @@ fn tier(key: &str, belt: &str, ug: &str, sp: &str, gap: i32, tp: f64) -> BeltTie
 /// The base game's values (hand-checked); loaded exporter data may change them ([register]).
 pub fn base_belt_tiers() -> IndexMap<String, BeltTier> {
     [
-        tier(
-            "basic",
-            "transport-belt",
-            "underground-belt",
-            "splitter",
-            4,
-            15.0,
-        ),
-        tier(
-            "fast",
-            "fast-transport-belt",
-            "fast-underground-belt",
-            "fast-splitter",
-            6,
-            30.0,
-        ),
-        tier(
-            "express",
-            "express-transport-belt",
-            "express-underground-belt",
-            "express-splitter",
-            8,
-            45.0,
-        ),
-        tier(
-            "turbo",
-            "turbo-transport-belt",
-            "turbo-underground-belt",
-            "turbo-splitter",
-            10,
-            60.0,
-        ),
+        tier("basic", "transport-belt", "underground-belt", "splitter", 4, 15.0),
+        tier("fast", "fast-transport-belt", "fast-underground-belt", "fast-splitter", 6, 30.0),
+        tier("express", "express-transport-belt", "express-underground-belt", "express-splitter", 8, 45.0),
+        tier("turbo", "turbo-transport-belt", "turbo-underground-belt", "turbo-splitter", 10, 60.0),
     ]
     .into_iter()
     .map(|t| (t.key.clone(), t))
@@ -153,16 +125,7 @@ pub fn base_inserters() -> IndexMap<String, InserterSpec> {
 }
 
 /// Hand sizes (non-bulk, bulk) per inserter capacity research level 0..7. \[W6\]
-pub const HAND_SIZES: [(i32, i32); 8] = [
-    (1, 2),
-    (1, 3),
-    (2, 4),
-    (2, 5),
-    (2, 6),
-    (2, 8),
-    (2, 10),
-    (3, 12),
-];
+pub const HAND_SIZES: [(i32, i32); 8] = [(1, 2), (1, 3), (2, 4), (2, 5), (2, 6), (2, 8), (2, 10), (3, 12)];
 
 /// Space Age: the stack inserter drops items on belts in stacks of up to this many (with research). \[W\] VERIFY (v25)
 pub const MAX_BELT_STACK: i32 = 4;
@@ -190,17 +153,7 @@ pub fn base_poles() -> IndexMap<String, PoleSpec> {
         ("substation", 2, 9.0, 18.0),
     ]
     .into_iter()
-    .map(|(n, s, h, w)| {
-        (
-            n.to_string(),
-            PoleSpec {
-                name: n.into(),
-                size: s,
-                supply_half: h,
-                wire_reach: w,
-            },
-        )
-    })
+    .map(|(n, s, h, w)| (n.to_string(), PoleSpec { name: n.into(), size: s, supply_half: h, wire_reach: w }))
     .collect()
 }
 
@@ -279,26 +232,10 @@ pub struct RoboportSpec {
 
 /// Roboports known by name: the base game's, and Pyanodon's, which hides the base one (no recipe).
 pub const ROBOPORTS: [RoboportSpec; 4] = [
-    RoboportSpec {
-        name: "roboport",
-        size: 4,
-        logistic_radius: 25,
-    },
-    RoboportSpec {
-        name: "py-roboport-mk01",
-        size: 3,
-        logistic_radius: 30,
-    },
-    RoboportSpec {
-        name: "py-roboport-mk02",
-        size: 5,
-        logistic_radius: 50,
-    },
-    RoboportSpec {
-        name: "py-roboport-mk03",
-        size: 7,
-        logistic_radius: 70,
-    },
+    RoboportSpec { name: "roboport", size: 4, logistic_radius: 25 },
+    RoboportSpec { name: "py-roboport-mk01", size: 3, logistic_radius: 30 },
+    RoboportSpec { name: "py-roboport-mk02", size: 5, logistic_radius: 50 },
+    RoboportSpec { name: "py-roboport-mk03", size: 7, logistic_radius: 70 },
 ];
 
 pub fn is_roboport(name: &str) -> bool {
@@ -308,12 +245,8 @@ pub fn is_roboport(name: &str) -> bool {
 /// 1x2 loaders by belt tier (editor-only in 2.0; the test copy uses them to feed and empty ports at full belt
 /// speed). Blueprint `type` is "output" (container to belt) or "input" (belt to container); the direction is the
 /// way items travel, as for undergrounds. \[P\] VERIFY (v21)
-pub const LOADERS: [(&str, &str); 4] = [
-    ("basic", "loader"),
-    ("fast", "fast-loader"),
-    ("express", "express-loader"),
-    ("turbo", "turbo-loader"),
-];
+pub const LOADERS: [(&str, &str); 4] =
+    [("basic", "loader"), ("fast", "fast-loader"), ("express", "express-loader"), ("turbo", "turbo-loader")];
 
 pub fn loader_for(tier_key: &str) -> Option<&'static str> {
     LOADERS.iter().find(|l| l.0 == tier_key).map(|l| l.1)
@@ -399,19 +332,9 @@ pub const PIPE_CAPACITY: f64 = 100.0;
 /// two corners do. It has only those two orientations. \[P\] VERIFY (v19)
 pub fn storage_tank_connections(dir: Dir) -> Vec<(Tile, Dir)> {
     if dir.axis() == 1 {
-        vec![
-            (Tile::new(0, 0), Dir::N),
-            (Tile::new(0, 0), Dir::W),
-            (Tile::new(2, 2), Dir::S),
-            (Tile::new(2, 2), Dir::E),
-        ]
+        vec![(Tile::new(0, 0), Dir::N), (Tile::new(0, 0), Dir::W), (Tile::new(2, 2), Dir::S), (Tile::new(2, 2), Dir::E)]
     } else {
-        vec![
-            (Tile::new(2, 0), Dir::N),
-            (Tile::new(2, 0), Dir::E),
-            (Tile::new(0, 2), Dir::S),
-            (Tile::new(0, 2), Dir::W),
-        ]
+        vec![(Tile::new(2, 0), Dir::N), (Tile::new(2, 0), Dir::E), (Tile::new(0, 2), Dir::S), (Tile::new(0, 2), Dir::W)]
     }
 }
 
@@ -435,13 +358,7 @@ pub struct FluidConnection {
 }
 
 const fn fc(flow: Flow, index: i32, dx: i32, dy: i32, side: Dir) -> FluidConnection {
-    FluidConnection {
-        flow,
-        index,
-        dx,
-        dy,
-        side,
-    }
+    FluidConnection { flow, index, dx, dy, side }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -456,10 +373,7 @@ pub struct MachineGeom {
 }
 
 fn assembler_fluids() -> Vec<FluidConnection> {
-    vec![
-        fc(Flow::Input, 1, 1, -1, Dir::N),
-        fc(Flow::Output, 1, 1, 3, Dir::S),
-    ]
+    vec![fc(Flow::Input, 1, 1, -1, Dir::N), fc(Flow::Output, 1, 1, 3, Dir::S)]
 }
 
 /// Fluid connections of base-game machines facing north (prototype fluid_boxes as remembered). \[P\] VERIFY (v9-v11,
@@ -475,12 +389,7 @@ fn fluid_table() -> &'static HashMap<&'static str, (Vec<FluidConnection>, bool)>
         m.insert(
             "chemical-plant",
             (
-                vec![
-                    fc(Input, 1, 0, -1, N),
-                    fc(Input, 2, 2, -1, N),
-                    fc(Output, 1, 0, 3, S),
-                    fc(Output, 2, 2, 3, S),
-                ],
+                vec![fc(Input, 1, 0, -1, N), fc(Input, 2, 2, -1, N), fc(Output, 1, 0, 3, S), fc(Output, 2, 2, 3, S)],
                 false,
             ),
         );
@@ -502,24 +411,14 @@ fn fluid_table() -> &'static HashMap<&'static str, (Vec<FluidConnection>, bool)>
         m.insert(
             "foundry",
             (
-                vec![
-                    fc(Input, 1, 1, 5, S),
-                    fc(Input, 2, 3, 5, S),
-                    fc(Output, 1, 1, -1, N),
-                    fc(Output, 2, 3, -1, N),
-                ],
+                vec![fc(Input, 1, 1, 5, S), fc(Input, 2, 3, 5, S), fc(Output, 1, 1, -1, N), fc(Output, 2, 3, -1, N)],
                 true,
             ),
         );
         m.insert(
             "electromagnetic-plant",
             (
-                vec![
-                    fc(Input, 1, -1, 2, W),
-                    fc(Input, 2, 4, 1, E),
-                    fc(Output, 1, 2, 4, S),
-                    fc(Output, 2, 1, -1, N),
-                ],
+                vec![fc(Input, 1, -1, 2, W), fc(Input, 2, 4, 1, E), fc(Output, 1, 2, 4, S), fc(Output, 2, 1, -1, N)],
                 true,
             ),
         );
@@ -540,12 +439,7 @@ fn fluid_table() -> &'static HashMap<&'static str, (Vec<FluidConnection>, bool)>
         m.insert(
             "biochamber",
             (
-                vec![
-                    fc(Input, 1, 0, -1, N),
-                    fc(Input, 2, 2, -1, N),
-                    fc(Output, 1, 2, 3, S),
-                    fc(Output, 2, 0, 3, S),
-                ],
+                vec![fc(Input, 1, 0, -1, N), fc(Input, 2, 2, -1, N), fc(Output, 1, 2, 3, S), fc(Output, 2, 0, 3, S)],
                 true,
             ),
         );
@@ -555,10 +449,7 @@ fn fluid_table() -> &'static HashMap<&'static str, (Vec<FluidConnection>, bool)>
 
 /// The built-in (hand-checked) fluid connections of a base machine, whatever data is loaded.
 pub fn table_fluid_connections(machine: &str) -> Vec<FluidConnection> {
-    fluid_table()
-        .get(machine)
-        .map(|t| t.0.clone())
-        .unwrap_or_default()
+    fluid_table().get(machine).map(|t| t.0.clone()).unwrap_or_default()
 }
 pub fn table_only_with_fluid_recipe(machine: &str) -> bool {
     fluid_table().get(machine).map(|t| t.1).unwrap_or(false)
@@ -581,18 +472,12 @@ pub fn fluid_connections_of(w: i32, h: i32, boxes: &[FluidBoxData]) -> Vec<Fluid
             .connections
             .iter()
             .flatten()
-            .filter(|c| {
-                c.connection_type == "normal" && c.direction.is_some() && !c.positions.is_empty()
-            })
+            .filter(|c| c.connection_type == "normal" && c.direction.is_some() && !c.positions.is_empty())
             .collect();
         if cs.is_empty() {
             continue;
         }
-        let flow = if fb.production_type == "output" {
-            Flow::Output
-        } else {
-            Flow::Input
-        };
+        let flow = if fb.production_type == "output" { Flow::Output } else { Flow::Input };
         let no = if flow == Flow::Input {
             inputs += 1;
             inputs
@@ -659,14 +544,8 @@ pub const BASE_MACHINES: [&str; 10] = [
 ];
 
 /// Space Age crafting machines (the crusher and recycler have no fluid connections).
-pub const SPACE_AGE_MACHINES: [&str; 6] = [
-    "foundry",
-    "electromagnetic-plant",
-    "cryogenic-plant",
-    "biochamber",
-    "crusher",
-    "recycler",
-];
+pub const SPACE_AGE_MACHINES: [&str; 6] =
+    ["foundry", "electromagnetic-plant", "cryogenic-plant", "biochamber", "crusher", "recycler"];
 
 /// Where a connection ends up for a machine of size [w] x [h] at rotation [rot] (clockwise quarter turns from north)
 /// and optional horizontal mirroring (applied first, in the machine's own frame). \[P\] VERIFY
@@ -743,11 +622,7 @@ impl Default for GameTables {
             poles: base_poles(),
             roboport: ROBOPORTS[0].clone(),
             machine_sizes: base_machine_sizes(),
-            supported_machines: BASE_MACHINES
-                .iter()
-                .chain(SPACE_AGE_MACHINES.iter())
-                .map(|s| s.to_string())
-                .collect(),
+            supported_machines: BASE_MACHINES.iter().chain(SPACE_AGE_MACHINES.iter()).map(|s| s.to_string()).collect(),
             made_temperatures: HashMap::new(),
             exported_fluids: HashMap::new(),
             result_tiles: HashMap::new(),
@@ -764,13 +639,8 @@ fn keys_list<V>(m: &IndexMap<String, V>) -> String {
 
 impl GameTables {
     pub fn belt_tier(&self, key: &str) -> &BeltTier {
-        self.try_belt_tier(key).unwrap_or_else(|| {
-            panic!(
-                "Unknown belt tier '{}' (known: {})",
-                key,
-                keys_list(&self.belt_tiers)
-            )
-        })
+        self.try_belt_tier(key)
+            .unwrap_or_else(|| panic!("Unknown belt tier '{}' (known: {})", key, keys_list(&self.belt_tiers)))
     }
     pub fn try_belt_tier(&self, key: &str) -> Option<&BeltTier> {
         self.belt_tiers.get(key)
@@ -779,64 +649,41 @@ impl GameTables {
     pub fn belt_tier_stacked(&self, key: &str, stack: i32) -> BeltTier {
         let t = self.belt_tier(key).clone();
         if stack > 1 {
-            BeltTier {
-                throughput: t.throughput * stack as f64,
-                ..t
-            }
+            BeltTier { throughput: t.throughput * stack as f64, ..t }
         } else {
             t
         }
     }
     /// Which tier a belt-family entity name belongs to, or none.
     pub fn tier_of_entity(&self, name: &str) -> Option<&BeltTier> {
-        self.belt_tiers
-            .values()
-            .find(|t| name == t.belt || name == t.underground || name == t.splitter)
+        self.belt_tiers.values().find(|t| name == t.belt || name == t.underground || name == t.splitter)
     }
 
     pub fn inserter(&self, name: &str) -> &InserterSpec {
-        self.inserters.get(name).unwrap_or_else(|| {
-            panic!(
-                "Unknown inserter '{}' (known: {})",
-                name,
-                keys_list(&self.inserters)
-            )
-        })
+        self.inserters
+            .get(name)
+            .unwrap_or_else(|| panic!("Unknown inserter '{}' (known: {})", name, keys_list(&self.inserters)))
     }
     pub fn is_inserter(&self, name: &str) -> bool {
         self.inserters.contains_key(name)
     }
 
     pub fn pole(&self, name: &str) -> &PoleSpec {
-        self.poles.get(name).unwrap_or_else(|| {
-            panic!(
-                "Unknown pole '{}' (known: {})",
-                name,
-                keys_list(&self.poles)
-            )
-        })
+        self.poles.get(name).unwrap_or_else(|| panic!("Unknown pole '{}' (known: {})", name, keys_list(&self.poles)))
     }
     pub fn is_pole(&self, name: &str) -> bool {
         self.poles.contains_key(name)
     }
 
     pub fn roboport_size(&self, name: &str) -> i32 {
-        ROBOPORTS
-            .iter()
-            .find(|r| r.name == name)
-            .map(|r| r.size)
-            .unwrap_or(self.roboport.size)
+        ROBOPORTS.iter().find(|r| r.name == name).map(|r| r.size).unwrap_or(self.roboport.size)
     }
 
     /// Default size of non-machine entities (recipes.json lists only machines).
     pub fn footprint(&self, name: &str) -> (i32, i32) {
         if let Some(p) = self.poles.get(name) {
             (p.size, p.size)
-        } else if self
-            .tier_of_entity(name)
-            .map(|t| t.splitter == name)
-            .unwrap_or(false)
-        {
+        } else if self.tier_of_entity(name).map(|t| t.splitter == name).unwrap_or(false) {
             (2, 1)
         } else {
             (1, 1)
@@ -846,16 +693,7 @@ impl GameTables {
     /// The tile [machine] (w x h at x, y, turned [rot] quarter turns, [mirror]ed) puts its products onto, if it has
     /// one.
     #[allow(clippy::too_many_arguments)]
-    pub fn result_tile(
-        &self,
-        machine: &str,
-        w: i32,
-        h: i32,
-        x: i32,
-        y: i32,
-        rot: i32,
-        mirror: bool,
-    ) -> Option<Tile> {
+    pub fn result_tile(&self, machine: &str, w: i32, h: i32, x: i32, y: i32, rot: i32, mirror: bool) -> Option<Tile> {
         let &(dx, dy) = self.result_tiles.get(machine)?;
         let (px, py) = place_connection(&fc(Flow::Output, 0, dx, dy, Dir::N), w, h, rot, mirror);
         Some(Tile::new(x + px, y + py))
@@ -868,10 +706,7 @@ impl GameTables {
 
     /// Exported fluid boxes first (a mod may change a base machine's), else the built-in table.
     fn fluids_of(&self, machine: &str) -> Option<(Vec<FluidConnection>, bool)> {
-        self.exported_fluids
-            .get(machine)
-            .cloned()
-            .or_else(|| fluid_table().get(machine).cloned())
+        self.exported_fluids.get(machine).cloned().or_else(|| fluid_table().get(machine).cloned())
     }
 
     /// A building that destroys [fluid] and the recipe it does it with (Py's sinkhole for liquids, exhaust pipe for
@@ -914,10 +749,7 @@ impl GameTables {
     /// A rocket silo: it builds rocket parts from its ingredients and launches them (one rocket per
     /// rocket_parts_required parts), so what it makes never leaves it.
     pub fn launches(&self, name: &str) -> bool {
-        self.machine_types
-            .get(name)
-            .map(|t| t == "rocket-silo")
-            .unwrap_or(false)
+        self.machine_types.get(name).map(|t| t == "rocket-silo").unwrap_or(false)
     }
 
     pub fn is_supported_machine(&self, name: &str) -> bool {
@@ -925,18 +757,10 @@ impl GameTables {
     }
 
     pub fn machine_geom(&self, data: &RootData, name: &str) -> MachineGeom {
-        let e = data
-            .entities
-            .get(name)
-            .unwrap_or_else(|| panic!("Unknown machine '{}'", name));
+        let e = data.entities.get(name).unwrap_or_else(|| panic!("Unknown machine '{}'", name));
         let (conns, only_fluid) = self.fluids_of(name).unwrap_or((vec![], false));
-        let burner = e
-            .as_furnace()
-            .map(|m| m.energy_source == "burner")
-            .unwrap_or(false)
-            || e.as_assembler()
-                .map(|m| m.energy_source == "burner")
-                .unwrap_or(false);
+        let burner = e.as_furnace().map(|m| m.energy_source == "burner").unwrap_or(false)
+            || e.as_assembler().map(|m| m.energy_source == "burner").unwrap_or(false);
         MachineGeom {
             name: name.to_string(),
             w: e.width(),
@@ -959,8 +783,7 @@ impl GameTables {
         let mut made_at: IndexMap<String, Vec<f64>> = IndexMap::new();
         for r in data.recipes.values() {
             for p in r.products.iter().filter(|p| p.type_ == "fluid") {
-                if let Some(default) = data.fluids.get(&p.name).and_then(|f| f.default_temperature)
-                {
+                if let Some(default) = data.fluids.get(&p.name).and_then(|f| f.default_temperature) {
                     let set = made_at.entry(p.name.clone()).or_default();
                     let v = p.temperature.unwrap_or(default);
                     if !set.iter().any(|&x| x == v) {
@@ -971,29 +794,16 @@ impl GameTables {
         }
         t.made_temperatures = made_at
             .into_iter()
-            .filter(|(f, ts)| {
-                ts.len() == 1
-                    && Some(ts[0]) != data.fluids.get(f).and_then(|x| x.default_temperature)
-            })
+            .filter(|(f, ts)| ts.len() == 1 && Some(ts[0]) != data.fluids.get(f).and_then(|x| x.default_temperature))
             .map(|(f, ts)| (f, ts[0]))
             .collect();
         // (Pyanodon hides the base roboport, so a player cannot build it: its own mk01, from green science.)
-        t.roboport = if data.items.contains_key("py-roboport-mk01") {
-            ROBOPORTS[1].clone()
-        } else {
-            ROBOPORTS[0].clone()
-        };
-        let machines: Vec<&Entity> = data
-            .entities
-            .values()
-            .filter(|e| e.is_crafting() && e.hidden() != Some(true))
-            .collect();
+        t.roboport =
+            if data.items.contains_key("py-roboport-mk01") { ROBOPORTS[1].clone() } else { ROBOPORTS[0].clone() };
+        let machines: Vec<&Entity> =
+            data.entities.values().filter(|e| e.is_crafting() && e.hidden() != Some(true)).collect();
         let base_sizes = base_machine_sizes();
-        let extra: Vec<&Entity> = machines
-            .iter()
-            .copied()
-            .filter(|m| !base_sizes.contains_key(m.name()))
-            .collect();
+        let extra: Vec<&Entity> = machines.iter().copied().filter(|m| !base_sizes.contains_key(m.name())).collect();
         let mut sizes = base_sizes;
         for m in &machines {
             sizes.insert(m.name().to_string(), (m.width(), m.height()));
@@ -1002,11 +812,7 @@ impl GameTables {
         // A machine burning a fuel fluid takes it through a box of its own: one more input, after the recipe's.
         let energy_box = |e: &Entity| -> Option<FluidBoxData> {
             let fe = e.as_machine().and_then(|m| m.fluid_energy.as_ref())?;
-            Some(FluidBoxData {
-                index: 10_000,
-                production_type: "input".into(),
-                ..fe.fluid_box.clone()
-            })
+            Some(FluidBoxData { index: 10_000, production_type: "input".into(), ..fe.fluid_box.clone() })
         };
         // The game lists the energy source's box among the machine's fluid boxes too (numbered 1 again): it is not a
         // recipe box, so it is left out there and comes last.
@@ -1014,10 +820,7 @@ impl GameTables {
             let boxes = e.fluid_boxes().cloned().unwrap_or_default();
             match energy_box(e) {
                 None => boxes,
-                Some(eb) => boxes
-                    .into_iter()
-                    .filter(|fb| fb.connections != eb.connections)
-                    .collect(),
+                Some(eb) => boxes.into_iter().filter(|fb| fb.connections != eb.connections).collect(),
             }
         };
         for m in &machines {
@@ -1026,13 +829,8 @@ impl GameTables {
                 let mut boxes = recipe_boxes(m);
                 boxes.extend(eb);
                 let conns = fluid_connections_of(m.width(), m.height(), &boxes);
-                t.exported_fluids.insert(
-                    m.name().to_string(),
-                    (
-                        conns,
-                        m.fluid_boxes_off_when_no_fluid_recipe() == Some(true),
-                    ),
-                );
+                t.exported_fluids
+                    .insert(m.name().to_string(), (conns, m.fluid_boxes_off_when_no_fluid_recipe() == Some(true)));
             }
         }
         // The energy box's number: the last input box's (not the count of input connections, which a box with two,
@@ -1045,9 +843,7 @@ impl GameTables {
                     .filter(|c| c.flow == Flow::Input)
                     .map(|c| c.index)
                     .max()
-                    .unwrap_or_else(|| {
-                        panic!("{}: a fuel fluid box without a connection", m.name())
-                    });
+                    .unwrap_or_else(|| panic!("{}: a fuel fluid box without a connection", m.name()));
                 t.fuel_boxes.insert(m.name().to_string(), max);
             }
         }
@@ -1081,17 +877,13 @@ impl GameTables {
         let void_recipes: Vec<_> = data
             .recipes
             .values()
-            .filter(|r| {
-                r.products.is_empty() && r.ingredients.len() == 1 && r.ingredients[0].is_fluid()
-            })
+            .filter(|r| r.products.is_empty() && r.ingredients.len() == 1 && r.ingredients[0].is_fluid())
             .collect();
         let mut voids: Vec<&Entity> = machines
             .iter()
             .copied()
             .filter(|e| {
-                e.as_furnace()
-                    .map(|f| f.energy_source == "void")
-                    .unwrap_or(false)
+                e.as_furnace().map(|f| f.energy_source == "void").unwrap_or(false)
                     && t.exported_fluids
                         .get(e.name())
                         .map(|f| f.0.iter().filter(|c| c.flow == Flow::Input).count() == 1)
@@ -1113,34 +905,16 @@ impl GameTables {
         let Some(lg) = &data.logistics else {
             return t;
         };
-        let belts: IndexMap<&str, _> = lg
-            .belts
-            .iter()
-            .flatten()
-            .filter(|b| b.hidden != Some(true))
-            .map(|b| (b.name.as_str(), b))
-            .collect();
-        let undergrounds: IndexMap<&str, _> = lg
-            .undergrounds
-            .iter()
-            .flatten()
-            .filter(|b| b.hidden != Some(true))
-            .map(|b| (b.name.as_str(), b))
-            .collect();
-        let splitters: Vec<_> = lg
-            .splitters
-            .iter()
-            .flatten()
-            .filter(|b| b.hidden != Some(true))
-            .collect();
+        let belts: IndexMap<&str, _> =
+            lg.belts.iter().flatten().filter(|b| b.hidden != Some(true)).map(|b| (b.name.as_str(), b)).collect();
+        let undergrounds: IndexMap<&str, _> =
+            lg.undergrounds.iter().flatten().filter(|b| b.hidden != Some(true)).map(|b| (b.name.as_str(), b)).collect();
+        let splitters: Vec<_> = lg.splitters.iter().flatten().filter(|b| b.hidden != Some(true)).collect();
         let base_tiers = base_belt_tiers();
         let base: Vec<BeltTier> = base_tiers
             .values()
             .map(|bt| BeltTier {
-                throughput: belts
-                    .get(bt.belt.as_str())
-                    .map(|b| b.items_per_second)
-                    .unwrap_or(bt.throughput),
+                throughput: belts.get(bt.belt.as_str()).map(|b| b.items_per_second).unwrap_or(bt.throughput),
                 max_underground_gap: undergrounds
                     .get(bt.underground.as_str())
                     .map(|u| u.max_distance - 1)
@@ -1148,26 +922,19 @@ impl GameTables {
                 ..bt.clone()
             })
             .collect();
-        let base_names: Vec<&str> = base_tiers
-            .values()
-            .flat_map(|b| [b.belt.as_str(), b.underground.as_str(), b.splitter.as_str()])
-            .collect();
+        let base_names: Vec<&str> =
+            base_tiers.values().flat_map(|b| [b.belt.as_str(), b.underground.as_str(), b.splitter.as_str()]).collect();
         let added: Vec<BeltTier> = belts
             .values()
             .filter(|b| !base_names.contains(&b.name.as_str()))
             .filter_map(|b| {
-                let ug =
-                    b.underground
-                        .as_deref()
-                        .and_then(|u| undergrounds.get(u).copied())
-                        .or_else(|| {
-                            undergrounds.values().copied().find(|u| {
-                                u.speed == b.speed && !base_names.contains(&u.name.as_str())
-                            })
-                        })?;
-                let sp = splitters
-                    .iter()
-                    .find(|s| s.speed == b.speed && !base_names.contains(&s.name.as_str()))?;
+                let ug = b.underground.as_deref().and_then(|u| undergrounds.get(u).copied()).or_else(|| {
+                    undergrounds
+                        .values()
+                        .copied()
+                        .find(|u| u.speed == b.speed && !base_names.contains(&u.name.as_str()))
+                })?;
+                let sp = splitters.iter().find(|s| s.speed == b.speed && !base_names.contains(&s.name.as_str()))?;
                 Some(BeltTier {
                     key: b.name.clone(),
                     belt: b.name.clone(),
@@ -1178,11 +945,7 @@ impl GameTables {
                 })
             })
             .collect();
-        t.belt_tiers = base
-            .into_iter()
-            .chain(added)
-            .map(|bt| (bt.key.clone(), bt))
-            .collect();
+        t.belt_tiers = base.into_iter().chain(added).map(|bt| (bt.key.clone(), bt)).collect();
         // An inserter's rate: a swing there and back at its rotation speed (turns per tick), one hand per swing.
         let mut inserters = base_inserters();
         let base_ins = base_inserters();
@@ -1195,18 +958,11 @@ impl GameTables {
             let reach = (i.pickup.y.abs().round_ties_even() as i32).max(1);
             let swing = i.rotation_speed * 60.0;
             let known = base_ins.get(&i.name);
-            let slots = i
-                .filter_count
-                .or(known.map(|k| k.filter_slots))
-                .unwrap_or(0);
+            let slots = i.filter_count.or(known.map(|k| k.filter_slots)).unwrap_or(0);
             let spec = match known {
                 Some(k) => InserterSpec {
                     reach,
-                    base_rate: if (swing - k.base_rate).abs() <= 0.15 {
-                        k.base_rate
-                    } else {
-                        swing
-                    },
+                    base_rate: if (swing - k.base_rate).abs() <= 0.15 { k.base_rate } else { swing },
                     filterable: slots > 0,
                     filter_slots: slots,
                     ..k.clone()

@@ -47,20 +47,14 @@ impl RootData {
         machine: Option<&str>,
     ) -> (IndexMap<String, i32>, IndexMap<String, i32>) {
         let game = machine.and_then(|m| {
-            self.fluid_box_assignment
-                .as_ref()
-                .and_then(|a| a.get(game_name(&recipe.name)))
-                .and_then(|r| r.get(m))
+            self.fluid_box_assignment.as_ref().and_then(|a| a.get(game_name(&recipe.name))).and_then(|r| r.get(m))
         });
         // A fluid the recipe has twice (Py's gas separators give uf6 at two enrichments, uf6#20 and uf6#10 here): the
         // exporter calls the second "out:uf6/2". Before, both went to the first one's box and the other box had no pipe.
         let mut times: HashMap<String, i32> = HashMap::new();
         let mut key = |kind: &str, name: &str| -> String {
             let base = format!("{}:{}", kind, game_name(name));
-            let n = times
-                .entry(base.clone())
-                .and_modify(|c| *c += 1)
-                .or_insert(1);
+            let n = times.entry(base.clone()).and_modify(|c| *c += 1).or_insert(1);
             if *n > 1 {
                 format!("{}/{}", base, n)
             } else {
@@ -68,31 +62,15 @@ impl RootData {
             }
         };
         let mut ins = IndexMap::new();
-        for (i, ing) in recipe
-            .ingredients
-            .iter()
-            .filter(|i| i.is_fluid())
-            .enumerate()
-        {
+        for (i, ing) in recipe.ingredients.iter().filter(|i| i.is_fluid()).enumerate() {
             let k = key("in", &ing.name);
-            let v = ing
-                .fluidbox_index
-                .or_else(|| game.and_then(|g| g.get(&k).copied()))
-                .unwrap_or(i as i32 + 1);
+            let v = ing.fluidbox_index.or_else(|| game.and_then(|g| g.get(&k).copied())).unwrap_or(i as i32 + 1);
             ins.insert(ing.name.clone(), v);
         }
         let mut outs = IndexMap::new();
-        for (i, p) in recipe
-            .products
-            .iter()
-            .filter(|p| p.type_ == "fluid")
-            .enumerate()
-        {
+        for (i, p) in recipe.products.iter().filter(|p| p.type_ == "fluid").enumerate() {
             let k = key("out", &p.name);
-            let v = p
-                .fluidbox_index
-                .or_else(|| game.and_then(|g| g.get(&k).copied()))
-                .unwrap_or(i as i32 + 1);
+            let v = p.fluidbox_index.or_else(|| game.and_then(|g| g.get(&k).copied())).unwrap_or(i as i32 + 1);
             outs.insert(p.name.clone(), v);
         }
         (ins, outs)
@@ -100,27 +78,16 @@ impl RootData {
 
     /// Crafting speed of a machine at a quality, from the data.
     pub fn crafting_speed(&self, machine: &str, quality: &str) -> f64 {
-        let entity = self
-            .entities
-            .get(machine)
-            .unwrap_or_else(|| panic!("Unknown machine '{}'", machine));
-        let speeds = entity
-            .crafting_speed()
-            .unwrap_or_else(|| panic!("'{}' is not a crafting machine", machine));
-        *speeds.get(quality).unwrap_or_else(|| {
-            panic!(
-                "Machine '{}' has no crafting speed for quality '{}'",
-                machine, quality
-            )
-        })
+        let entity = self.entities.get(machine).unwrap_or_else(|| panic!("Unknown machine '{}'", machine));
+        let speeds = entity.crafting_speed().unwrap_or_else(|| panic!("'{}' is not a crafting machine", machine));
+        *speeds
+            .get(quality)
+            .unwrap_or_else(|| panic!("Machine '{}' has no crafting speed for quality '{}'", machine, quality))
     }
 
     /// Crafting categories of a machine (empty for anything that is not one).
     pub fn crafting_categories(&self, machine: &str) -> &[String] {
-        self.entities
-            .get(machine)
-            .and_then(|e| e.crafting_categories())
-            .unwrap_or(&[])
+        self.entities.get(machine).and_then(|e| e.crafting_categories()).unwrap_or(&[])
     }
 }
 
@@ -330,9 +297,7 @@ impl Recipe {
 
     /// The recipe is in at least one of [cats].
     pub fn in_any<S: AsRef<str>>(&self, cats: &[S]) -> bool {
-        self.all_categories()
-            .iter()
-            .any(|c| cats.iter().any(|x| x.as_ref() == *c))
+        self.all_categories().iter().any(|c| cats.iter().any(|x| x.as_ref() == *c))
     }
 }
 
@@ -406,13 +371,8 @@ impl Product {
 
     /// The chance a craft yields this product.
     pub fn chance(&self) -> f64 {
-        self.independent_probability
-            .or(self.probability)
-            .unwrap_or(1.0)
-            * self
-                .shared_probability
-                .map(|r| r.max - r.min)
-                .unwrap_or(1.0)
+        self.independent_probability.or(self.probability).unwrap_or(1.0)
+            * self.shared_probability.map(|r| r.max - r.min).unwrap_or(1.0)
     }
 
     /// Expected items per craft, counting probability and extra fraction.
@@ -611,11 +571,7 @@ impl<'de> Deserialize<'de> for Entity {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         use serde::de::Error;
         let v = serde_json::Value::deserialize(d)?;
-        let t = v
-            .get("type")
-            .and_then(|t| t.as_str())
-            .unwrap_or("")
-            .to_string();
+        let t = v.get("type").and_then(|t| t.as_str()).unwrap_or("").to_string();
         let e = match t.as_str() {
             "boiler" => Entity::Boiler(serde_json::from_value(v).map_err(D::Error::custom)?),
             "furnace" => {
@@ -623,13 +579,9 @@ impl<'de> Deserialize<'de> for Entity {
                 m.fixed_recipe = None;
                 Entity::Furnace(m)
             }
-            "assembling-machine" => {
-                Entity::AssemblingMachine(serde_json::from_value(v).map_err(D::Error::custom)?)
-            }
+            "assembling-machine" => Entity::AssemblingMachine(serde_json::from_value(v).map_err(D::Error::custom)?),
             "beacon" => Entity::Beacon(serde_json::from_value(v).map_err(D::Error::custom)?),
-            "rocket-silo" => {
-                Entity::RocketSilo(serde_json::from_value(v).map_err(D::Error::custom)?)
-            }
+            "rocket-silo" => Entity::RocketSilo(serde_json::from_value(v).map_err(D::Error::custom)?),
             _ => return Err(D::Error::custom(format!("Unknown entity type: {}", t))),
         };
         Ok(e)
@@ -697,10 +649,7 @@ impl Entity {
 
     /// A machine that crafts recipes (Kotlin `CraftingEntity`: furnaces, assembling machines, rocket silos).
     pub fn is_crafting(&self) -> bool {
-        matches!(
-            self,
-            Entity::Furnace(_) | Entity::AssemblingMachine(_) | Entity::RocketSilo(_)
-        )
+        matches!(self, Entity::Furnace(_) | Entity::AssemblingMachine(_) | Entity::RocketSilo(_))
     }
 
     /// A crafting machine's fluid boxes (exporter data).
@@ -714,9 +663,7 @@ impl Entity {
     /// A crafting machine's fluid connections exist only while it is set to a recipe with fluids.
     pub fn fluid_boxes_off_when_no_fluid_recipe(&self) -> Option<bool> {
         match self {
-            Entity::Furnace(m) | Entity::AssemblingMachine(m) => {
-                m.fluid_boxes_off_when_no_fluid_recipe
-            }
+            Entity::Furnace(m) | Entity::AssemblingMachine(m) => m.fluid_boxes_off_when_no_fluid_recipe,
             Entity::RocketSilo(r) => r.fluid_boxes_off_when_no_fluid_recipe,
             _ => None,
         }

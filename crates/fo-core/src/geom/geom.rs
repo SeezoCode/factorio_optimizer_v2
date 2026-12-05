@@ -4,9 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Cardinal direction. [Dir::value16] is the 2.0 blueprint value (16-way defines.direction: N 0, E 4, S 8, W 12).
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub enum Dir {
     #[default]
     N,
@@ -101,9 +99,7 @@ impl fmt::Display for Dir {
     }
 }
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub struct Tile {
     pub x: i32,
     pub y: i32,
@@ -186,18 +182,10 @@ impl Rect {
     /// Corners are not included.
     pub fn side_tiles(&self, side: Dir, d: i32) -> Vec<Tile> {
         match side {
-            Dir::N => (self.x..=self.x2())
-                .map(|i| Tile::new(i, self.y - d))
-                .collect(),
-            Dir::S => (self.x..=self.x2())
-                .map(|i| Tile::new(i, self.y2() + d))
-                .collect(),
-            Dir::W => (self.y..=self.y2())
-                .map(|i| Tile::new(self.x - d, i))
-                .collect(),
-            Dir::E => (self.y..=self.y2())
-                .map(|i| Tile::new(self.x2() + d, i))
-                .collect(),
+            Dir::N => (self.x..=self.x2()).map(|i| Tile::new(i, self.y - d)).collect(),
+            Dir::S => (self.x..=self.x2()).map(|i| Tile::new(i, self.y2() + d)).collect(),
+            Dir::W => (self.y..=self.y2()).map(|i| Tile::new(self.x - d, i)).collect(),
+            Dir::E => (self.y..=self.y2()).map(|i| Tile::new(self.x2() + d, i)).collect(),
         }
     }
 
@@ -238,20 +226,10 @@ impl GridDims {
     pub fn new(w: i32, h: i32, margin: i32) -> GridDims {
         let full_w = w + 2 * margin;
         let full_h = h + 2 * margin;
-        GridDims {
-            w,
-            h,
-            margin,
-            full_w,
-            full_h,
-            size: full_w * full_h,
-        }
+        GridDims { w, h, margin, full_w, full_h, size: full_w * full_h }
     }
     pub fn in_full(&self, x: i32, y: i32) -> bool {
-        x >= -self.margin
-            && y >= -self.margin
-            && x < self.w + self.margin
-            && y < self.h + self.margin
+        x >= -self.margin && y >= -self.margin && x < self.w + self.margin && y < self.h + self.margin
     }
     pub fn in_box(&self, x: i32, y: i32) -> bool {
         x >= 0 && y >= 0 && x < self.w && y < self.h
@@ -292,10 +270,7 @@ mod tests {
     fn rects_and_grids() {
         let r = Rect::new(2, 3, 3, 2);
         assert_eq!(r.tiles(), r.iter_tiles().collect::<Vec<_>>());
-        assert_eq!(
-            r.side_tiles(Dir::E, 1),
-            vec![Tile::new(5, 3), Tile::new(5, 4)]
-        );
+        assert_eq!(r.side_tiles(Dir::E, 1), vec![Tile::new(5, 3), Tile::new(5, 4)]);
         let g = GridDims::new(10, 5, 2);
         let i = g.idx(-2, 6);
         assert_eq!(g.tile(i), Tile::new(-2, 6));

@@ -44,17 +44,12 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for LenientVec<T> {
 }
 
 /// A list field: a list, `{}` (empty), or `null` (empty).
-pub fn lenient_vec<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Vec<T>, D::Error> {
-    Ok(d.deserialize_option(LenientVec(PhantomData))?
-        .unwrap_or_default())
+pub fn lenient_vec<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
+    Ok(d.deserialize_option(LenientVec(PhantomData))?.unwrap_or_default())
 }
 
 /// An optional list field: a list, `{}` (empty list), or `null` (none).
-pub fn lenient_opt_vec<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<Vec<T>>, D::Error> {
+pub fn lenient_opt_vec<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Vec<T>>, D::Error> {
     d.deserialize_option(LenientVec(PhantomData))
 }
 
@@ -73,13 +68,7 @@ mod tests {
     #[test]
     fn lists_objects_and_nulls() {
         let s: S = serde_json::from_str(r#"{"a": [1, 2], "b": {}}"#).unwrap();
-        assert_eq!(
-            s,
-            S {
-                a: vec![1, 2],
-                b: Some(vec![])
-            }
-        );
+        assert_eq!(s, S { a: vec![1, 2], b: Some(vec![]) });
         let s: S = serde_json::from_str(r#"{"a": {"1": 5}, "b": null}"#).unwrap();
         assert_eq!(s, S { a: vec![], b: None });
         let s: S = serde_json::from_str(r#"{"a": null}"#).unwrap();
