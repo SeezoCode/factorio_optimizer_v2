@@ -360,6 +360,13 @@ function renderStatus() {
       ctl.push(`<span class="grp">limit <button data-c="limit +300">+5 min</button><button data-c="limit +1800">+30 min</button><button data-c="limit none" title="Until stopped">∞</button></span>`);
       parts.push(total ? `<div class="bar"><div style="width:${(100 * s.elapsed / total).toFixed(1)}%"></div></div>` : "");
       parts.push(`<div class="kv"><span>best</span><span>${s.best ? `${s.best.w} × ${s.best.h} (${s.best.w * s.best.h} tiles), score ${(+s.best.score).toFixed(1)}` : "none yet"}</span></div>`);
+    } else if (s && s.what !== undefined) {
+      // A phase's own status (reshape, merge): its time, the step under way, a few figures.
+      const total = s.left < 0 ? 0 : s.elapsed + s.left;
+      line = `${phase} · ${fmtS(s.elapsed)} in · ${s.left < 0 ? "until stopped" : fmtS(s.left) + " left"}`;
+      parts.push(total ? `<div class="bar"><div style="width:${(100 * s.elapsed / total).toFixed(1)}%"></div></div>` : "");
+      parts.push(`<div class="kv"><span>now</span><span>${esc(s.what || "…")}</span></div>`);
+      for (const [k, v] of s.rows || []) parts.push(`<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`);
     } else {
       const last = [...S.log].reverse().find((l) => l.phase === phase);
       parts.push(`<div class="kv"><span>${esc(phase)}</span><span>${last ? esc(last.text) : "running"}</span></div>`);

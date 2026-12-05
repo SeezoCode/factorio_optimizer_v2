@@ -28,6 +28,7 @@ use fo_core::place::placement::{PlacedMachine, Placement};
 use fo_core::search::TrialResult;
 use fo_core::util::fmt::fixed;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -273,22 +274,45 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let current = Current::default();
     let done = AtomicBool::new(false);
     let mut merges = 0usize;
+    // What the page's Live panel shows: the step under way, the factory as it stands, the merges.
+    let now = Mutex::new(String::from("the stitched factory, after a short compaction"));
+    let standing: Mutex<(i32, i32, usize, usize)> = Mutex::new((stitch_best.w, stitch_best.h, st.steps.len(), st.tried.len()));
+    let t0 = Instant::now();
+    let status = || {
+        let (w, h, kept, tried) = *standing.lock().unwrap();
+        let best = *best_area.lock().unwrap();
+        json!({
+            "elapsed": t0.elapsed().as_secs_f64(),
+            "left": if ctx.opts.until_stopped { -1.0 } else { left() },
+            "what": *now.lock().unwrap(),
+            "rows": [
+                ["factory", format!("{w} x {h} at the short compaction (stitched {} x {})", stitch_best.w, stitch_best.h)],
+                ["merges", format!("{kept} kept, {tried} pair(s) tried")],
+                ["smallest", if best < stitch_area { format!("{best} tiles, in merge/result") } else { "the stitched factory".to_string() }],
+            ],
+        })
+    };
     // (Empty, or why merging could not start.)
     let outcome = std::thread::scope(|s| -> Result<String> {
         s.spawn(|| {
-            ctx.serve_stop_only(
+            ctx.serve_stop_with_status(
                 &done,
                 &|| current.stop(),
                 "the search or compaction under way ends; merges kept so far are saved",
+                Some(&status),
             )
         });
         let r = (|| -> Result<String> {
             let mut cur = assemble(&split, &bps, &variants, &start_state, "merge reference", QUICK_S.min(squeeze()));
             match &cur {
-                Some((f, _)) => ctx.say(&format!(
+                Some((f, _)) => {
+                    standing.lock().unwrap().0 = f.layout.w;
+                    standing.lock().unwrap().1 = f.layout.h;
+                    ctx.say(&format!(
                     "merge: the factory is {} x {} after a short compaction; a merge must beat that at the same stage",
                     f.layout.w, f.layout.h
-                )),
+                ))
+                }
                 None => return Ok("no valid factory from the stitched floorplan to merge in".into()),
             }
             let mut tried: BTreeSet<Vec<usize>> = st.tried.iter().cloned().collect();
@@ -335,6 +359,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 let (l, r) = pick;
                 tried.insert(both(l, r));
                 st.tried = tried.iter().cloned().collect();
+                standing.lock().unwrap().3 = st.tried.len();
                 let (rl, rr) = (f.block_rot[l], f.block_rot[r]);
                 let merged = merged_split(&split, l, r, rl, rr);
                 let m = l.min(r);
@@ -372,6 +397,8 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 let mdir = dir.join(format!("{}_blocks_{}_{}", tried.len(), l + 1, r + 1));
                 let bconfig = block_config(&config, secs, uw as f64 / uh as f64, Some((uw as f64 * uh as f64).sqrt().ceil() as i32));
                 let what = format!("blocks {} and {} merged", l + 1, r + 1);
+                *now.lock().unwrap() =
+                    format!("blocks {} and {} ({} machines): searching from {uw} x {uh}", l + 1, r + 1, bp.global_ids.len());
                 let res = search_block(
                     ctx,
                     &data,
@@ -409,6 +436,8 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 let new_bps: Vec<BlockPlan> = (0..merged.blocks.len())
                     .map(|i| if i == m { bp.clone() } else { block_plan_of(&plan, &merged, i, &tuning, cfg.shared_outputs) })
                     .collect();
+                *now.lock().unwrap() =
+                    format!("blocks {} and {} merged to {} x {}: stitching, short compaction", l + 1, r + 1, new_variants[m][0].w, new_variants[m][0].h);
                 let cand = assemble(
                     &merged,
                     &new_bps,
@@ -435,6 +464,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                         st.steps.push([l as i32, r as i32, rl, rr]);
                         st.cur = Some(c.1.clone());
                         st.compacted = false;
+                        *standing.lock().unwrap() = (c.0.layout.w, c.0.layout.h, st.steps.len(), st.tried.len());
                         cur = Some(c);
                         merges += 1;
                     }
@@ -456,6 +486,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 let what = format!("merged factory ({} merge(s)), compacted", st.steps.len());
                 let secs = squeeze().min(left().max(30.0));
                 ctx.say(&format!("{what}: compacting for {} s", fixed(secs, 0)));
+                *now.lock().unwrap() = format!("{what}: compacting for {} s", fixed(secs, 0));
                 if let Some((_, s2)) = assemble(&split, &bps, &variants, fs, &what, secs) {
                     st.cur = Some(s2);
                 }

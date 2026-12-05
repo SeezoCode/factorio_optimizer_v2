@@ -15,8 +15,9 @@ use fo_core::blocks::{block_config, block_json, reshape_targets, unstitchable};
 use fo_core::data::game_constants::game;
 use fo_core::search::TrialResult;
 use fo_core::util::fmt::fixed;
+use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
@@ -80,11 +81,31 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
 
     let current = Current::default();
     let done = AtomicBool::new(false);
-    let mut found: Vec<String> = vec![];
+    let found: Mutex<Vec<String>> = Mutex::new(vec![]);
     let mut missed: Vec<usize> = vec![];
+    let now = Mutex::new(String::new());
+    let t0 = Instant::now();
+    let status = || {
+        let f = found.lock().unwrap();
+        json!({
+            "elapsed": t0.elapsed().as_secs_f64(),
+            "left": left(),
+            "what": *now.lock().unwrap(),
+            "rows": [
+                ["blocks", format!("{} to reshape: {}", todo.len(),
+                    todo.iter().map(|&b| format!("{} to {}", b + 1, fixed(wanted[b], 2))).collect::<Vec<_>>().join(", "))],
+                ["found", if f.is_empty() { "none yet".to_string() } else { f.join(", ") }],
+            ],
+        })
+    };
     std::thread::scope(|s| {
         s.spawn(|| {
-            ctx.serve_stop_only(&done, &|| current.stop(), "the block searched now ends; what was found is kept")
+            ctx.serve_stop_with_status(
+                &done,
+                &|| current.stop(),
+                "the block searched now ends; what was found is kept",
+                Some(&status),
+            )
         });
         for &b in &todo {
             // (Too little left for a search to find anything: half a minute, less on a short phase.)
@@ -108,6 +129,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 fixed(secs, 0),
                 initial.as_ref().map_or(String::new(), |r| format!(", from {} x {} found before", r.w, r.h))
             ));
+            *now.lock().unwrap() = format!("block {}: {} x {} to aspect {}", b + 1, r0.w, r0.h, fixed(wanted[b], 2));
             let bconfig = block_config(&config, secs, wanted[b], Some(start));
             let what = format!("block {} reshaped", b + 1);
             let r = search_block(
@@ -132,7 +154,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                         Err(e) => ctx.say(&format!("reshape block {}: saving failed: {e:#}", b + 1)),
                     }
                     ctx.say(&format!("reshape block {}: {} x {} (was {} x {})", b + 1, r.w, r.h, r0.w, r0.h));
-                    found.push(format!("{}: {} x {}", b + 1, r.w, r.h));
+                    found.lock().unwrap().push(format!("{}: {} x {}", b + 1, r.w, r.h));
                 }
                 None => {
                     ctx.say(&format!("reshape block {}: nothing at aspect {}", b + 1, fixed(wanted[b], 2)));
@@ -143,6 +165,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         done.store(true, Ordering::Relaxed);
         anyhow::Ok(())
     })?;
+    let found = found.into_inner().unwrap();
     let mut summary = if found.is_empty() {
         "no block reshaped".to_string()
     } else {

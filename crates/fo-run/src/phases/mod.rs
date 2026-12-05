@@ -102,7 +102,26 @@ impl Ctx {
     /// Answers commands until [done] is set: "stop" sets [Ctx::stop] (and calls [on_stop]); anything else is
     /// refused, with what this phase understands. For phases whose own loop does not read commands.
     pub fn serve_stop_only(&self, done: &AtomicBool, on_stop: &(dyn Fn() + Sync), what: &str) {
+        self.serve_stop_with_status(done, on_stop, what, None)
+    }
+
+    /// [serve_stop_only], and every second a status event from [status] (for the page's Live panel: "elapsed",
+    /// "left" (-1: no limit), "what" (the step under way) and "rows" ([label, value] pairs)).
+    pub fn serve_stop_with_status(
+        &self,
+        done: &AtomicBool,
+        on_stop: &(dyn Fn() + Sync),
+        what: &str,
+        status: Option<&(dyn Fn() -> serde_json::Value + Sync)>,
+    ) {
+        let mut last = Instant::now() - Duration::from_secs(10);
         while !done.load(Ordering::Relaxed) {
+            if let Some(st) = status {
+                if last.elapsed() >= Duration::from_secs(1) {
+                    last = Instant::now();
+                    self.log.emit("status", serde_json::json!({ "status": st() }));
+                }
+            }
             for c in self.poll() {
                 let w = c.text.trim().to_lowercase();
                 if w == "stop" || w == "stop now" || w == "quit" {
