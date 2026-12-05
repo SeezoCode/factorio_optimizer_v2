@@ -13,6 +13,7 @@
 //! fo test-copy <dir> [--job J]                               a layout's test copy again, with this version's harness
 //! ```
 
+mod queue;
 mod server;
 
 use anyhow::{bail, Context, Result};
@@ -27,7 +28,7 @@ use std::time::{Duration, Instant};
 #[command(name = "fo", version, about = "Factorio layout optimizer: plans, searches, stitches and checks factories")]
 struct Cli {
     #[command(subcommand)]
-    cmd: Cmd,
+    cmd: Command,
 }
 
 #[derive(Args, Clone, Default)]
@@ -58,7 +59,7 @@ impl PhaseFlags {
 }
 
 #[derive(Subcommand)]
-enum Cmd {
+enum Command {
     /// A new run folder for a job.
     New {
         job: PathBuf,
@@ -180,11 +181,11 @@ fn print_status(run: &RunDir) -> Result<()> {
 
 fn real_main(cli: Cli) -> Result<()> {
     match cli.cmd {
-        Cmd::New { job, name, runs, tuning } => {
+        Command::New { job, name, runs, tuning } => {
             let run = new_run(&job, name, &runs, tuning.as_deref())?;
             println!("{}", run.root.display());
         }
-        Cmd::Run { target, until, runs, name, flags } => {
+        Command::Run { target, until, runs, name, flags } => {
             let run = if target.join("job.json").is_file() {
                 RunDir::open(&target)?
             } else {
@@ -221,7 +222,7 @@ fn real_main(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Cmd::Phase { run, phase, flags } => {
+        Command::Phase { run, phase, flags } => {
             let run = RunDir::open(&run)?;
             let p = phase_named(&phase)?;
             let o = run_following(&run, p, flags.options())?;
@@ -229,8 +230,8 @@ fn real_main(cli: Cli) -> Result<()> {
                 std::process::exit(1);
             }
         }
-        Cmd::Status { run } => print_status(&RunDir::open(&run)?)?,
-        Cmd::Cmd { run, to, text } => {
+        Command::Status { run } => print_status(&RunDir::open(&run)?)?,
+        Command::Cmd { run, to, text } => {
             let run = RunDir::open(&run)?;
             let text = text.join(" ");
             if to != "*" {
@@ -258,13 +259,13 @@ fn real_main(cli: Cli) -> Result<()> {
             }
             bail!("no answer within 10 s (is the phase running?)");
         }
-        Cmd::Log { run, follow: f, all } => {
+        Command::Log { run, follow: f, all } => {
             let run = RunDir::open(&run)?;
             let done = std::sync::atomic::AtomicBool::new(!f);
             follow_all(&run.root.join(EVENTS), all, &done);
         }
-        Cmd::Serve { port, runs, cores } => server::serve(port, &runs, cores)?,
-        Cmd::Tuning { job, tuning } => {
+        Command::Serve { port, runs, cores } => server::serve(port, &runs, cores)?,
+        Command::Tuning { job, tuning } => {
             let base = match tuning {
                 Some(t) => fo_core::config::Tuning::parse(&read(&t)?)?,
                 None => fo_core::config::Tuning::defaults(),
@@ -277,12 +278,12 @@ fn real_main(cli: Cli) -> Result<()> {
             };
             println!("{}", t.to_json());
         }
-        Cmd::VerifyKit { dir } => {
+        Command::VerifyKit { dir } => {
             let kit = fo_core::emit::verify_kit::VerifyKit::load();
             kit.write(&dir)?;
             println!("wrote {} verification blueprints to {}", kit.cases.len(), dir.display());
         }
-        Cmd::TestCopy { dir, job } => test_copy(&dir, job.as_deref())?,
+        Command::TestCopy { dir, job } => test_copy(&dir, job.as_deref())?,
     }
     Ok(())
 }

@@ -123,7 +123,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | config | config/ | exact: 104 job files + 32 edge cases, tuning, overrides (tests/config_parity.rs) |
 | emit: codec, blueprints | emit/Encode.kt, Blueprint.kt | exact: 15 blueprints up to 58k entities, every feature (tests/blueprint_parity.rs) |
 | emit: verify kit | emit/VerifyKit.kt | exact: 28 cases + t1-hand, as data (resources/verify_kit.json) |
-| plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending |
+| plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending; chem_margin plans better than Kotlin (424 machines, whole-machine cost 2530.6, vs 487 and 2855.8) |
 | validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word; 4-5x faster (tests/validate_parity.rs) |
 | route | route/ | exact: the path finder and pipe router on every routing run of the trials (124 runs: feedback rounds, spread retries, near misses with the longer endgame; 2 beacon trials with their spots), same entities, log, congestion history (f32, Java order), conflicts, direct insertion, chain statistics (tests/route_parity.rs); 2-3x faster |
 | route: ports, ends, control, drains | route/RingPorts.kt, PortEnds.kt, SurplusControl.kt, LoopGates.kt, OverflowLast.kt, Spoilage.kt (placeDrains) | exact: ring ports, port ends, cracking control, loop gates and drains of the 64 trial attempts that reach them, and 5001 more calls of every public function (other belts and boxes, walled ports, exit rooms, fluid voids, overflow exits, provider bars and levels, drains with other chests, inserters and blocked tiles; finished layouts; 7 Pyanodon blocks from solves/*/resume; the Kotlin tests' cases) (tests/route_helpers_parity.rs) |
@@ -131,8 +131,8 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | power | power/ | exact: every power stage of the 63 trial attempts that reach it (poles, harness, beacons, beacon and heat lattices, heat) and 2104 more calls of every public function (other poles, rings, heat ports and seeds, lanes, beacon needs, roboports, test copies, overflow valves, seed requests, Pyanodon farm modules, the large pole search, the Kotlin tests' cases) (tests/power_parity.rs, tests/power_unit.rs) |
 | search | search/Trial.kt, Search.kt | exact: 74 trials of 40 jobs stage by stage, end to end (tests/trial_parity.rs), and 7 whole searches on one thread (tests/search_parity.rs); templates: to do |
 | blocks (stitch on command) | blocks/ | exact: turned layouts, compaction, global routing, floorplanner (optimise, pack, critical, soft shapes) on 430 calls (tests/blocks_parity.rs); split: the partition of 11 jobs, and every function after it (sizes, links, local sinks, robot links, shared outputs, block plans, sliver moves, estimates) on Kotlin's split (tests/split_parity.rs); stitching exact on 9 small factories of blocks (two-block, test copies, shared lanes, robot links, edges with fluids, pipe trees, global routing, shared outputs): every stitch of every floorplan try (start, widen, tighten, squeeze, reshuffle) entity by entity, every line said, the finished factories and two whole assembleFactory runs (tests/stitch_parity.rs); the resume format reads and writes back every saved run's files unchanged (tests/resume_parity.rs, local). The block engine (blocks/engine.rs, without preview stitches; commands answered; tests/engine_run.rs). To do: merge parity, templates |
-| phases, events, queue, CLI | Main.kt, blocks/Engine.kt, Factory.kt runFactory | crates/fo-run: run folder, manifests with input hashes and stale phases, events.jsonl, commands.jsonl with answers; phases plan, split, blocks, stitch (on command), search, emit, run end to end on a one-box job and a two-block factory. crates/fo: the CLI (new, run, phase, status, cmd, log, tuning, verify-kit, test-copy). To do: the job queue and server; reshape and merge as phases; calibrate |
-| server + UI | ui/Server.kt, resources/ui | |
+| phases, events, queue, CLI | Main.kt, blocks/Engine.kt, Factory.kt runFactory | crates/fo-run: run folder, manifests with input hashes and stale phases, events.jsonl, commands.jsonl with answers; phases plan, split, blocks, stitch (on command), search, emit, run end to end on a one-box job and a two-block factory. crates/fo: the CLI (new, run, phase, status, cmd, log, serve, tuning, verify-kit, test-copy) and the job queue (child processes, core budget, phases of a run in order but a stitch beside its block search, hard time limits: stop now, then kill). To do: reshape and merge as phases; calibrate |
+| server + UI | ui/Server.kt, resources/ui | crates/fo/src/server.rs (axum: runs, phases, files, events over SSE from a byte offset, commands, queue, jobs, validation, icons when the game's graphics are there) and ui/ (runs and phases with start/stop, live status with the block engine's controls, commands with their answers, the log, layouts with belts drawn as belts: tier rails, curves, undergrounds with hoods, splitters, and the planned items moving at belt speed on both lanes, through undergrounds). Tested headless: a factory run created, planned, split and searched from the page, steered (pause, resume, focus, skip, lanes, stop), stitch refused while blocks lacked layouts |
 | flow model from layout, sim phase | tools/flow-sim | |
 | game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py | |
 | remove Kotlin + Python | | |
@@ -170,6 +170,11 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   A stop request is seen between routings, not inside one. Reshuffling a batch leaves reserved areas alone (Kotlin
   took them for blocks and failed on their missing layouts). The unused first `optimise(null)` of a new stitching is
   not run. A failed stitch is handed to a callback (the UI shows it) instead of drawn to a PNG.
+
+- Planner: the fixed-charge program's recipes with y below 0.5 are dropped (HiGHS leaves y at about 1e-10 within its
+  integrality tolerance, and the big-M bound then lets x carry crafts nobody paid a machine for). Base, Space Age and
+  Krastorio plans are unchanged; Pyanodon plans get better (chem_margin: 424 machines instead of Kotlin's 487).
+- The stitch phase runs only on command (the Kotlin version stitched previews by itself while blocks were searched).
 
 ## Kotlin bugs kept for parity (fix after sign-off)
 
@@ -239,3 +244,8 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   phases/templates.rs) until Templates.kt is ported. Planner: on Pyanodon's chem_margin the fixed-charge program is not
   the cause of the worse plans (HiGHS 2642 vs SCIP 2679 on the same dumped program in 600 s); the difference is
   before it (the re-weighting rounds and the recipes they touch), being looked into.
+- 2026-12-05 20:25 UTC: planner: the worse Pyanodon plans came from slivers (recipes the program left off but whose x
+  still carried crafts, y about 1e-10); dropped, chem_margin plans at 424 machines (Kotlin 487). The server (axum) and
+  the browser page are in: the queue runs a run's phases in order (a stitch may run beside the block search), the page
+  follows events.jsonl over SSE, sends commands and shows their answers, and draws layouts with belts as belts and the
+  planned items moving on them. `fo serve --runs <dir>`; FO_UI_DIR serves ui/ from disk while editing it.

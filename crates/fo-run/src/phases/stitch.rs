@@ -50,7 +50,12 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let dir = ctx.run.dir(Phase::Stitch);
     std::fs::create_dir_all(&dir)?;
     let best_file = dir.join("best.json");
-    let saved: Option<Best> = std::fs::read_to_string(&best_file).ok().and_then(|t| serde_json::from_str(&t).ok());
+    // (fresh: from the split's floorplan, and any size counts as the first.)
+    let saved: Option<Best> = if ctx.opts.fresh {
+        None
+    } else {
+        std::fs::read_to_string(&best_file).ok().and_then(|t| serde_json::from_str(&t).ok())
+    };
     let start = saved
         .as_ref()
         .map(|b| b.state.clone())

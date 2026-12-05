@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factorio Optimizer</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Factorio Optimizer</h1>
+  <nav>
+    <button data-tab="runs" class="active">Runs</button>
+    <button data-tab="new">New run</button>
+    <button data-tab="queue">Queue</button>
+  </nav>
+  <span id="conn" class="conn" title="Live connection to the selected run's event log">offline</span>
+</header>
+
+<main>
+  <!-- Runs: the list, and the selected run: its phases, live status, commands, layout and log. -->
+  <section id="tab-runs" class="tab active">
+    <aside class="list">
+      <div class="list-head">
+        <strong>Runs</strong>
+        <input id="runFilter" placeholder="filter" spellcheck="false">
+      </div>
+      <ul id="runList"></ul>
+    </aside>
+    <div class="run">
+      <div class="run-head">
+        <h2 id="runName">Pick a run</h2>
+        <span id="runBest" class="muted"></span>
+      </div>
+      <div id="phases" class="phases"></div>
+      <div id="phaseOpts" class="phase-opts" hidden>
+        <span>Start <strong id="optPhase"></strong>:</span>
+        <label>limit <input id="optLimit" type="number" min="1" step="1" placeholder="s (job's share)" size="10"></label>
+        <label title="Block search or single search until stopped"><input id="optUntil" type="checkbox"> until stopped</label>
+        <label>threads <input id="optThreads" type="number" min="1" max="64" step="1" placeholder="job's" size="4"></label>
+        <label title="Ignore saved layouts and start afresh"><input id="optFresh" type="checkbox"> fresh</label>
+        <button id="optGo" class="primary">Queue it</button>
+        <button id="optCancel">Cancel</button>
+        <span id="optMsg" class="msg"></span>
+      </div>
+
+      <div class="cols">
+        <div class="col-main">
+          <div class="panel">
+            <div class="panel-head">
+              <strong>Layout</strong>
+              <select id="layoutPick"></select>
+              <label title="Show the items planned on each belt, moving at belt speed"><input id="showItems" type="checkbox"> items on belts</label>
+              <label title="Animate the items"><input id="animate" type="checkbox" checked> moving</label>
+              <label><input id="showLabels" type="checkbox" checked> labels</label>
+              <label><input id="showErrors" type="checkbox" checked> errors</label>
+              <button id="fit" title="Fit the whole layout (or double-click)">Fit</button>
+              <span id="layoutInfo" class="muted"></span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="view"></canvas>
+              <div id="tip" class="tip" hidden></div>
+            </div>
+            <div id="legend" class="legend"></div>
+          </div>
+        </div>
+        <div class="col-side">
+          <div class="panel" id="statusPanel">
+            <div class="panel-head"><strong>Live</strong><span id="statusLine" class="muted"></span></div>
+            <div id="controls" class="controls"></div>
+            <div id="status" class="status"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><strong>Commands</strong></div>
+            <form id="cmdForm" class="cmd-form">
+              <select id="cmdTo"></select>
+              <input id="cmdText" placeholder="e.g. focus 3, limit +600, lanes 2, stop" spellcheck="false">
+              <button>Send</button>
+            </form>
+            <table id="cmds" class="cmds"><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <strong>Log</strong>
+          <select id="logFilter"><option value="">the run</option></select>
+          <label><input id="logFollow" type="checkbox" checked> follow</label>
+        </div>
+        <pre id="log" class="log"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- A new run from a job: a job file of the repository or edited here. -->
+  <section id="tab-new" class="tab">
+    <aside class="list">
+      <div class="list-head"><strong>Job files</strong><input id="jobFilter" placeholder="filter" spellcheck="false"></div>
+      <ul id="jobList"></ul>
+    </aside>
+    <div class="new-run">
+      <div class="row">
+        <label>Run name <input id="newName" placeholder="(job name and time)" spellcheck="false" size="40"></label>
+        <button id="checkJob">Check</button>
+        <span id="jobMsg" class="msg"></span>
+      </div>
+      <textarea id="jobText" spellcheck="false" placeholder='{"targets": [{"name": "automation-science-pack", "amount": 1}]}'></textarea>
+      <div class="row">
+        <button id="createRun">Create the run</button>
+        <button id="createStart" class="primary" title="Create it and queue its plan, then the search or the split and block search">Create and start</button>
+        <span class="muted">Stitching a factory of blocks is started by hand, from the run's phases, once its blocks have layouts.</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-queue" class="tab">
+    <div class="queue">
+      <div class="panel-head"><strong>Queue</strong><span id="queueInfo" class="muted"></span></div>
+      <table id="queue" class="grid"><thead><tr>
+        <th>#</th><th>run</th><th>phase</th><th>state</th><th>threads</th><th>started</th><th>time</th><th>limit</th><th></th><th>message</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

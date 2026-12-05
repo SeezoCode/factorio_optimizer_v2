@@ -362,7 +362,19 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             None => format!("{}: none", b + 1),
         })
         .collect();
-    let summary = format!("blocks {}", sizes.join(", "));
+    // Every block's size when there are a few; else how many have a layout and their tiles (blocks/block_N.json has
+    // each one).
+    let have: Vec<(i32, i32)> = outcome.layouts.iter().filter_map(|ls| ls.first().map(|r| (r.w, r.h))).collect();
+    let summary = if sizes.len() <= 6 {
+        format!("blocks {}", sizes.join(", "))
+    } else {
+        format!(
+            "{} of {} blocks have a layout, {} tiles in all",
+            have.len(),
+            sizes.len(),
+            have.iter().map(|(w, h)| (w * h) as i64).sum::<i64>()
+        )
+    };
     if !outcome.gave_up.is_empty() {
         let names: Vec<String> = outcome.gave_up.iter().map(|b| (b + 1).to_string()).collect();
         return Ok(Outcome::failed(format!("no layout at any size for block(s) {}; {summary}", names.join(", "))));

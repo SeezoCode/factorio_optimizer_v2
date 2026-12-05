@@ -371,7 +371,9 @@ impl RunDir {
 pub fn data_hash(name: &str) -> Option<String> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    static CACHE: OnceLock<Mutex<HashMap<String, (u64, Option<std::time::SystemTime>, String)>>> = OnceLock::new();
+    /// Per file: its size and time when hashed, and the hash.
+    type Seen = (u64, Option<std::time::SystemTime>, String);
+    static CACHE: OnceLock<Mutex<HashMap<String, Seen>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let meta = std::fs::metadata(name).ok();
     let key = (meta.as_ref().map_or(0, |m| m.len()), meta.as_ref().and_then(|m| m.modified().ok()));

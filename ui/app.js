@@ -1,0 +1,1377 @@
+// The optimizer's browser page: runs and their phases, a live view of what a running phase does (its event log streamed
+// over Server-Sent Events), commands to it with their answers, and the layouts drawn with belts that look like belts
+// (and, if asked, the items planned on them, moving at belt speed).
+"use strict";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const enc = encodeURIComponent;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
+const fmtS = (s) => (s == null || s < 0 ? "∞" : s < 90 ? `${s.toFixed(0)} s` : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`);
+const fmtRate = (r) => (r >= 10 ? r.toFixed(1) : r >= 1 ? r.toFixed(2) : r.toFixed(3)).replace(/\.?0+$/, "");
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const t = await r.text();
+  let v;
+  try { v = JSON.parse(t); } catch { v = t; }
+  if (!r.ok) throw new Error((v && v.error) || t || r.statusText);
+  return v;
+}
+const post = (path, body) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+function msg(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
+
+// --- tabs ----------------------------------------------------------------------------------------------------------
+
+let tab = "runs";
+function showTab(name) {
+  tab = name;
+  $$("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  $$(".tab").forEach((s) => s.classList.toggle("active", s.id === "tab-" + name));
+  if (name === "queue") loadQueue();
+  if (name === "new") loadJobs();
+  if (name === "runs") { resizeCanvas(); requestDraw(); }
+}
+$$("nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+// --- runs list -----------------------------------------------------------------------------------------------------
+
+const S = {
+  runs: [],
+  run: null, // the selected run's name
+  detail: null, // GET /api/runs/:name
+  es: null, // its event stream
+  status: {}, // phase -> { t, s }: the latest status event
+  cmds: new Map(), // id -> { id, to, text, state, message, t }
+  log: [], // { t, phase, job, text, cls }
+  logDirty: false,
+  layouts: new Map(), // file -> { what, t, w, h, valid }
+  trials: {}, // phase -> count
+};
+
+async function loadRuns() {
+  try { S.runs = await api("/api/runs"); } catch { return; }
+  renderRuns();
+}
+function renderRuns() {
+  const f = $("#runFilter").value.trim().toLowerCase();
+  const ul = $("#runList");
+  ul.innerHTML = S.runs
+    .filter((r) => !f || r.name.toLowerCase().includes(f))
+    .map((r) => {
+      const pips = r.phases.map((p) => `<span class="pip" title="${esc(p.phase)}: ${esc(p.state)}" style="background:${STATE_COLORS[p.state] || "var(--line)"}"></span>`).join("");
+      const best = r.best && r.best.w ? `${r.best.w} × ${r.best.h}` : "";
+      return `<li data-run="${esc(r.name)}" class="${r.name === S.run ? "sel" : ""}">
+        <div class="name" title="${esc(r.name)}">${esc(r.name)}</div>
+        <div class="sub"><span class="dot ${r.running ? "running" : ""}"></span><span class="pips">${pips}</span><span>${r.kind === "blocks" ? "factory" : "one box"}</span><span>${best}</span></div>
+      </li>`;
+    })
+    .join("") || `<li class="muted">no runs yet: start one from New run</li>`;
+}
+const STATE_COLORS = { done: "#3f8a4a", running: "#4da3ff", failed: "#c0453e", stopped: "#a88a2a", stale: "#c9a227", ready: "#5d6b7a", waiting: "#3a3f46", unavailable: "#2c3036" };
+$("#runList").addEventListener("click", (ev) => {
+  const li = ev.target.closest("li[data-run]");
+  if (li) location.hash = "run=" + enc(li.dataset.run);
+});
+$("#runFilter").addEventListener("input", renderRuns);
+
+function hashRun() {
+  const m = location.hash.match(/run=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+window.addEventListener("hashchange", () => { const r = hashRun(); if (r && r !== S.run) openRun(r); });
+
+// --- one run -------------------------------------------------------------------------------------------------------
+
+function openRun(name) {
+  if (S.es) { S.es.close(); S.es = null; }
+  Object.assign(S, { run: name, detail: null, status: {}, cmds: new Map(), log: [], layouts: new Map(), trials: {} });
+  $("#logFilter").innerHTML = '<option value="">the run</option>';
+  renderLog();
+  view.file = null; view.data = null; view.fitted = false;
+  $("#runName").textContent = name;
+  $("#runBest").textContent = "";
+  $("#phaseOpts").hidden = true;
+  showTab("runs");
+  renderRuns();
+  renderStatus();
+  renderCmds();
+  loadDetail().then(() => pickLayout(true));
+  connect();
+}
+
+function connect() {
+  const name = S.run;
+  // The last 400 kB of the log at first: enough for the recent history, quick to replay.
+  const es = new EventSource(`/api/runs/${enc(name)}/events?from=-400000`);
+  S.es = es;
+  const conn = $("#conn");
+  es.addEventListener("hello", () => { conn.textContent = "live"; conn.className = "conn live"; });
+  es.onmessage = (m) => {
+    if (S.run !== name) return;
+    let ev;
+    try { ev = JSON.parse(m.data); } catch { return; }
+    handle(ev);
+  };
+  es.onerror = () => {
+    // (The browser reconnects by itself, from the last event it had: Last-Event-ID.)
+    conn.textContent = es.readyState === EventSource.CLOSED ? "offline" : "reconnecting";
+    conn.className = "conn retry";
+  };
+}
+
+let detailTimer = null;
+function refreshDetailSoon() {
+  clearTimeout(detailTimer);
+  detailTimer = setTimeout(loadDetail, 300);
+}
+
+function handle(ev) {
+  const at = ev.t || Date.now() / 1000;
+  switch (ev.kind) {
+    case "say":
+      pushLog({ t: at, phase: ev.phase, job: ev.job, text: ev.text });
+      break;
+    case "phase":
+      pushLog({ t: at, phase: ev.phase, text: `── ${ev.state}${ev.message ? ": " + ev.message : ""}`, cls: "p" });
+      if (ev.state !== "started") delete S.status[ev.phase];
+      refreshDetailSoon();
+      loadRuns();
+      statusDirty();
+      break;
+    case "status":
+      S.status[ev.phase] = { t: at, s: ev.status };
+      statusDirty();
+      break;
+    case "command": {
+      const c = S.cmds.get(ev.id) || { id: ev.id, to: ev.phase, t: at };
+      if (ev.text) c.text = ev.text;
+      // (A late "received" never overwrites the answer.)
+      if (!(ev.state === "received" && (c.state === "applied" || c.state === "refused"))) c.state = ev.state;
+      if (ev.message) c.message = ev.message;
+      c.to = c.to || ev.phase;
+      S.cmds.set(ev.id, c);
+      cmdsDirty();
+      break;
+    }
+    case "layout":
+      S.layouts.set(ev.file, { what: ev.what, t: at, w: ev.w, h: ev.h, valid: ev.valid });
+      layoutEvent(ev.file);
+      break;
+    case "trial":
+      S.trials[ev.phase] = (S.trials[ev.phase] || 0) + 1;
+      break;
+  }
+}
+
+async function loadDetail() {
+  const name = S.run;
+  if (!name) return;
+  let d;
+  try { d = await api(`/api/runs/${enc(name)}`); } catch (e) { $("#runName").textContent = `${name}: ${e.message}`; return; }
+  if (S.run !== name) return;
+  S.detail = d;
+  $("#runBest").textContent = d.best && d.best.w ? `best: ${d.best.title || d.best.w + " × " + d.best.h}` : "";
+  renderPhases();
+  renderCmdTargets();
+  renderLayoutPick();
+  statusDirty();
+}
+
+function runningPhases() {
+  return S.detail ? S.detail.phases.filter((p) => p.state === "running").map((p) => p.phase) : [];
+}
+
+// --- phases --------------------------------------------------------------------------------------------------------
+
+const PHASE_HELP = {
+  plan: "Works out the machines and the flows between them (the production plan).",
+  split: "Splits the plan into blocks, each laid out by itself.",
+  blocks: "Searches a layout for every block; runs until its time is up or it is stopped.",
+  stitch: "Puts the blocks' layouts together into the factory, on command only; may run beside the block search and steers it.",
+  search: "Searches a layout for the whole job in one box.",
+  emit: "Writes the result: the blueprint string and the files to check.",
+  sim: "Runs the factory in the flow model.",
+  check: "Builds the factory in the game and checks it.",
+};
+const LIMITED = new Set(["blocks", "stitch", "search"]);
+
+function renderPhases() {
+  const d = S.detail;
+  const queued = new Map();
+  for (const q of d.queue || []) if (q.state === "queued" && !queued.has(q.phase)) queued.set(q.phase, q);
+  $("#phases").innerHTML = d.phases
+    .map((p, i) => {
+      const q = queued.get(p.phase);
+      const state = q ? "queued" : p.state;
+      let buttons = "";
+      if (p.state === "running") {
+        buttons = `<button data-cmd="stop" data-to="${p.phase}" title="Finish the step under way and keep the best">Stop</button>
+                   <button data-cmd="stop now" data-to="${p.phase}" class="danger" title="Stop at once">Stop now</button>`;
+      } else if (q) {
+        buttons = `<button data-cancel="${q.id}">Cancel</button>`;
+      } else if (p.state !== "unavailable") {
+        const again = ["done", "stopped", "failed", "stale"].includes(p.state);
+        buttons = `<button data-start="${p.phase}">${again ? "Run again…" : "Start…"}</button>`;
+      }
+      let why = p.state === "stale" && p.changed && p.changed.length ? `changed since: ${p.changed.join(", ")}` : p.summary;
+      if (p.phase === "stitch" && p.state !== "running" && d.blocks && d.blocks.length) {
+        // What a stitch now would have: every block needs a layout.
+        const have = d.blocks.filter((b) => b.layout).length;
+        const note = have === d.blocks.length ? `all ${have} blocks have a layout` : `${have} of ${d.blocks.length} blocks have a layout`;
+        why = why ? `${note}; last: ${why}` : note;
+      }
+      const tip = `${PHASE_HELP[p.phase] || ""}${why ? "\n\n" + why : ""}`;
+      return `${i ? '<span class="phase-arrow">›</span>' : ""}<div class="phase ${state}" title="${esc(tip)}">
+        <div class="t"><span class="n">${esc(p.phase)}</span><span class="s">${esc(state)}</span></div>
+        <div class="sum">${esc(why || (p.state === "unavailable" ? "not ported yet" : ""))}</div>
+        <div class="b">${buttons}</div></div>`;
+    })
+    .join("");
+}
+
+$("#phases").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.cmd) sendCommand(b.dataset.to, b.dataset.cmd);
+  else if (b.dataset.cancel) {
+    try { await post(`/api/queue/${b.dataset.cancel}/cancel`); } catch (e) { alert(e.message); }
+    loadDetail();
+  } else if (b.dataset.start) openPhaseOpts(b.dataset.start);
+});
+
+let optPhase = null;
+function openPhaseOpts(phase) {
+  optPhase = phase;
+  $("#optPhase").textContent = phase;
+  const limited = LIMITED.has(phase);
+  $("#optLimit").closest("label").hidden = !limited;
+  $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search");
+  $("#optThreads").closest("label").hidden = !limited;
+  $("#optFresh").closest("label").hidden = !limited;
+  $("#optLimit").value = "";
+  $("#optUntil").checked = false;
+  $("#optThreads").value = "";
+  $("#optFresh").checked = false;
+  msg($("#optMsg"), phase === "stitch" ? "Stitches the blocks' layouts as they are now." : "");
+  $("#phaseOpts").hidden = false;
+}
+$("#optCancel").addEventListener("click", () => { $("#phaseOpts").hidden = true; });
+$("#optUntil").addEventListener("change", () => { $("#optLimit").disabled = $("#optUntil").checked; });
+$("#optGo").addEventListener("click", async () => {
+  const body = { phase: optPhase };
+  const lim = parseFloat($("#optLimit").value);
+  if (LIMITED.has(optPhase)) {
+    if ($("#optUntil").checked) body.until_stopped = true;
+    else if (lim > 0) body.limit_s = lim;
+    const th = parseInt($("#optThreads").value, 10);
+    if (th > 0) body.threads = th;
+    body.fresh = $("#optFresh").checked;
+  }
+  try {
+    const r = await post(`/api/runs/${enc(S.run)}/start`, body);
+    msg($("#optMsg"), `queued (#${r.queued})`, "ok");
+    setTimeout(() => { $("#phaseOpts").hidden = true; }, 800);
+    loadDetail();
+  } catch (e) { msg($("#optMsg"), e.message, "bad"); }
+});
+
+// --- commands ------------------------------------------------------------------------------------------------------
+
+function renderCmdTargets() {
+  const sel = $("#cmdTo");
+  const cur = sel.value;
+  const rs = runningPhases();
+  sel.innerHTML = rs.map((p) => `<option>${p}</option>`).join("") + `<option value="*">any phase</option>`;
+  if (rs.includes(cur) || cur === "*") sel.value = cur;
+}
+
+async function sendCommand(to, text) {
+  const local = { id: "local" + Date.now(), to, text, state: "sent", t: Date.now() / 1000 };
+  try {
+    const r = await post(`/api/runs/${enc(S.run)}/command`, { to, text });
+    const c = S.cmds.get(r.id) || {};
+    // The phase's answer may be here already (it reads commands ten times a second).
+    S.cmds.set(r.id, { ...local, ...c, id: r.id, text, to, state: c.state || "sent" });
+  } catch (e) {
+    S.cmds.set(local.id, { ...local, state: "refused", message: e.message });
+  }
+  cmdsDirty();
+}
+$("#cmdForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const text = $("#cmdText").value.trim();
+  if (!text) return;
+  sendCommand($("#cmdTo").value, text);
+  $("#cmdText").value = "";
+});
+
+let cmdsQueued = false;
+function cmdsDirty() {
+  if (cmdsQueued) return;
+  cmdsQueued = true;
+  requestAnimationFrame(() => { cmdsQueued = false; renderCmds(); });
+}
+function renderCmds() {
+  const rows = [...S.cmds.values()].sort((a, b) => b.t - a.t).slice(0, 30);
+  $("#cmds tbody").innerHTML = rows
+    .map((c) => `<tr><td class="muted">${clock(c.t)}</td><td>${esc(c.to || "")}</td><td>${esc(c.text || "")}</td>
+      <td class="state ${c.state}">${c.state}</td><td>${esc(c.message || "")}</td></tr>`)
+    .join("") || `<tr><td class="muted">Commands to a running phase and their answers show here.</td></tr>`;
+}
+
+// --- live status ---------------------------------------------------------------------------------------------------
+
+let statusQueued = false;
+function statusDirty() {
+  if (statusQueued) return;
+  statusQueued = true;
+  requestAnimationFrame(() => { statusQueued = false; renderStatus(); });
+}
+
+function renderStatus() {
+  const running = runningPhases();
+  const ctl = [];
+  const parts = [];
+  let line = "";
+  for (const phase of running) {
+    const st = S.status[phase];
+    const s = st && st.s;
+    if (phase === "blocks" && s && s.blocks) {
+      const total = s.left < 0 ? 0 : s.elapsed + s.left;
+      line = `${s.phase} · ${fmtS(s.elapsed)} in · ${s.left < 0 ? "until stopped" : fmtS(s.left) + " left"} · ${s.lanes} lanes, ${s.threads} threads${s.paused ? " · paused" : ""}${s.stopping ? " · stopping" : ""}`;
+      ctl.push(`<span class="grp">${s.paused ? '<button data-c="resume">Resume</button>' : '<button data-c="pause">Pause</button>'}</span>
+        <span class="grp">limit <button data-c="limit +300">+5 min</button><button data-c="limit +1800">+30 min</button><button data-c="limit -300">−5 min</button><button data-c="limit none" title="Until stopped">∞</button></span>
+        <span class="grp">lanes <button data-c="lanes ${Math.max(1, s.lanes - 1)}">−</button><button data-c="lanes ${s.lanes + 1}">+</button></span>
+        <span class="grp"><button data-c="focus off">Focus off</button></span>`);
+      parts.push(total ? `<div class="bar"><div style="width:${(100 * s.elapsed / total).toFixed(1)}%"></div></div>` : "");
+      parts.push(blocksTable(s));
+    } else if (phase === "search" && s) {
+      const total = s.left < 0 ? 0 : s.elapsed + s.left;
+      line = `${fmtS(s.elapsed)} in · ${s.left < 0 ? "until stopped" : fmtS(s.left) + " left"} · ${S.trials.search || 0} trials seen`;
+      ctl.push(`<span class="grp">limit <button data-c="limit +300">+5 min</button><button data-c="limit +1800">+30 min</button><button data-c="limit none" title="Until stopped">∞</button></span>`);
+      parts.push(total ? `<div class="bar"><div style="width:${(100 * s.elapsed / total).toFixed(1)}%"></div></div>` : "");
+      parts.push(`<div class="kv"><span>best</span><span>${s.best ? `${s.best.w} × ${s.best.h} (${s.best.w * s.best.h} tiles), score ${(+s.best.score).toFixed(1)}` : "none yet"}</span></div>`);
+    } else {
+      const last = [...S.log].reverse().find((l) => l.phase === phase);
+      parts.push(`<div class="kv"><span>${esc(phase)}</span><span>${last ? esc(last.text) : "running"}</span></div>`);
+    }
+    ctl.push(`<span class="grp" data-to="${phase}"><button data-c="stop" title="${esc(phase)}: finish the step under way and keep the best">Stop ${esc(phase)}</button><button data-c="stop now" class="danger">now</button></span>`);
+  }
+  if (!running.length) {
+    parts.push(`<div class="muted" style="padding:6px 0">No phase of this run is running. Start one from the phases above.</div>`);
+  }
+  $("#statusLine").textContent = line;
+  $("#controls").innerHTML = ctl.join("");
+  $("#status").innerHTML = parts.join("");
+}
+
+function blocksTable(s) {
+  const rows = s.blocks.map((b) => {
+    const id = b.variant ? `${b.block}:${b.variant}` : `${b.block}`;
+    const name = b.variant ? `${b.block} · ×${(+b.factor).toFixed(2)}` : `${b.block}`;
+    const size = b.w ? `${b.w}×${b.h}` : "—";
+    const first = b.first_w && (b.first_w !== b.w || b.first_h !== b.h) ? `<span class="muted"> from ${b.first_w}×${b.first_h}</span>` : "";
+    const skip = b.state === "skipped" ? `<button data-c="unskip ${id}">unskip</button>` : `<button data-c="skip ${id}" title="No more search time for it">skip</button>`;
+    const tip = `${b.machines} machines, weight ${(+b.weight).toFixed(1)}; ${b.turns} turns, ${b.stalls} without a better layout${b.critical ? "; sets the factory's size (the last stitch)" : ""}`;
+    return `<tr class="${b.critical ? "crit" : ""} ${b.threads ? "busy" : ""}" title="${esc(tip)}">
+      <td>${name}</td><td class="st-${esc(b.state)}">${esc(b.state)}</td><td>${size}${first}</td>
+      <td>${b.threads || ""}</td><td>${fmtS(b.spent)}</td><td>${b.since_better < 0 ? "—" : fmtS(b.since_better)}</td>
+      <td><button data-c="focus ${id}" title="Every lane on it until focus off">focus</button>${skip}</td></tr>`;
+  });
+  return `<table><thead><tr><th>block</th><th>state</th><th>size</th><th title="threads on it now">thr.</th><th title="search time it has had">search</th><th title="since its last better layout">better</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+
+$("#statusPanel").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-c]");
+  if (!b) return;
+  const grp = b.closest("[data-to]");
+  const to = grp ? grp.dataset.to : guessTarget(b.dataset.c);
+  sendCommand(to, b.dataset.c);
+});
+function guessTarget(c) {
+  const rs = runningPhases();
+  if (/^(pause|resume|lanes|focus|skip|unskip)/.test(c)) return "blocks";
+  if (c.startsWith("limit")) return rs.includes("blocks") ? "blocks" : rs.includes("search") ? "search" : "*";
+  return "*";
+}
+
+// --- log -----------------------------------------------------------------------------------------------------------
+
+function pushLog(l) {
+  S.log.push(l);
+  if (S.log.length > 20000) S.log.splice(0, 5000);
+  const key = l.job ? `job:${l.job}` : `phase:${l.phase}`;
+  const sel = $("#logFilter");
+  if (l.phase && !sel.querySelector(`option[value="phase:${CSS.escape(l.phase)}"]`)) sel.insertAdjacentHTML("beforeend", `<option value="phase:${esc(l.phase)}">${esc(l.phase)}</option>`);
+  if (l.job && !sel.querySelector(`option[value="${CSS.escape(key)}"]`)) sel.insertAdjacentHTML("beforeend", `<option value="${esc(key)}">${esc(l.phase)} ${esc(l.job)}</option>`);
+  if (!S.logDirty) { S.logDirty = true; requestAnimationFrame(renderLog); }
+}
+function renderLog() {
+  S.logDirty = false;
+  const f = $("#logFilter").value;
+  const pre = $("#log");
+  const lines = S.log.filter((l) => !f || (f.startsWith("job:") ? "job:" + l.job === f : "phase:" + l.phase === f));
+  pre.innerHTML = lines
+    .slice(-1500)
+    .map((l) => `<span class="muted">${clock(l.t)}</span> <span class="${l.cls || ""}">${esc(l.phase)}${l.job ? " " + esc(l.job) : ""}</span> ${esc(l.text)}`)
+    .join("\n");
+  if ($("#logFollow").checked) pre.scrollTop = pre.scrollHeight;
+}
+$("#logFilter").addEventListener("change", renderLog);
+
+// --- layouts -------------------------------------------------------------------------------------------------------
+
+function layoutLabel(file) {
+  const m = file.match(/^blocks\/block_(\d+)\//);
+  if (m) return `block ${m[1]}`;
+  if (file.startsWith("stitch/result")) return "factory (stitch)";
+  if (file.startsWith("stitch/last")) return "last stitch, not valid";
+  if (file.startsWith("search/")) return "search best";
+  if (file.startsWith("emit/")) return "emitted result";
+  return file;
+}
+
+function knownLayouts() {
+  const m = new Map();
+  for (const l of (S.detail && S.detail.layouts) || []) m.set(l.file, l.modified);
+  for (const [f, l] of S.layouts) m.set(f, Math.max(m.get(f) || 0, l.t));
+  return m;
+}
+
+function renderLayoutPick() {
+  const sel = $("#layoutPick");
+  const cur = sel.value;
+  const ls = [...knownLayouts().keys()].sort((a, b) => layoutOrder(a) - layoutOrder(b) || a.localeCompare(b, undefined, { numeric: true }));
+  sel.innerHTML = `<option value="">newest, following</option>` + ls.map((f) => `<option value="${esc(f)}">${esc(layoutLabel(f))}</option>`).join("");
+  sel.value = ls.includes(cur) ? cur : "";
+}
+function layoutOrder(f) {
+  return f.startsWith("emit/") ? 0 : f.startsWith("stitch/result") ? 1 : f.startsWith("search/") ? 2 : f.startsWith("stitch/last") ? 3 : 4;
+}
+
+function newestLayout() {
+  let best = null, bt = -1;
+  for (const [f, t] of knownLayouts()) {
+    // (A stitch that is not valid is shown only when picked.)
+    if (f.startsWith("stitch/last")) continue;
+    if (t > bt) { bt = t; best = f; }
+  }
+  return best;
+}
+
+function pickLayout(fresh) {
+  const want = $("#layoutPick").value || newestLayout();
+  if (!want) { view.file = null; view.data = null; setInfo("no layout yet"); requestDraw(); return; }
+  if (want !== view.file || fresh) loadLayout(want, want !== view.file);
+}
+$("#layoutPick").addEventListener("change", () => pickLayout(true));
+
+let layoutTimer = null;
+function layoutEvent(file) {
+  if (![...$("#layoutPick").options].some((o) => o.value === file)) renderLayoutPick();
+  const following = !$("#layoutPick").value;
+  if (file === view.file || (following && !file.startsWith("stitch/last"))) {
+    // (Several in a second while a search improves: only the last is loaded.)
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(() => loadLayout(file, file !== view.file), 250);
+  }
+}
+
+async function loadLayout(file, refit) {
+  const name = S.run;
+  let d;
+  try { d = await api(`/api/runs/${enc(name)}/file?path=${enc(file)}`); } catch (e) { setInfo(`${file}: ${e.message}`); return; }
+  if (S.run !== name) return;
+  const sameBox = view.data && view.data.w === d.w && view.data.h === d.h;
+  view.file = file;
+  setLayout(d);
+  if (refit || !view.fitted || !sameBox) fitView();
+  requestDraw();
+}
+
+function setInfo(t) { $("#layoutInfo").textContent = t; }
+
+// --- drawing -------------------------------------------------------------------------------------------------------
+
+const cv = $("#view");
+const ctx = cv.getContext("2d");
+const view = { file: null, data: null, scale: 20, ox: 20, oy: 20, fitted: false, highlight: null };
+
+const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+const ROT = { N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 };
+const LEFT = { N: "W", E: "N", S: "E", W: "S" };
+const RIGHT = { N: "E", E: "S", S: "W", W: "N" };
+const OPP = { N: "S", E: "W", S: "N", W: "E" };
+
+// Belt tiers: colour, item speed (tiles per second; a lane carries 4 items per tile when full).
+const TIERS = {
+  "": { col: "#e0b02a", speed: 1.875 },
+  "fast-": { col: "#d8462f", speed: 3.75 },
+  "express-": { col: "#3d8ee0", speed: 5.625 },
+  "turbo-": { col: "#5cbd4c", speed: 7.5 },
+};
+function tier(name) {
+  const m = name.match(/^(fast-|express-|turbo-)/);
+  return TIERS[m ? m[1] : ""];
+}
+function hashColor(s) {
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return `hsl(${Math.abs(h) % 360} 45% 60%)`;
+}
+const FLUID_COLORS = { water: "#3a7fd0", "crude-oil": "#3b2a1f", "heavy-oil": "#a0521d", "light-oil": "#d8a030", "petroleum-gas": "#7d4a9a", "sulfuric-acid": "#c8d040", lubricant: "#3fa34a", steam: "#c8ccd0" };
+
+// Icons from the game's files, when the server has them; else coloured dots and text.
+const icons = new Map();
+let haveIcons = false;
+function icon(name) {
+  if (!name || !haveIcons) return null;
+  let e = icons.get(name);
+  if (!e) {
+    e = { img: new Image(), ok: false };
+    e.img.onload = () => { e.ok = true; requestDraw(); };
+    e.img.onerror = () => { e.ok = false; };
+    e.img.src = `/api/icon/${enc(name)}`;
+    icons.set(name, e);
+  }
+  return e.ok ? e.img : null;
+}
+function drawIcon(img, cx, cy, size) {
+  // (Game icons are mipmapped strips: the first square is the full-size one.)
+  const s = img.naturalHeight;
+  ctx.drawImage(img, 0, 0, s, s, cx - size / 2, cy - size / 2, size, size);
+}
+
+/** The layout as drawn: entities, the tiles they cover, belt pieces with their shape and place along their line. */
+function setLayout(d) {
+  const ents = d.entities.map((e) => ({ ...e, w: e.w || 1, h: e.h || 1 }));
+  const grid = new Map();
+  for (const e of ents) for (let dx = 0; dx < e.w; dx++) for (let dy = 0; dy < e.h; dy++) grid.set(`${e.x + dx},${e.y + dy}`, e);
+  const at = (x, y) => grid.get(`${x},${y}`);
+  const BELTY = new Set(["BELT", "UG_IN", "UG_OUT", "SPLITTER", "LOADER_IN", "LOADER_OUT"]);
+
+  // Belt pieces: one per tile (a splitter has two).
+  const pieces = new Map();
+  for (const e of ents) {
+    if (!BELTY.has(e.kind)) continue;
+    for (let dx = 0; dx < e.w; dx++) for (let dy = 0; dy < e.h; dy++) {
+      const x = e.x + dx, y = e.y + dy;
+      pieces.set(`${x},${y}`, { e, x, y, dir: e.dir, curve: 0, pos: null, next: null, len: 1 });
+    }
+  }
+  const outputsInto = (p, x, y) => {
+    // A piece pushes into the tile ahead of it (an underground entrance pushes below ground).
+    if (p.e.kind === "UG_IN") return false;
+    const [dx, dy] = DIRS[p.dir];
+    return p.x + dx === x && p.y + dy === y;
+  };
+  for (const p of pieces.values()) {
+    if (p.e.kind !== "BELT") continue;
+    const [bx, by] = DIRS[OPP[p.dir]];
+    const behind = pieces.get(`${p.x + bx},${p.y + by}`);
+    if (behind && outputsInto(behind, p.x, p.y)) continue;
+    const [lx, ly] = DIRS[LEFT[p.dir]], [rx, ry] = DIRS[RIGHT[p.dir]];
+    const l = pieces.get(`${p.x + lx},${p.y + ly}`), r = pieces.get(`${p.x + rx},${p.y + ry}`);
+    const fromL = l && outputsInto(l, p.x, p.y), fromR = r && outputsInto(r, p.x, p.y);
+    if (fromL && !fromR) p.curve = -1; // comes in from the left side, turns
+    else if (fromR && !fromL) p.curve = 1;
+  }
+  // Where each piece's items go next: the tile ahead, or an entrance's exit.
+  for (const p of pieces.values()) {
+    const [dx, dy] = DIRS[p.dir];
+    if (p.e.kind === "UG_IN") {
+      for (let k = 1; k <= 12; k++) {
+        const q = pieces.get(`${p.x + dx * k},${p.y + dy * k}`);
+        if (q && q.e.kind === "UG_OUT" && q.e.name === p.e.name && q.dir === p.dir) { p.next = q; p.len = k; q.pair = p; break; }
+      }
+    } else {
+      const q = pieces.get(`${p.x + dx},${p.y + dy}`);
+      if (q && q.e.kind !== "UG_OUT" && q.dir !== OPP[p.dir]) p.next = q;
+    }
+  }
+  // Each piece's place along its line (tiles from where the line ends), so items run on from tile to tile.
+  const posOf = (p) => {
+    if (p.pos !== null) return p.pos;
+    p.pos = 0; // (guards a loop)
+    p.pos = p.next ? posOf(p.next) - p.len : 0;
+    return p.pos;
+  };
+  for (const p of pieces.values()) posOf(p);
+
+  // Pipes: which neighbours each connects to.
+  const PIPEY = new Set(["PIPE", "PIPE_UG", "INFINITY_PIPE", "TANK", "VALVE"]);
+  const pipes = [];
+  for (const e of ents) {
+    if (e.kind !== "PIPE" && e.kind !== "INFINITY_PIPE") continue;
+    const links = [];
+    for (const [k, [dx, dy]] of Object.entries(DIRS)) {
+      const n = at(e.x + dx, e.y + dy);
+      if (n && PIPEY.has(n.kind) && (n.net == null || e.net == null || n.net === e.net)) links.push(k);
+      else if (n && n.kind === "MACHINE" && e.net != null) links.push(k);
+    }
+    pipes.push({ e, links });
+  }
+
+  const ports = [];
+  for (const p of (d.ports && d.ports.inputs) || []) ports.push({ ...p, out: false });
+  for (const p of (d.ports && d.ports.outputs) || []) ports.push({ ...p, out: true });
+
+  let x0 = 0, y0 = 0, x1 = d.w, y1 = d.h;
+  for (const p of ports) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + 1); y1 = Math.max(y1, p.y + 1); }
+  view.data = d;
+  view.ents = ents;
+  view.grid = grid;
+  view.pieces = [...pieces.values()];
+  view.pipes = pipes;
+  view.ports = ports;
+  view.bounds = { x0, y0, x1, y1 };
+  const errs = (d.errors || []).length;
+  setInfo(`${layoutLabel(view.file)}: ${d.w} × ${d.h} (${d.w * d.h} tiles) · ${ents.filter((e) => e.kind === "MACHINE").length} machines · ${d.counts ? d.counts.belts : 0} belts${errs ? ` · ${errs} errors` : ""}`);
+  renderLegend();
+}
+
+function renderLegend() {
+  const d = view.data;
+  if (!d) { $("#legend").innerHTML = ""; return; }
+  const nets = Object.entries(d.nets || {}).sort((a, b) => a[1].item.localeCompare(b[1].item));
+  const items = nets.map(([id, n]) => {
+    const col = n.fluid ? FLUID_COLORS[n.item] || hashColor(n.item) : hashColor(n.item);
+    const sel = view.highlight === +id ? ' style="outline:1px solid var(--accent)"' : "";
+    return `<span data-net="${id}"${sel} title="net ${id}: ${esc(n.item)}, ${fmtRate(n.rate)}/s planned on ${n.belts} ${n.fluid ? "pipe" : "belt"}${n.belts > 1 ? "s" : ""}; click to pick it out"><i style="background:${col}"></i>${esc(n.item)} <span class="muted">${fmtRate(n.rate)}/s</span></span>`;
+  });
+  const errs = (d.errors || []).map((e) => `<span style="color:var(--bad)" title="${esc(e.message)}">✖ ${esc(e.type)} at (${e.x}, ${e.y})</span>`);
+  const notes = (d.notes || []).map((n) => `<span class="muted">${esc(n)}</span>`);
+  $("#legend").innerHTML = items.concat(errs, notes).join("");
+}
+$("#legend").addEventListener("click", (ev) => {
+  const s = ev.target.closest("[data-net]");
+  if (!s) return;
+  view.highlight = view.highlight === +s.dataset.net ? null : +s.dataset.net;
+  renderLegend();
+  requestDraw();
+});
+
+function resizeCanvas() {
+  const r = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  cv.width = Math.round(r.width * dpr);
+  cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function fitView() {
+  if (!view.bounds) return;
+  const r = cv.getBoundingClientRect();
+  const b = view.bounds;
+  // Room for the port labels beside the box.
+  const padX = 150, padY = 40;
+  const s = Math.min((r.width - 2 * padX) / (b.x1 - b.x0), (r.height - 2 * padY) / (b.y1 - b.y0));
+  view.scale = Math.max(1, Math.min(48, s));
+  view.ox = (r.width - (b.x1 - b.x0) * view.scale) / 2 - b.x0 * view.scale;
+  view.oy = (r.height - (b.y1 - b.y0) * view.scale) / 2 - b.y0 * view.scale;
+  view.fitted = true;
+}
+
+let drawQueued = false;
+function requestDraw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => { drawQueued = false; draw(performance.now() / 1000); });
+}
+// While something moves, draw about 30 times a second (only when the page and the runs tab are shown).
+let lastFrame = 0;
+function tick(now) {
+  requestAnimationFrame(tick);
+  const moving = view.data && $("#animate").checked && tab === "runs" && !document.hidden;
+  if (!moving || now - lastFrame < 33) return;
+  lastFrame = now;
+  draw(now / 1000);
+}
+requestAnimationFrame(tick);
+
+function draw(t) {
+  const r = cv.getBoundingClientRect();
+  const W = r.width, H = r.height;
+  ctx.clearRect(0, 0, W, H);
+  const d = view.data;
+  if (!d) {
+    ctx.fillStyle = "#9aa0a8";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText($("#layoutInfo").textContent || "no layout", 16, 24);
+    return;
+  }
+  const s = view.scale;
+  const sx = (x) => view.ox + x * s, sy = (y) => view.oy + y * s;
+  // Only what is in sight.
+  const vx0 = Math.floor(-view.ox / s) - 2, vy0 = Math.floor(-view.oy / s) - 2;
+  const vx1 = Math.ceil((W - view.ox) / s) + 2, vy1 = Math.ceil((H - view.oy) / s) + 2;
+  const seen = (e) => e.x + e.w >= vx0 && e.x <= vx1 && e.y + e.h >= vy0 && e.y <= vy1;
+  const hl = view.highlight;
+  const dim = (e) => hl != null && e.net !== hl;
+
+  // The box: ground, and the grid when zoomed in.
+  ctx.fillStyle = "#34342c";
+  ctx.fillRect(sx(0), sy(0), d.w * s, d.h * s);
+  if (s >= 10) {
+    ctx.strokeStyle = "#ffffff0d";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = Math.max(0, vx0); x <= Math.min(d.w, vx1); x++) { ctx.moveTo(sx(x) + 0.5, sy(0)); ctx.lineTo(sx(x) + 0.5, sy(d.h)); }
+    for (let y = Math.max(0, vy0); y <= Math.min(d.h, vy1); y++) { ctx.moveTo(sx(0), sy(y) + 0.5); ctx.lineTo(sx(d.w), sy(y) + 0.5); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#6a6a5a";
+  ctx.strokeRect(sx(0) - 0.5, sy(0) - 0.5, d.w * s + 1, d.h * s + 1);
+
+  const animate = $("#animate").checked;
+  const tt = animate ? t : 0;
+
+  // Pipes under everything.
+  for (const p of view.pipes) {
+    const e = p.e;
+    if (!seen(e)) continue;
+    ctx.globalAlpha = dim(e) ? 0.25 : 1;
+    drawPipe(e, p.links, sx(e.x), sy(e.y), s);
+  }
+  // Belts.
+  for (const p of view.pieces) {
+    if (p.x < vx0 || p.x > vx1 || p.y < vy0 || p.y > vy1) continue;
+    ctx.globalAlpha = dim(p.e) ? 0.25 : 1;
+    drawBeltPiece(p, sx(p.x), sy(p.y), s, tt);
+  }
+  ctx.globalAlpha = 1;
+  // Splitters on top of their belt pieces.
+  for (const e of view.ents) if (e.kind === "SPLITTER" && seen(e)) { ctx.globalAlpha = dim(e) ? 0.25 : 1; drawSplitter(e, sx(e.x), sy(e.y), s); }
+  ctx.globalAlpha = 1;
+  // Items on belts.
+  if ($("#showItems").checked && s >= 5) {
+    for (const p of view.pieces) {
+      if (p.x < vx0 || p.x > vx1 || p.y < vy0 || p.y > vy1 || dim(p.e)) continue;
+      drawItems(p, sx(p.x), sy(p.y), s, tt);
+    }
+  }
+  // Everything else.
+  const labels = $("#showLabels").checked;
+  for (const e of view.ents) {
+    if (!seen(e)) continue;
+    const k = e.kind;
+    if (k === "BELT" || k === "UG_IN" || k === "UG_OUT" || k === "SPLITTER" || k === "PIPE" || k === "INFINITY_PIPE") continue;
+    ctx.globalAlpha = hl != null && e.net !== hl && k !== "MACHINE" ? 0.3 : 1;
+    const x = sx(e.x), y = sy(e.y), w = e.w * s, h = e.h * s;
+    if (k === "MACHINE") drawMachine(e, x, y, w, h, s, labels);
+    else if (k === "INSERTER") drawInserter(e, x, y, s);
+    else if (k === "POLE") drawPole(e, x, y, w, h, s);
+    else if (k === "PIPE_UG") drawPipeUg(e, x, y, s);
+    else if (k === "BEACON") box(x, y, w, h, "#6b5a8e", "#a48fd0", e.name, s, labels);
+    else if (k === "TANK") box(x, y, w, h, fluidCol(e) || "#5d6670", "#9aa3ad", e.name, s, labels);
+    else if (k === "CHEST") box(x, y, w, h, "#7a5a32", "#b08850", "", s, false);
+    else if (k === "INFINITY_CHEST") box(x, y, w, h, "#8a3a7a", "#d070c0", "", s, false);
+    else if (k === "LOADER_IN" || k === "LOADER_OUT") box(x, y, w, h, "#555", "#999", "", s, false);
+    else if (k === "VALVE") drawValve(e, x, y, s);
+    else box(x, y, w, h, "#555", "#999", e.name, s, labels);
+  }
+  ctx.globalAlpha = 1;
+  // Blocks, ports, errors.
+  if (d.blocks) {
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = "#e08a2c";
+    ctx.fillStyle = "#e08a2c";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    for (const b of d.blocks) {
+      ctx.strokeRect(sx(b.x), sy(b.y), b.w * s, b.h * s);
+      if (b.w * s > 50) ctx.fillText("block " + b.block, sx(b.x) + 4, sy(b.y) + 3);
+    }
+    ctx.setLineDash([]);
+  }
+  drawPorts();
+  if ($("#showErrors").checked) {
+    for (const e of d.errors || []) {
+      const cx = sx(e.x + 0.5), cy = sy(e.y + 0.5), rr = Math.max(6, s * 0.7);
+      ctx.strokeStyle = "#ff4d40";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#ff4d40";
+      ctx.font = `bold ${Math.max(10, s * 0.6)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", cx, cy);
+    }
+  }
+  if ($("#showItems").checked && s < 5) {
+    ctx.fillStyle = "#9aa0a8";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("zoom in to see the items on the belts", 10, 8);
+  }
+}
+
+/**
+ * One tile of belt, drawn in its own frame: travel is "up" (north), the tile spans -0.5..0.5. A straight piece is a
+ * dark band with the tier's coloured rails and chevrons that move at the belt's speed; a curve is a quarter ring; an
+ * underground entrance or exit has its hood on the far or near side.
+ */
+function drawBeltPiece(p, x, y, s, t) {
+  const tr = tier(p.e.name);
+  ctx.save();
+  ctx.translate(x + s / 2, y + s / 2);
+  ctx.rotate(ROT[p.dir]);
+  ctx.scale(s, s);
+  const k = p.e.kind;
+  const lw = Math.max(1 / s, 0.06);
+  const shift = ((t * tr.speed) % 0.5 + 0.5) % 0.5; // chevrons every half tile
+  if (p.curve) {
+    // Centre of the quarter ring: the corner between the side it comes from and the side it leaves by.
+    const cx = p.curve < 0 ? -0.5 : 0.5, cy = -0.5;
+    const a0 = Math.PI / 2, a1 = p.curve < 0 ? 0 : Math.PI;
+    const ccw = p.curve > 0 ? false : true;
+    ctx.fillStyle = "#2b2b28";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 0.9, a0, a1, ccw);
+    ctx.arc(cx, cy, 0.1, a1, a0, !ccw);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = tr.col;
+    ctx.lineWidth = lw * 1.4;
+    ctx.beginPath(); ctx.arc(cx, cy, 0.88, a0, a1, ccw); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 0.12, a0, a1, ccw); ctx.stroke();
+    if (s >= 8) {
+      ctx.strokeStyle = "#5a5a52";
+      ctx.lineWidth = lw;
+      for (let u = shift; u < 1; u += 0.5) {
+        const a = a0 + (a1 - a0) * u;
+        const ux = Math.cos(a), uy = Math.sin(a);
+        ctx.beginPath();
+        ctx.moveTo(cx + ux * 0.2, cy + uy * 0.2);
+        ctx.lineTo(cx + ux * 0.8, cy + uy * 0.8);
+        ctx.stroke();
+      }
+    }
+  } else {
+    // (Local y runs from 0.5 at the back to -0.5 at the front.)
+    const yBack = k === "UG_OUT" ? 0.1 : 0.5, yFront = k === "UG_IN" ? -0.1 : -0.5;
+    ctx.fillStyle = "#2b2b28";
+    ctx.fillRect(-0.4, yFront, 0.8, yBack - yFront);
+    ctx.strokeStyle = tr.col;
+    ctx.lineWidth = lw * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-0.38, yBack); ctx.lineTo(-0.38, yFront);
+    ctx.moveTo(0.38, yBack); ctx.lineTo(0.38, yFront);
+    ctx.stroke();
+    if (s >= 8) {
+      ctx.strokeStyle = "#5a5a52";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (let u = shift; u < 1; u += 0.5) {
+        const cy = 0.5 - u;
+        if (cy > yBack || cy - 0.15 < yFront) continue;
+        ctx.moveTo(-0.28, cy); ctx.lineTo(0, cy - 0.15); ctx.lineTo(0.28, cy);
+      }
+      ctx.stroke();
+    }
+    if (k === "UG_IN" || k === "UG_OUT") {
+      // The hood: where the belt goes below ground (an entrance's front, an exit's back).
+      const hy = k === "UG_IN" ? -0.5 : -0.1;
+      ctx.fillStyle = "#4a4a44";
+      ctx.fillRect(-0.45, hy, 0.9, 0.6);
+      ctx.fillStyle = tr.col;
+      ctx.fillRect(-0.45, k === "UG_IN" ? -0.5 : 0.38, 0.9, 0.12);
+      ctx.strokeStyle = "#1a1a18";
+      ctx.lineWidth = lw;
+      ctx.strokeRect(-0.45, hy, 0.9, 0.6);
+      // An arrow on the hood: in (down) or out (up).
+      ctx.strokeStyle = "#d8d8d0";
+      ctx.lineWidth = lw * 1.2;
+      ctx.beginPath();
+      const ay = hy + 0.3;
+      if (k === "UG_IN") { ctx.moveTo(-0.15, ay - 0.08); ctx.lineTo(0, ay + 0.06); ctx.lineTo(0.15, ay - 0.08); }
+      else { ctx.moveTo(-0.15, ay + 0.06); ctx.lineTo(0, ay - 0.08); ctx.lineTo(0.15, ay + 0.06); }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // The way an underground goes, faintly, when zoomed in.
+  if (p.e.kind === "UG_IN" && p.next && s >= 6) {
+    const [dx, dy] = DIRS[p.dir];
+    ctx.strokeStyle = tr.col;
+    ctx.globalAlpha *= 0.35;
+    ctx.setLineDash([2, 4]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + s / 2 + dx * s * 0.5, y + s / 2 + dy * s * 0.5);
+    ctx.lineTo(x + s / 2 + dx * s * (p.len - 0.5), y + s / 2 + dy * s * (p.len - 0.5));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha /= 0.35;
+  }
+}
+
+function drawSplitter(e, x, y, s) {
+  const tr = tier(e.name);
+  const [dx] = DIRS[e.dir];
+  // The bar across both lanes, at the front of the tiles.
+  const w = e.w * s, h = e.h * s;
+  ctx.fillStyle = "#4a4a44";
+  ctx.strokeStyle = tr.col;
+  ctx.lineWidth = Math.max(1, s * 0.08);
+  const t = 0.32 * s;
+  let rx = x + s * 0.06, ry = y + s * 0.06, rw = w - s * 0.12, rh = h - s * 0.12;
+  if (dx) { rx = x + (w - t) / 2; rw = t; } else { ry = y + (h - t) / 2; rh = t; }
+  ctx.fillRect(rx, ry, rw, rh);
+  ctx.strokeRect(rx, ry, rw, rh);
+}
+
+/** Items on one belt piece: the net's planned rate shared over its belts and both lanes, spaced to match. */
+function drawItems(p, x, y, s, t) {
+  const n = p.e.net != null && view.data.nets ? view.data.nets[p.e.net] : null;
+  if (!n || n.fluid || !(n.rate > 0)) return;
+  const tr = tier(p.e.name);
+  const lane = n.rate / Math.max(1, n.belts) / 2; // items per second on a lane
+  const per = Math.min(4, lane / tr.speed); // items per tile on a lane (4 when full)
+  if (per < 0.01) return;
+  const gap = 1 / per;
+  const img = icon(n.item);
+  const size = 0.34;
+  const k = p.e.kind;
+  // The part of the tile items are seen on (an entrance's front and an exit's back are under the hood).
+  const u0 = k === "UG_OUT" ? 0.55 : 0, u1 = k === "UG_IN" ? 0.45 : 1;
+  ctx.save();
+  ctx.translate(x + s / 2, y + s / 2);
+  ctx.rotate(ROT[p.dir]);
+  ctx.scale(s, s);
+  for (const side of [-1, 1]) {
+    // Line coordinate c = pos + u; items where (c - speed t) is a whole number of gaps (lanes half a gap apart).
+    const off = side > 0 ? gap / 2 : 0;
+    const base = p.pos - t * tr.speed - off;
+    let m = Math.ceil(base / gap);
+    for (;; m++) {
+      const u = m * gap - base;
+      if (u >= 1) break;
+      if (u < u0 || u > u1) continue;
+      let ix, iy;
+      if (p.curve) {
+        const cx = p.curve < 0 ? -0.5 : 0.5, cy = -0.5;
+        const r = 0.5 + side * 0.2 * (p.curve < 0 ? 1 : -1);
+        const a0 = Math.PI / 2, a1 = p.curve < 0 ? 0 : Math.PI;
+        const a = a0 + (a1 - a0) * u;
+        ix = cx + Math.cos(a) * r;
+        iy = cy + Math.sin(a) * r;
+      } else {
+        ix = side * 0.2;
+        iy = 0.5 - u;
+      }
+      if (img) {
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.rotate(-ROT[p.dir]);
+        drawIcon(img, 0, 0, size);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = hashColor(n.item);
+        ctx.beginPath();
+        ctx.arc(ix, iy, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 0.03;
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function fluidCol(e) {
+  const n = e.net != null && view.data.nets ? view.data.nets[e.net] : null;
+  const f = e.fluid || (n && n.fluid ? n.item : null);
+  return f ? FLUID_COLORS[f] || hashColor(f) : null;
+}
+
+function drawPipe(e, links, x, y, s) {
+  const cx = x + s / 2, cy = y + s / 2;
+  const col = fluidCol(e) || "#7d8790";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#5c636b";
+  ctx.lineWidth = s * 0.42;
+  ctx.beginPath();
+  for (const k of links) { const [dx, dy] = DIRS[k]; ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * s * 0.5, cy + dy * s * 0.5); }
+  if (!links.length) { ctx.moveTo(cx - 0.01, cy); ctx.lineTo(cx + 0.01, cy); }
+  ctx.stroke();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = s * 0.22;
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  if (e.kind === "INFINITY_PIPE") { ctx.strokeStyle = "#d070c0"; ctx.lineWidth = 2; ctx.strokeRect(x + s * 0.15, y + s * 0.15, s * 0.7, s * 0.7); }
+}
+function drawPipeUg(e, x, y, s) {
+  const col = fluidCol(e) || "#7d8790";
+  ctx.fillStyle = "#5c636b";
+  ctx.fillRect(x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6);
+  ctx.fillStyle = col;
+  ctx.fillRect(x + s * 0.32, y + s * 0.32, s * 0.36, s * 0.36);
+  // The side it connects above ground.
+  const [dx, dy] = DIRS[e.dir];
+  ctx.strokeStyle = "#5c636b";
+  ctx.lineWidth = s * 0.3;
+  ctx.beginPath();
+  ctx.moveTo(x + s / 2, y + s / 2);
+  ctx.lineTo(x + s / 2 + dx * s * 0.5, y + s / 2 + dy * s * 0.5);
+  ctx.stroke();
+}
+function drawValve(e, x, y, s) {
+  box(x, y, s, s, "#5c636b", "#9aa3ad", "", s, false);
+  arrow(x + s / 2, y + s / 2, OPP[e.dir], s * 0.6, "#e8e8e0", Math.max(1, s / 10));
+}
+
+function box(x, y, w, h, fill, stroke, label, s, labels) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  if (labels && label && Math.min(w, h) >= 40) {
+    ctx.fillStyle = "#e8e8e0";
+    ctx.font = `${Math.max(9, Math.min(12, s * 0.35))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    wrapText(label, x + w / 2, y + h / 2, w - 6, Math.max(10, s * 0.4));
+  }
+}
+
+function drawMachine(e, x, y, w, h, s, labels) {
+  const key = e.recipe || e.name;
+  ctx.fillStyle = "#3d4046";
+  ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.fillStyle = e.recipe ? hashColor(e.recipe) : "#888";
+  ctx.globalAlpha *= 0.35;
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  ctx.globalAlpha /= 0.35;
+  ctx.strokeStyle = "#8a8f98";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  const img = icon(e.recipe) || null;
+  const m = Math.min(w, h);
+  if (img && m >= 14) {
+    drawIcon(img, x + w / 2, y + h / 2 - (labels && m >= 70 ? m * 0.1 : 0), m * 0.5);
+    const ent = icon(e.name);
+    if (ent && m >= 50) drawIcon(ent, x + m * 0.17, y + m * 0.17, m * 0.24);
+  }
+  if (labels && m >= 40 && (!img || m >= 70)) {
+    ctx.fillStyle = "#ecece6";
+    ctx.font = `${Math.max(9, Math.min(12, s * 0.33))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    wrapText(key, x + w / 2, img ? y + h * 0.8 : y + h / 2, w - 6, Math.max(10, s * 0.38));
+  }
+  if (e.modules && e.modules.length && m >= 30) {
+    ctx.fillStyle = "#8ec0ff";
+    for (let i = 0; i < e.modules.length && i < 6; i++) ctx.fillRect(x + 4 + i * m * 0.12, y + h - m * 0.14, m * 0.09, m * 0.09);
+  }
+}
+
+const INSERTER_COLORS = { "burner-inserter": "#8a7a6a", inserter: "#d9a400", "long-handed-inserter": "#c0392b", "fast-inserter": "#2f7fd8", "bulk-inserter": "#52b043", "stack-inserter": "#52b043" };
+/** An inserter: its base, and the arm from where it picks (its direction) over to where it drops. */
+function drawInserter(e, x, y, s) {
+  const col = INSERTER_COLORS[e.name] || "#d9a400";
+  const reach = e.name.startsWith("long") ? 2 : 1;
+  ctx.fillStyle = "#3a3a36";
+  ctx.fillRect(x + s * 0.22, y + s * 0.22, s * 0.56, s * 0.56);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + s * 0.22 + 0.5, y + s * 0.22 + 0.5, s * 0.56 - 1, s * 0.56 - 1);
+  const len = reach === 2 ? 1.2 : 0.75;
+  arrow(x + s / 2, y + s / 2, OPP[e.dir], s * len, col, Math.max(1.2, s / 9));
+}
+function drawPole(e, x, y, w, h, s) {
+  const big = e.w > 1;
+  ctx.fillStyle = big ? "#6a6f78" : "#6d4c2a";
+  const m = Math.min(w, h) * (big ? 0.7 : 0.38);
+  ctx.fillRect(x + (w - m) / 2, y + (h - m) / 2, m, m);
+  ctx.strokeStyle = big ? "#a8aeb8" : "#a7784a";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + (w - m) / 2 + 0.5, y + (h - m) / 2 + 0.5, m - 1, m - 1);
+  void s;
+}
+
+function arrow(cx, cy, dir, len, col, lw) {
+  const [dx, dy] = DIRS[dir];
+  ctx.strokeStyle = col;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(cx - dx * len / 2, cy - dy * len / 2);
+  ctx.lineTo(cx + dx * len / 2, cy + dy * len / 2);
+  const hx = cx + dx * len / 2, hy = cy + dy * len / 2, h = Math.min(len * 0.35, lw * 4 + 3);
+  ctx.moveTo(hx - dx * h - dy * h * 0.8, hy - dy * h + dx * h * 0.8);
+  ctx.lineTo(hx, hy);
+  ctx.lineTo(hx - dx * h + dy * h * 0.8, hy - dy * h - dx * h * 0.8);
+  ctx.stroke();
+}
+
+function wrapText(t, cx, cy, maxW, lh) {
+  const words = t.split("-");
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    const nx = cur ? cur + "-" + w : w;
+    if (ctx.measureText(nx).width > maxW && cur) { lines.push(cur); cur = w; } else cur = nx;
+  }
+  lines.push(cur);
+  lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, cx, cy + (i - (Math.min(3, lines.length) - 1) / 2) * lh));
+}
+
+// Ports: inputs green, outputs orange; a marked tile where the item crosses the edge and a label beside the box (labels
+// close together are spread apart, each with a line to its port).
+const EDGES = ["west", "east", "north", "south"];
+function drawPorts() {
+  const ports = view.ports;
+  if (!ports || !ports.length) return;
+  const s = view.scale, b = view.bounds, ox = view.ox, oy = view.oy;
+  const fs = 12, gap = fs + 3;
+  ctx.font = `${fs}px system-ui, sans-serif`;
+  ctx.textBaseline = "middle";
+  for (const p of ports) {
+    const px = ox + p.x * s, py = oy + p.y * s, col = p.out ? "#e8892b" : "#3bb85f";
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(px, py, s, s);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = s >= 6 ? 2 : 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1);
+    const img = icon(p.item);
+    if (img && s >= 12) drawIcon(img, px + s / 2, py + s / 2, s * 0.75);
+  }
+  for (const edge of EDGES) {
+    const side = edge === "west" || edge === "east";
+    const mine = ports.filter((p) => (EDGES.includes(p.edge) ? p.edge : "west") === edge);
+    if (!mine.length) continue;
+    // One label per port, or per item when they would not fit beside the box.
+    let groups = mine.map((p) => ({ item: p.item, out: p.out, ports: [p] }));
+    if (side && groups.length * gap > (b.y1 - b.y0) * s + 60) {
+      const by = new Map();
+      for (const p of mine) {
+        const k = (p.out ? "o:" : "i:") + p.item;
+        if (!by.has(k)) by.set(k, { item: p.item, out: p.out, ports: [] });
+        by.get(k).ports.push(p);
+      }
+      groups = [...by.values()];
+    }
+    const gs = groups.map((g) => {
+      const total = g.ports.reduce((a, p) => a + +p.rate, 0);
+      const label = `${g.out ? "out" : "in"}: ${g.item} ${g.ports.length > 1 ? g.ports.length + " × " + fmtRate(total / g.ports.length) : fmtRate(total)}/s`;
+      return {
+        ...g,
+        label,
+        cx: g.ports.reduce((a, p) => a + ox + (p.x + 0.5) * s, 0) / g.ports.length,
+        cy: g.ports.reduce((a, p) => a + oy + (p.y + 0.5) * s, 0) / g.ports.length,
+        tw: ctx.measureText(label).width,
+      };
+    });
+    if (side) {
+      gs.sort((a, c) => a.cy - c.cy);
+      gs.forEach((g, i) => { g.ly = i ? Math.max(g.cy, gs[i - 1].ly + gap) : g.cy; });
+      const bottom = oy + b.y1 * s + 30;
+      for (let i = gs.length - 1; i >= 0; i--) {
+        const lim = i === gs.length - 1 ? bottom : gs[i + 1].ly - gap;
+        if (gs[i].ly > lim) gs[i].ly = lim;
+      }
+      gs.forEach((g) => { g.align = edge === "west" ? "right" : "left"; g.lx = edge === "west" ? ox + b.x0 * s - 10 : ox + b.x1 * s + 10; });
+    } else {
+      gs.sort((a, c) => a.cx - c.cx);
+      const rows = [];
+      for (const g of gs) {
+        const want = g.cx - g.tw / 2;
+        let r = rows.findIndex((end) => end + 6 <= want);
+        if (r < 0) { r = rows.length; rows.push(-Infinity); }
+        rows[r] = want + g.tw;
+        g.align = "center";
+        g.lx = g.cx;
+        g.ly = edge === "north" ? oy + b.y0 * s - 10 - r * gap : oy + b.y1 * s + 10 + r * gap;
+      }
+    }
+    for (const g of gs) {
+      const col = g.out ? "#e8892b" : "#3bb85f";
+      const ex = g.align === "right" ? g.lx + 2 : g.align === "left" ? g.lx - 2 : g.lx;
+      const ey = g.align === "center" ? g.ly + (edge === "north" ? fs / 2 : -fs / 2) : g.ly;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      for (const p of g.ports) { ctx.moveTo(ox + (p.x + 0.5) * s, oy + (p.y + 0.5) * s); ctx.lineTo(ex, ey); }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      const bx = g.align === "right" ? g.lx - g.tw : g.align === "left" ? g.lx : g.lx - g.tw / 2;
+      ctx.fillStyle = "#1b1d21";
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(bx - 2, g.ly - fs * 0.65, g.tw + 4, fs * 1.3);
+      ctx.globalAlpha = 1;
+      ctx.textAlign = g.align;
+      ctx.fillStyle = col;
+      ctx.fillText(g.label, g.lx, g.ly);
+    }
+  }
+}
+
+// Pan, zoom, hover.
+let drag = null;
+cv.addEventListener("mousedown", (ev) => { drag = { x: ev.clientX, y: ev.clientY, ox: view.ox, oy: view.oy }; cv.classList.add("drag"); });
+window.addEventListener("mouseup", () => { drag = null; cv.classList.remove("drag"); });
+cv.addEventListener("mousemove", (ev) => {
+  if (drag) {
+    view.ox = drag.ox + ev.clientX - drag.x;
+    view.oy = drag.oy + ev.clientY - drag.y;
+    requestDraw();
+    return;
+  }
+  showTip(ev);
+});
+cv.addEventListener("mouseleave", () => { $("#tip").hidden = true; });
+cv.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const r = cv.getBoundingClientRect();
+  const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const ns = Math.max(0.3, Math.min(160, view.scale * Math.exp(-ev.deltaY * 0.0015)));
+  view.ox = mx - (mx - view.ox) * (ns / view.scale);
+  view.oy = my - (my - view.oy) * (ns / view.scale);
+  view.scale = ns;
+  requestDraw();
+}, { passive: false });
+cv.addEventListener("dblclick", () => { fitView(); requestDraw(); });
+$("#fit").addEventListener("click", () => { fitView(); requestDraw(); });
+for (const id of ["#showItems", "#animate", "#showLabels", "#showErrors"]) $(id).addEventListener("change", () => requestDraw());
+window.addEventListener("resize", () => { resizeCanvas(); requestDraw(); });
+
+function showTip(ev) {
+  const tip = $("#tip");
+  if (!view.data) { tip.hidden = true; return; }
+  const r = cv.getBoundingClientRect();
+  const tx = Math.floor((ev.clientX - r.left - view.ox) / view.scale), ty = Math.floor((ev.clientY - r.top - view.oy) / view.scale);
+  const lines = [];
+  const e = view.grid.get(`${tx},${ty}`);
+  if (e) {
+    lines.push(`${e.name}${e.recipe ? " → " + e.recipe : ""}  (${tx}, ${ty}) ${e.dir}`);
+    if (e.kind === "INSERTER") lines.push(`picks ${{ N: "north", E: "east", S: "south", W: "west" }[e.dir]}, drops ${{ N: "south", E: "west", S: "north", W: "east" }[e.dir]}`);
+    if (e.item) lines.push(`item: ${e.item}`);
+    if (e.fluid) lines.push(`fluid: ${e.fluid}`);
+    if (e.modules && e.modules.length) lines.push(`modules: ${e.modules.join(", ")}`);
+    const n = e.net != null && view.data.nets ? view.data.nets[e.net] : null;
+    if (n) lines.push(`net ${e.net}: ${n.item}, ${fmtRate(n.rate)}/s planned on ${n.belts} ${n.fluid ? "pipe" : "belt"}${n.belts > 1 ? "s" : ""}`);
+  }
+  for (const p of view.ports || []) if (p.x === tx && p.y === ty) lines.push(`${p.out ? "output" : "input"} port: ${p.item} ${fmtRate(+p.rate)}/s (${p.edge})`);
+  for (const er of view.data.errors || []) if (er.x === tx && er.y === ty) lines.push(`✖ ${er.type}: ${er.message}`);
+  for (const b of view.data.blocks || []) if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h && !lines.length) lines.push(`block ${b.block} (${b.w} × ${b.h})`);
+  if (!lines.length) { tip.hidden = true; return; }
+  tip.textContent = lines.join("\n");
+  tip.hidden = false;
+  const w = tip.offsetWidth;
+  const left = ev.clientX - r.left + 14;
+  tip.style.left = (left + w > r.width ? ev.clientX - r.left - w - 10 : left) + "px";
+  tip.style.top = ev.clientY - r.top + 14 + "px";
+}
+
+// --- new run -------------------------------------------------------------------------------------------------------
+
+let jobs = [];
+async function loadJobs() {
+  if (jobs.length) return;
+  try { jobs = await api("/api/jobs"); } catch { jobs = []; }
+  renderJobs();
+}
+function renderJobs() {
+  const f = $("#jobFilter").value.trim().toLowerCase();
+  $("#jobList").innerHTML = jobs
+    .filter((j) => !f || j.toLowerCase().includes(f))
+    .map((j) => `<li data-job="${esc(j)}"><div class="name" title="${esc(j)}">${esc(j.split("/").pop().replace(/\.json$/, ""))}</div><div class="sub">${esc(j.split("/").slice(0, -1).join("/"))}</div></li>`)
+    .join("") || `<li class="muted">no job files found</li>`;
+}
+$("#jobFilter").addEventListener("input", renderJobs);
+let jobStem = null;
+$("#jobList").addEventListener("click", async (ev) => {
+  const li = ev.target.closest("li[data-job]");
+  if (!li) return;
+  $$("#jobList li").forEach((l) => l.classList.toggle("sel", l === li));
+  try {
+    const j = await api(`/api/job?path=${enc(li.dataset.job)}`);
+    $("#jobText").value = j.text;
+    jobStem = li.dataset.job.split("/").pop().replace(/\.json$/, "");
+    $("#newName").placeholder = `${jobStem} (and the time)`;
+    checkJob();
+  } catch (e) { msg($("#jobMsg"), e.message, "bad"); }
+});
+async function checkJob() {
+  const text = $("#jobText").value;
+  try { JSON.parse(text); } catch (e) { msg($("#jobMsg"), "not JSON: " + e.message, "bad"); return false; }
+  const r = await api("/api/validate", { method: "POST", body: text });
+  if (r.ok) {
+    const j = JSON.parse(text);
+    msg($("#jobMsg"), `looks right: ${j.blocks ? "a factory of blocks" : "one box"}, ${(j.targets || []).length} targets`, "ok");
+  } else msg($("#jobMsg"), r.error, "bad");
+  return r.ok;
+}
+$("#checkJob").addEventListener("click", checkJob);
+async function createRun(start) {
+  if (!(await checkJob())) return;
+  const name = $("#newName").value.trim() || (jobStem ? `${jobStem} ${stamp()}` : "");
+  try {
+    const r = await post("/api/runs", { job: $("#jobText").value, name: name || null, start: start ? ["auto"] : [] });
+    msg($("#jobMsg"), `created ${r.name}${r.queued.length ? `, ${r.queued.length} phases queued` : ""}`, "ok");
+    await loadRuns();
+    location.hash = "run=" + enc(r.name);
+  } catch (e) { msg($("#jobMsg"), e.message, "bad"); }
+}
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+$("#createRun").addEventListener("click", () => createRun(false));
+$("#createStart").addEventListener("click", () => createRun(true));
+
+// --- queue ---------------------------------------------------------------------------------------------------------
+
+async function loadQueue() {
+  let q;
+  try { q = await api("/api/queue"); } catch { return; }
+  const busy = q.items.filter((i) => i.state === "running").reduce((a, i) => a + i.threads, 0);
+  $("#queueInfo").textContent = `${busy} of ${q.cores} cores busy`;
+  const now = Date.now() / 1000;
+  $("#queue tbody").innerHTML = q.items
+    .map((i) => {
+      const time = i.started ? fmtS((i.finished || now) - i.started) : "";
+      const limit = i.until_stopped ? "until stopped" : i.limit_s ? fmtS(i.limit_s) : "";
+      const act = i.state === "queued" ? `<button data-cancel="${i.id}">Cancel</button>` : i.state === "running" ? `<button data-cancel="${i.id}" class="danger" title="Stop now; killed a minute later if still running">Stop</button>` : "";
+      return `<tr><td>${i.id}</td><td><a href="#run=${enc(i.run)}">${esc(i.run)}</a></td><td>${esc(i.phase)}</td>
+        <td style="color:${STATE_COLORS[i.state] || "inherit"}">${esc(i.state)}</td><td>${i.threads}</td>
+        <td>${i.started ? clock(i.started) : clock(i.queued) + " (queued)"}</td><td>${time}</td><td>${limit}</td><td>${act}</td><td>${esc(i.message || "")}</td></tr>`;
+    })
+    .join("") || `<tr><td colspan="10" class="muted">nothing queued yet</td></tr>`;
+}
+$("#queue").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-cancel]");
+  if (!b) return;
+  try { await post(`/api/queue/${b.dataset.cancel}/cancel`); } catch (e) { alert(e.message); }
+  loadQueue();
+});
+$("#queue").addEventListener("click", (ev) => { if (ev.target.closest("a")) showTab("runs"); });
+
+// --- start ---------------------------------------------------------------------------------------------------------
+
+setInterval(() => {
+  if (document.hidden) return;
+  loadRuns();
+  if (tab === "queue") loadQueue();
+  if (S.run && tab === "runs") loadDetail();
+}, 4000);
+
+resizeCanvas();
+api("/api/info").then((i) => { haveIcons = !!i.icons; requestDraw(); }).catch(() => {});
+loadRuns().then(() => {
+  const r = hashRun() || (S.runs[0] && S.runs[0].name);
+  if (r) openRun(r);
+});
