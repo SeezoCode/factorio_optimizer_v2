@@ -53,6 +53,8 @@ crates/fo               the `fo` binary: CLI and the browser UI's server (axum);
 crates/flow-sim         the flow model (moved from tools/flow-sim), a library and its own binary
 crates/plan-sim         the plan-level tools of tools/plan-sim (simulators, margin, readings of a check run) and
                         LpFileTest's LP-file solver, a library and the `plan-sim` binary
+crates/fo-check         the in-game check's launcher (verify.py), help levels (launch.py LEVELS), the verdict,
+                        tagging (tag.py): a library and the `fo-check` binary
 ui/                     the browser UI (static files)
 tests/golden/           outputs of the Kotlin version for parity checks (kept after the Kotlin code is gone)
 ```
@@ -138,7 +140,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | diagnostic tools | src/test/kotlin DiagTest, RecheckTest, BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest | crates/fo/src/tools.rs: `fo diag` (single trials of a job, a run's plan, a saved plan or one block of a factory run; why routing fails; each trial's layout in the run's diag/ for the UI instead of a PNG), `fo recheck` (saved block layouts validated again, also as the factory sees them, with cracking control), `fo sweep`, `fo fuzz` (random jobs; the same seed makes the same jobs, though not Kotlin's). TemplateDiagTest waits for templates. LpFileTest: plan-sim's lp-solve |
 | flow model from layout, sim phase | tools/flow-sim | |
 | plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
-| game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py | |
+| game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels) | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). Not ported: the analysis scripts beside verify.py |
 | remove Kotlin + Python | | |
 
 ## Known differences from the Kotlin version
@@ -211,6 +213,41 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   it). A product or ingredient planned at rate 0 never limits a machine (the scripts stopped with
   ZeroDivisionError). dt must be above 0 and at most an hour. Planner goldens (`{"plan": ...}`) and gzipped files are
   read as plans.
+
+## The game check (crates/fo-check): differences from the Python tools, bugs fixed
+
+The user dropped exact parity for the Python tools (2026-12-05 ~21:45 UTC): fo-check is tested for behaviour, and the
+goldens taken from verify.py and tag.py (tests/golden/check, dump.py) stay as regression checks with the fixes below
+allowed for.
+
+Differences on purpose:
+
+- Maps verify.py and tag.py filled from sets (loop_first, loop_budget, purpose, reserve_lf, disposal's lists) are in
+  name order (Python: string hash order, another each run).
+- The user's mods folder is listed sorted (Python: in the order the system gives), so of two copies of a mod with the
+  same version the first by file name wins.
+- A job's data file that is not on disk is taken from the data built into the optimizer (for mods_for and tagging).
+- The caller can stop a check (a flag): with a checkpoint folder the game is saved there first, so --resume goes on.
+- What verify.py printed goes to a callback line by line; the verdict is data too (ports, totals, machine groups, idle
+  machines, stuck inserters by kind).
+- Kept as verify.py has it: an option given as 0 counts as off (the check's Lua reads 0 as true, so 0 was never sent).
+
+Python bugs fixed:
+
+1. A base game job (no data file) was tagged without game data: verify.py and tag.py looked for `data/recipes.json`,
+   which is not there, so the makers of the targets never got `target` in their flow tags (--flow-mod, --circuit, tag).
+   The built-in recipes.json is used now.
+2. tag.py `--built` sampled every 29th entity of the built copy, port loaders, infinity chests and the check's own
+   parts among them, which the blueprint does not have: in a small factory two of five samples could be such and a
+   built copy that matched was refused ("the built copy does not match this blueprint", rs_rg). Only entities both
+   should have are sampled now.
+3. `--export-only` returned before `--export-built` copied the built copy out.
+4. The verdict failed on a port whose `edge` is null.
+5. `--meter-start` failed (max of an empty sequence) on a plan where no machine had users to start with.
+6. `--with-built` merged the built copy before refusing `--relief-exits`/`--real-voids`; it refuses first now.
+
+Not ported (verify.py does not import them; analysis scripts run by hand on a report or a run): shortfall.py,
+starve.py, stall.py, why.py, pipes.py, overflow_last.py, bench.py, blocks.py, chains.py, live.py, nets.py.
 
 ## Python tool bugs fixed in the port (plan-sim)
 
@@ -319,3 +356,10 @@ checked for what it should do instead).
   (Status above). The simulators return their results (per machine rate and state, a ledger per item) besides
   printing. Bugs of the scripts fixed (list above). Fixture: solves/py1_c1's plan and check report, gzipped, in
   tests/golden/plan_sim/py1_c1.
+- 2026-12-05 22:06 UTC: the game check (crates/fo-check, `fo-check`): verify.py's options, params, mods, RCON, server
+  run, checkpoints and --resume, report and verdict; launch.py's levels; tag.py. Parity with the Python tools was
+  dropped by the user on the way: tested for behaviour without the game (hand-made reports, blueprints and mod
+  folders, a fake game for the launcher, every level from a real run of src/test/resources/jobs/t3.json kept in
+  tests/golden/check/runs/t3), the Python goldens kept as regression checks. Six Python bugs fixed (see the game
+  check's section). In the game (Factorio 2.1 headless, here): t3 passes at L0, L2, L1c and L4; at L0 with a
+  checkpoint every 6 s, then --resume from the last one, whose report is the same as the run's to the end.

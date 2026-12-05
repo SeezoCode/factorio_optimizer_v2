@@ -1,0 +1,18 @@
+[package]
+name = "fo-check"
+description = "The in-game check: params for the check's Lua script, the headless game over RCON, the verdict, level tags"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+fo-core = { path = "../fo-core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+flate2.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
