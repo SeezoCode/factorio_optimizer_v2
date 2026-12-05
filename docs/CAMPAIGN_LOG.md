@@ -2113,3 +2113,7 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   py-science-pack-2_nb2 (437 machines); loop starters and the carrier kit in the warm-up only. Py science 2's fairest
   pass moves from L1s to L1c (3 h warm-up). py2_g13b (the fair 2 h warm-up, + loop_hold_s 900 + short-only
   loop_out_cap 1.5) at hour ~9.5; the model gives that set 3 of 6 seeds.
+- 00:16 UTC: py2 fair L1c fallback in the model (2 h warm-up, loop_keep 4 + loop_hold_s unlimited, no loop_out_cap):
+  **2 of 6** (seeds 1 and 5 pass; 2, 3, 4, 6 stop at hours 7-9, the last 3 hours 0-8 of 9.8 needed). py2_g13b's set
+  (3 of 6) stays the best fair one; no hedge check started. py2_g13b at game hour 9.6: 55 crafts (8 in the last 1.2 h,
+  plan about 4.1 an hour).
