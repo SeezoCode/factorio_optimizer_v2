@@ -83,6 +83,9 @@ tests/golden/           outputs of the Kotlin version for parity checks (kept af
   Presized tables count too: Kotlin's `toHashSet()` is `JSet::to_hash_set` (`mapCapacity`), `HashSet(collection)` is
   `JSet::from_collection`, `HashMap(n)` is `JMap::with_capacity`. `java.util.PriorityQueue` with ties (equal keys
   come out in heap order, not insertion order) is `util::jqueue::JavaPriorityQueue` (the same binary heap).
+- **Not yet ported dependencies of a test**: where a parity test needs a function of a part not ported yet (the route
+  helpers' test needs search/Trial.kt `validationSpec` for `place_drains`), the test file carries a port of it, marked
+  as such; it goes when that part is ported.
 - **Math**: Kotlin's `hypot` is Java's `StrictMath.hypot` (fdlibm), which can differ from the C library's in the last
   bit: `util::jmath::hypot` where a distance is compared (pole wire reach).
 - **Floats**: f64 everywhere Kotlin has Double; formatting of reports follows Kotlin's (`%.1f` etc.): `util::fmt::fixed`
@@ -104,6 +107,13 @@ Golden outputs come from the Kotlin build (`build/install/factorio_optimizer_v2`
 openjdk-25-jdk-headless`, then `./gradlew installDist`) and live in `tests/golden/`; `tests/golden/make.sh` regenerates
 them with the Java programs in `tests/golden/src/` (run from the repository root). The Kotlin tests (src/test/kotlin) are ported as Rust tests.
 
+Beyond the trials, a part's dump program (PowerDump.java, RouteHelpersDump.java) calls each public function on inputs
+taken from the trial stages, varied, and writes every call with its arguments and result. To keep them small, entity
+lists go once per group (the validator dump's compact form) and calls name them by index or as a change of another
+list (`{"base", "set", "add"}`); a Kotlin lambda argument goes as the table of its values (an item per net, a level
+per item). RouteHelpersDump.java also reads Pyanodon blocks factory runs (solves/*/resume, not in the repository):
+make.sh's line needs them in the checkout it runs in, or their folder as a third argument.
+
 ## Status
 
 | Part | Kotlin | State |
@@ -116,6 +126,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 | plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending |
 | validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word; 4-5x faster (tests/validate_parity.rs) |
 | route | route/ | |
+| route: ports, ends, control, drains | route/RingPorts.kt, PortEnds.kt, SurplusControl.kt, LoopGates.kt, OverflowLast.kt, Spoilage.kt (placeDrains) | exact: ring ports, port ends, cracking control, loop gates and drains of the 64 trial attempts that reach them, and 5001 more calls of every public function (other belts and boxes, walled ports, exit rooms, fluid voids, overflow exits, provider bars and levels, drains with other chests, inserters and blocked tiles; finished layouts; 7 Pyanodon blocks from solves/*/resume; the Kotlin tests' cases) (tests/route_helpers_parity.rs) |
 | place | place/ | exact: clusters, start placements and every anneal (first and after each routing round, history fed back) of 74 search trials of 40 jobs, incl. column starts, column-only moves, clusters and cells, snap moves, the path belt cost, beacon lattices (tests/place_parity.rs) |
 | power | power/ | exact: every power stage of the 63 trial attempts that reach it (poles, harness, beacons, beacon and heat lattices, heat) and 2104 more calls of every public function (other poles, rings, heat ports and seeds, lanes, beacon needs, roboports, test copies, overflow valves, seed requests, Pyanodon farm modules, the large pole search, the Kotlin tests' cases) (tests/power_parity.rs, tests/power_unit.rs) |
 | search | search/ | |
@@ -162,6 +173,9 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
   a goal found in a later neighbouring cell replaces it.
 - Beacons (beacons.rs `place_beacons`): lattice spots are all checked free before any is added, so overlapping spots
   would all be taken (`beacon_lattice`'s spots never overlap).
+- Port ends (port_ends.rs `with_port_ends`): an output whose end is `chest` or `provider` gets an inserter and a chest
+  even when it is a fluid (only `requester` checks for fluids). blocks never asks this of a fluid (local sinks and
+  robot links are items only), so no layout has one.
 
 ## Log
 
@@ -181,3 +195,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
   modules, heat, beacons, roboports): exact on every power stage of the trials and on PowerDump.java's 2104 further
   calls (tests/golden/power.json.gz: every function, its arguments with it). New helpers: `util::jmath::hypot`
   (Java's fdlibm), `util::jqueue::JavaPriorityQueue`, presized `JSet`/`JMap`.
+- 2026-12-05 18:30 UTC: route helpers (`route::{ring_ports, port_ends, surplus_control, loop_gates, overflow_last}`,
+  `route::spoilage::place_drains`): exact on every trial's stage 4 calls and on RouteHelpersDump.java's 5001 further
+  calls (tests/golden/route_helpers.json.gz). No known differences. The test ports search/Trial.kt `validationSpec`
+  until search is ported.

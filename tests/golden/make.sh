@@ -73,5 +73,9 @@ t "krastorio_red_green|jobs/krastorio_red_green.json|30,36|1"
 # Power: more calls of every power/ function than the trials make (their stage inputs varied, test copies, valves,
 # seeds, farm modules, the Kotlin tests' cases), each with its arguments. After the trials: it reads them.
 j tests/golden/src/PowerDump.java tests/golden/trials tests/golden/power.json.gz
+# Route helpers: more calls of ringPorts, port ends, cracking control, loop gates, overflow exits and drains than the
+# trials make (their stage inputs varied, finished layouts, the Kotlin tests' cases) and Pyanodon blocks factory runs
+# saved in solves/*/resume, each with its arguments. After the trials: it reads them.
+j tests/golden/src/RouteHelpersDump.java tests/golden/trials tests/golden/route_helpers.json.gz
 # The verification kit, as data for the Rust version.
 j tests/golden/src/VerifyKitDump.java crates/fo-core/resources/verify_kit.json
