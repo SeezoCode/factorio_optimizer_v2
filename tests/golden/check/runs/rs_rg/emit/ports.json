@@ -1,0 +1,1 @@
+{"box":{"w":15,"h":15},"inputs":[{"item":"copper-plate","rate":0.625,"fluid":false,"x":-1,"y":0,"edge":"west"},{"item":"iron-plate","rate":1.875,"fluid":false,"x":-1,"y":6,"edge":"west"}],"outputs":[{"item":"automation-science-pack","rate":0.25,"fluid":false,"x":7,"y":15,"edge":"south"},{"item":"logistic-science-pack","rate":0.25,"fluid":false,"x":15,"y":5,"edge":"east"}]}

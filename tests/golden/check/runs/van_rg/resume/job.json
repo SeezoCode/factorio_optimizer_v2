@@ -1,0 +1,1 @@
+{"targets":[{"name":"automation-science-pack","amount":0.5},{"name":"logistic-science-pack","amount":0.5}],"sources":[{"name":"iron-plate","edge":"west"},{"name":"copper-plate","edge":"west"}],"search":{"time_budget_s":60,"seeds_per_size":3,"threads":1,"seed":2026}}

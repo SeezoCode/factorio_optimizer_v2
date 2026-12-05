@@ -366,6 +366,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "fo-check"
+version = "3.0.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "flate2",
+ "fo-core",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "fo-core"
 version = "3.0.0"
 dependencies = [
