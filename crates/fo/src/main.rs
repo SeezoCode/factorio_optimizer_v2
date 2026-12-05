@@ -128,6 +128,24 @@ enum Command {
         #[arg(long)]
         tuning: Option<PathBuf>,
     },
+    /// Refits the placer's q(k) table and the search's area factor from short searches of [jobs]: every chain they
+    /// route, and each job's best box against its machine area. Writes the tuning (built in from
+    /// src/main/resources/tuning.json) unless --write says where.
+    Calibrate {
+        #[arg(required = true)]
+        jobs: Vec<PathBuf>,
+        /// Seconds of search per job.
+        #[arg(long, default_value_t = 60.0)]
+        budget: f64,
+        /// The tuning to start from (default: the built-in one).
+        #[arg(long)]
+        tuning: Option<PathBuf>,
+        /// Each job's search log goes to <out>/<job>/log.txt.
+        #[arg(long, default_value = "runs/calibration")]
+        out: PathBuf,
+        #[arg(long, default_value = "src/main/resources/tuning.json")]
+        write: PathBuf,
+    },
     /// The in-game verification blueprints (docs/VERIFY.md).
     VerifyKit { dir: PathBuf },
     /// A finished layout's test copy (test_output_string.txt) again, with this version's harness.
@@ -277,6 +295,30 @@ fn real_main(cli: Cli) -> Result<()> {
                 None => base,
             };
             println!("{}", t.to_json());
+        }
+        Command::Calibrate { jobs, budget, tuning, out, write } => {
+            let data = fo_core::data::load_default_data();
+            let base = match tuning {
+                Some(t) => fo_core::config::Tuning::parse(&read(&t)?)?,
+                None => fo_core::config::Tuning::defaults(),
+            };
+            let jobs: Vec<(String, fo_core::config::RunConfiguration)> = jobs
+                .iter()
+                .map(|j| -> Result<_> {
+                    let name = j.file_stem().map_or("job".into(), |s| s.to_string_lossy().into_owned());
+                    Ok((name, fo_core::config::RunConfiguration::parse(&read(j)?)?))
+                })
+                .collect::<Result<_>>()?;
+            let say = |l: &str| eprintln!("{l}");
+            let res = fo_core::search::calibrate(&data, &jobs, &base, budget, Some(&out), &say)?;
+            for l in &res.report {
+                println!("{l}");
+            }
+            if let Some(d) = write.parent().filter(|d| !d.as_os_str().is_empty()) {
+                std::fs::create_dir_all(d)?;
+            }
+            std::fs::write(&write, res.tuning.to_json())?;
+            println!("wrote {} from {} routed chains", write.display(), res.samples);
         }
         Command::VerifyKit { dir } => {
             let kit = fo_core::emit::verify_kit::VerifyKit::load();
