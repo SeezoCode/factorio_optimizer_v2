@@ -360,6 +360,7 @@ dependencies = [
  "fo-core",
  "fo-run",
  "futures-util",
+ "indexmap",
  "serde",
  "serde_json",
  "tokio",

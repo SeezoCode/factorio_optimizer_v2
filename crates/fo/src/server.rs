@@ -320,6 +320,16 @@ async fn api_run(State(app): State<App>, UrlPath(name): UrlPath<String>) -> ApiR
             ds.sort();
             rels.extend(ds);
         }
+        // The diagnostic tools' trials (fo diag: diag/<name>/layout.json).
+        if let Ok(es) = std::fs::read_dir(run.root.join("diag")) {
+            let mut ds: Vec<String> = es
+                .flatten()
+                .filter(|e| e.path().join("layout.json").is_file())
+                .map(|e| format!("diag/{}/layout.json", e.file_name().to_string_lossy()))
+                .collect();
+            ds.sort();
+            rels.extend(ds);
+        }
         for rel in rels {
             let modified = std::fs::metadata(run.root.join(&rel))
                 .and_then(|m| m.modified())

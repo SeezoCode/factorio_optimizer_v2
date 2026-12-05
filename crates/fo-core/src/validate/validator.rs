@@ -66,6 +66,18 @@ fn two() -> [IndexSet<String>; 2] {
     [IndexSet::new(), IndexSet::new()]
 }
 
+/// Does belt-family [f] take items pushed into it travelling in direction [d]? A belt or underground entrance from
+/// anywhere but its front, an underground exit from its sides only (its back is underground, its front faces away),
+/// a splitter only from behind.
+pub fn belt_accepts(f: &PlacedEntity, d: Dir) -> bool {
+    match f.kind {
+        Kind::Belt | Kind::UgIn => d != f.dir.opposite(),
+        Kind::UgOut => d.axis() != f.dir.axis(),
+        Kind::Splitter => d == f.dir,
+        _ => false,
+    }
+}
+
 /// The belt graph: successors and feeders of each belt-family entity, and the items on each and on each lane (0 left,
 /// 1 right of its heading).
 struct Belts {
@@ -403,14 +415,9 @@ impl<'s, 'a> Validator<'s, 'a> {
     }
 
     // ---- 2. belt graph ----
-    /// Does belt-family [f] take items pushed into it travelling in direction [d]?
+    /// Does belt-family [f] take items pushed into it travelling in direction [d]? (See [belt_accepts].)
     fn accepts(f: &PlacedEntity, d: Dir) -> bool {
-        match f.kind {
-            Kind::Belt | Kind::UgIn => d != f.dir.opposite(),
-            Kind::UgOut => d.axis() != f.dir.axis(), // sides only; its back is underground, its front faces away
-            Kind::Splitter => d == f.dir,
-            _ => false,
-        }
+        belt_accepts(f, d)
     }
 
     fn belt_graph(&self, ug_pairs: &HashMap<usize, usize>) -> Belts {

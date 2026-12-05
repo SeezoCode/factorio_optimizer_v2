@@ -139,11 +139,7 @@ impl Ctx {
     /// The job, the tuning and the game data as the planner prepared them (quality variants, by-products renamed,
     /// launch products).
     pub fn setting(&self) -> Result<(RunConfiguration, Tuning, Arc<RootData>, RunConfiguration)> {
-        let config0 = self.run.config()?;
-        let tuning = self.run.tuning()?;
-        let base = load_root_data(config0.data.as_deref().unwrap_or("recipes.json"))?;
-        let (data, config) = prepare(&base, &config0);
-        Ok((config, tuning, Arc::new(data), config0))
+        setting_of(&self.run)
     }
 
     pub fn plan(&self) -> Result<ProductionPlan> {
@@ -152,6 +148,16 @@ impl Ctx {
             &std::fs::read_to_string(&p).map_err(|_| anyhow!("no plan yet: run the plan phase first"))?,
         )
     }
+}
+
+/// A run's job, tuning and game data as the planner prepares them (quality variants, by-products renamed, launch
+/// products), and the job as written.
+pub fn setting_of(run: &RunDir) -> Result<(RunConfiguration, Tuning, Arc<RootData>, RunConfiguration)> {
+    let config0 = run.config()?;
+    let tuning = run.tuning()?;
+    let base = load_root_data(config0.data.as_deref().unwrap_or("recipes.json"))?;
+    let (data, config) = prepare(&base, &config0);
+    Ok((config, tuning, Arc::new(data), config0))
 }
 
 /// Runs [phase] of [run] in this process and records how it ended.

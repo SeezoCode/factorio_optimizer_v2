@@ -39,8 +39,18 @@ pub fn split_and_plans(
     config: &RunConfiguration,
     tuning: &fo_core::config::Tuning,
 ) -> Result<(Split, Vec<BlockPlan>)> {
+    split_and_plans_in(&ctx.run, data, config, tuning)
+}
+
+/// [split_and_plans] of a run, outside a phase (the diagnostic tools).
+pub fn split_and_plans_in(
+    run: &crate::RunDir,
+    data: &RootData,
+    config: &RunConfiguration,
+    tuning: &fo_core::config::Tuning,
+) -> Result<(Split, Vec<BlockPlan>)> {
     let cfg = config.blocks.as_ref().context("the job has no blocks section")?;
-    let text = std::fs::read_to_string(ctx.run.dir(Phase::Split).join("split.json"))
+    let text = std::fs::read_to_string(run.dir(Phase::Split).join("split.json"))
         .context("no split yet: run the split phase first")?;
     let split0 = split_from_json(&text)?;
     let valves = has_overflow_valve(data);

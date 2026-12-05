@@ -449,6 +449,8 @@ function layoutLabel(file) {
   if (file.startsWith("stitch/last")) return "last stitch, not valid";
   if (file.startsWith("search/")) return "search best";
   if (file.startsWith("emit/")) return "emitted result";
+  const d = file.match(/^diag\/([^/]+)\//);
+  if (d) return `diag: ${d[1].replace(/_/g, " ")}`;
   return file;
 }
 

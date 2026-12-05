@@ -4,6 +4,7 @@
 use crate::data::game_constants::{self as gc, game};
 use crate::geom::{CircuitCondition, Kind, PlacedEntity, Rect, Tile};
 use crate::util::jhash::JMap;
+use crate::validate::belt_accepts;
 use crate::util::jmath::hypot;
 use std::collections::{HashMap, HashSet};
 
@@ -101,10 +102,13 @@ pub fn add_loop_gates(
                     break;
                 }
             }
+            // (What takes items from what as the validator sees it: a belt running into a splitter's side or an
+            // underground exit's back feeds neither. The Kotlin version joined those too, so a supply belt ending
+            // beside a loop's splitter made one chain of both, the loop was not seen and its machine went ungated.)
             Kind::Splitter => {
                 for t in e.rect().iter_tiles() {
                     if let Some(&k) = at.get(&(t + e.dir)) {
-                        if k != i && ents[k].kind.belt_family() {
+                        if k != i && belt_accepts(&ents[k], e.dir) {
                             uf.union(i, k);
                         }
                     }
@@ -112,7 +116,7 @@ pub fn add_loop_gates(
             }
             _ => {
                 if let Some(&k) = e.output_tile().and_then(|t| at.get(&t)) {
-                    if ents[k].kind.belt_family() && ents[k].dir != e.dir.opposite() {
+                    if belt_accepts(&ents[k], e.dir) {
                         uf.union(i, k);
                     }
                 }

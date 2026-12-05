@@ -11,10 +11,12 @@
 //! fo tuning [--job J] [--tuning T]                           every tuning knob with its value
 //! fo verify-kit <dir>                                        the in-game verification blueprints
 //! fo test-copy <dir> [--job J]                               a layout's test copy again, with this version's harness
+//! fo diag | recheck | sweep | fuzz ...                       the diagnostic tools (tools.rs)
 //! ```
 
 mod queue;
 mod server;
+mod tools;
 
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
@@ -154,6 +156,8 @@ enum Command {
         #[arg(long)]
         job: Option<PathBuf>,
     },
+    #[command(flatten)]
+    Tool(tools::Tool),
 }
 
 fn main() {
@@ -326,6 +330,7 @@ fn real_main(cli: Cli) -> Result<()> {
             println!("wrote {} verification blueprints to {}", kit.cases.len(), dir.display());
         }
         Command::TestCopy { dir, job } => test_copy(&dir, job.as_deref())?,
+        Command::Tool(t) => tools::run(t)?,
     }
     Ok(())
 }
