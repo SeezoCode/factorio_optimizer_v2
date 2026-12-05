@@ -1,0 +1,16 @@
+[package]
+name = "plan-sim"
+description = "Plan-level analysis: a plan run as a factory with ideal transport, rates with a margin, what makes a plan fragile, and readings of in-game check runs"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "plan-sim"
+path = "src/main.rs"
+
+[dependencies]
+fo-core = { path = "../fo-core" }
+anyhow.workspace = true
+serde_json.workspace = true
+flate2.workspace = true
