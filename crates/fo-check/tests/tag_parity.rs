@@ -61,8 +61,10 @@ fn tags_match_tag_py() {
         let recipes = recipes_for(&job, a.recipes.as_deref(), &root()).expect("recipes");
         match tag_run(&folder, &a, &recipes) {
             Err(e) => {
-                if g["error"].is_null() {
-                    fails.push(format!("{case}: {e:#}"));
+                // (tag.py's own errors are sys.exit messages: "SystemExit: <message>".)
+                let got = format!("{e:#}");
+                if !g["error"].as_str().is_some_and(|w| w.ends_with(&got)) {
+                    fails.push(format!("{case}: {got}, golden {}", g["error"]));
                 }
             }
             Ok((t, _)) => {

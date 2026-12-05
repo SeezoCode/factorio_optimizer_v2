@@ -84,7 +84,8 @@ LOOSE = {
     "I": "--flow --no-pull --out-share 1.3 --out-share-mode strict --loop-first --reserve --reserve-self --pull-built "
          "--quota-window 900 --uncapped --timeout 900 --speed 64 --tolerance 0.1",
     "J": "--flow-mod --mod-defaults --bootstrap --carrier-kit --kit-after 30 --seed-kit 2",
-    "K": "--flow-mod --with-built <BUILT> --relief-exits --real-voids",
+    "K": "--flow-mod --with-built <BUILT> --bootstrap",
+    "err_with_built": "--flow-mod --with-built <BUILT> --relief-exits --real-voids",
     "err_circuit_mod": "--circuit --flow-mod",
     "err_mod_flow": "--flow-mod --flow",
     "err_choice": "--feed-short nothing",
@@ -305,7 +306,7 @@ def dump_tag(tmp):
             try:
                 with contextlib.redirect_stdout(buf):
                     flow_tag.main()
-            except Exception as e:  # noqa: BLE001
+            except (Exception, SystemExit) as e:  # noqa: BLE001
                 error = f"{type(e).__name__}: {e}"
             finally:
                 sys.argv = old
