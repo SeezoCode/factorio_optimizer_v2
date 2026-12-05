@@ -1,9 +1,11 @@
 //! Helpers shared by every module: Java's random number generators, lenient JSON readers, JSON output as the Kotlin
-//! version wrote it, Java number formatting.
+//! version wrote it, Java number formatting, Java's hash and priority queue orders and its `Math.hypot`.
 
 pub mod de;
 pub mod fmt;
 pub mod jhash;
+pub mod jmath;
+pub mod jqueue;
 pub mod json;
 pub mod jsoncmp;
 pub mod random;
