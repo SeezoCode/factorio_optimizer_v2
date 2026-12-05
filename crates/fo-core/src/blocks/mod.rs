@@ -3,6 +3,7 @@
 
 pub mod assemble;
 pub mod compact;
+pub mod engine;
 pub mod finish;
 pub mod floorplan;
 pub mod global_route;
@@ -16,6 +17,7 @@ pub mod split;
 pub mod stitch;
 
 pub use compact::{compact_layout, Compaction};
+pub use engine::{block_config, critical_blocks, run_engine, BlockStatus, EngineCommand, EngineEvent, EngineOutcome, EngineSetup, EngineStatus, Job};
 pub use floorplan::{soft_shapes, DirSet, FpBlock, FpNet, FpParams, FpPlan, FpShape, FpState, Floorplanner};
 pub use global_route::{global_route, CoarseLink, GlobalRoute};
 pub use parallel_route::{clashes, route_corridors, split_by_guides, PARALLEL_MIN_LINKS};

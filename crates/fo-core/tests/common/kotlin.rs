@@ -104,9 +104,9 @@ pub fn entity(v: &Value) -> PlacedEntity {
         modules: strs(get(v, "modules")),
         blacklist: strs(get(v, "blacklist")),
         whitelist: strs(get(v, "whitelist")),
-        seeds: get(v, "seeds")
-            .as_array()
-            .map(|a| a.iter().map(|t| (t["first"].as_str().unwrap().to_string(), int(&t["second"]), int(&t["third"]))).collect()),
+        seeds: get(v, "seeds").as_array().map(|a| {
+            a.iter().map(|t| (t["first"].as_str().unwrap().to_string(), int(&t["second"]), int(&t["third"]))).collect()
+        }),
         keep_at_most: get(v, "keepAtMost").as_f64(),
         read_belt: flag(v, "readBelt"),
         read_contents: flag(v, "readContents"),
@@ -259,4 +259,3 @@ pub fn result_diff(k: &Value, ours: &RouteResult) -> Option<String> {
         ours.chain_stats.iter().map(|c| (c.item.clone(), c.terminals, c.hpwl, c.tiles)).collect();
     list_diff("chainStats", &cs, &ours_cs)
 }
-

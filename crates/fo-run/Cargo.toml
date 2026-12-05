@@ -1,0 +1,16 @@
+[package]
+name = "fo-run"
+description = "A run of the optimizer: phases in a run folder, their manifests, the event log and commands"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+fo-core = { path = "../fo-core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]

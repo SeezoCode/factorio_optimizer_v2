@@ -16,5 +16,8 @@ fn main() -> anyhow::Result<()> {
     let t0 = Instant::now();
     let plan = build_plan(&data, &config, &tuning)?;
     println!("{}: {} machines, {:.1}s", path, plan.machines.len(), t0.elapsed().as_secs_f64());
+    for w in plan.warnings.iter().filter(|w| w.starts_with("planner")) {
+        println!("  {w}");
+    }
     Ok(())
 }

@@ -1,0 +1,18 @@
+[package]
+name = "fo"
+description = "The optimizer's command line and the browser UI's server"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "fo"
+path = "src/main.rs"
+
+[dependencies]
+fo-core = { path = "../fo-core" }
+fo-run = { path = "../fo-run" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }
