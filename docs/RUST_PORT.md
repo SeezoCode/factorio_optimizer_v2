@@ -80,6 +80,11 @@ tests/golden/           outputs of the Kotlin version for parity checks (kept af
   insertion order within a bucket, a bucket of 9 doubling a table under 64; not Java's tree bins for 9+ colliding
   keys in a larger table). Hot loops over int sets use `java_int_set_order` on a scratch list instead. Lookup-only maps are `HashMap`. Where
   a deterministic order of its own is used instead, the difference is listed under "Known differences" below.
+  Presized tables count too: Kotlin's `toHashSet()` is `JSet::to_hash_set` (`mapCapacity`), `HashSet(collection)` is
+  `JSet::from_collection`, `HashMap(n)` is `JMap::with_capacity`. `java.util.PriorityQueue` with ties (equal keys
+  come out in heap order, not insertion order) is `util::jqueue::JavaPriorityQueue` (the same binary heap).
+- **Math**: Kotlin's `hypot` is Java's `StrictMath.hypot` (fdlibm), which can differ from the C library's in the last
+  bit: `util::jmath::hypot` where a distance is compared (pole wire reach).
 - **Floats**: f64 everywhere Kotlin has Double; formatting of reports follows Kotlin's (`%.1f` etc.): `util::fmt::fixed`
   rounds the shortest decimal form half up, as Java's Formatter does (3.815, just below in binary, prints "3.82").
   Kotlin's `sum()` starts from +0.0 (`util::ksum`; Rust's `Sum` from -0.0), `maxOf`/`minOf` are Java's `Math.max`/`min`
@@ -112,7 +117,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 | validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word; 4-5x faster (tests/validate_parity.rs) |
 | route | route/ | |
 | place | place/ | exact: clusters, start placements and every anneal (first and after each routing round, history fed back) of 74 search trials of 40 jobs, incl. column starts, column-only moves, clusters and cells, snap moves, the path belt cost, beacon lattices (tests/place_parity.rs) |
-| power | power/ | |
+| power | power/ | exact: every power stage of the 63 trial attempts that reach it (poles, harness, beacons, beacon and heat lattices, heat) and 2104 more calls of every public function (other poles, rings, heat ports and seeds, lanes, beacon needs, roboports, test copies, overflow valves, seed requests, Pyanodon farm modules, the large pole search, the Kotlin tests' cases) (tests/power_parity.rs, tests/power_unit.rs) |
 | search | search/ | |
 | blocks (stitch on command) | blocks/ | |
 | phases, events, queue, CLI | Main.kt, blocks/Resume.kt | |
@@ -148,6 +153,15 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 ## Kotlin bugs kept for parity (fix after sign-off)
 
 - Reading a blueprint, a machine's seed requests (inventory 2) are read as modules too (emit/blueprint.rs to_layout).
+- Pole search on a whole factory (power.rs `place_poles_large`, over 150 000 candidate tiles): every bridge starts from
+  the first pole (in index order) of a component other than the largest, not from the one nearest the other component,
+  so a chain never gets more than one wire reach away from that pole. Components farther apart end with every free tile
+  in reach of it holding a pole, and disconnected (power.json.gz's sparse 400 x 400 cases: 456 poles, 3 components).
+  Its nearest-pole search also starts one grid cell out, so poles of another component in the same cell are not seen.
+- Roboports (roboports.rs): the path search's `break` on reaching a chest's spot leaves only the current grid cell, so
+  a goal found in a later neighbouring cell replaces it.
+- Beacons (beacons.rs `place_beacons`): lattice spots are all checked free before any is added, so overlapping spots
+  would all be taken (`beacon_lattice`'s spots never overlap).
 
 ## Log
 
@@ -163,3 +177,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 - 2026-12-05 16:58 UTC: placer (`place`: placement, cost model, annealer, clusters): exact on every trial's start and
   anneals. Trial traces: `search/TrialTrace.kt` (a hook the Kotlin trial calls at each stage; off unless set) and
   TrialDump.java write every stage of a trial (tests/golden/trials, variants in tests/golden/jobs_trials).
+- 2026-12-05 17:27 UTC: power (`power`: poles incl. the large search, harness and test copies, valves, seeds, farm
+  modules, heat, beacons, roboports): exact on every power stage of the trials and on PowerDump.java's 2104 further
+  calls (tests/golden/power.json.gz: every function, its arguments with it). New helpers: `util::jmath::hypot`
+  (Java's fdlibm), `util::jqueue::JavaPriorityQueue`, presized `JSet`/`JMap`.

@@ -71,6 +71,18 @@ fn table_size_for(n: usize) -> usize {
     n.max(1).next_power_of_two()
 }
 
+/// Kotlin's `mapCapacity(expectedSize)`: the initial capacity Kotlin gives a hash map or set it fills with
+/// [expected] entries (`toHashSet`, `HashSet(mapCapacity(n))`).
+pub fn map_capacity(expected: usize) -> usize {
+    if expected < 3 {
+        expected + 1
+    } else if expected < (1 << 30) {
+        (expected as f32 / 0.75f32 + 1.0f32) as usize
+    } else {
+        i32::MAX as usize
+    }
+}
+
 /// A map that iterates as a `java.util.HashMap` with the same insertions would.
 #[derive(Clone, Debug)]
 pub struct JMap<K, V> {
@@ -88,6 +100,12 @@ impl<K: Hash + Eq + JavaHash, V> Default for JMap<K, V> {
 impl<K: Hash + Eq + JavaHash, V> JMap<K, V> {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// `HashMap(initialCapacity)`: the table is [initial] rounded up to a power of two (at least 1) from the first
+    /// insertion on, doubling as it fills.
+    pub fn with_capacity(initial: usize) -> Self {
+        JMap { map: IndexMap::new(), cap: table_size_for(initial) }
     }
 
     /// `HashMap(other)`: the copy constructor sizes its table for [other]'s entries, then adds them in its order.
@@ -119,7 +137,8 @@ impl<K: Hash + Eq + JavaHash, V> JMap<K, V> {
                 self.cap *= 2;
             }
         }
-        if self.map.len() > self.cap / 4 * 3 {
+        // Java's threshold, (int) (capacity * 0.75), also for tables smaller than 4.
+        if self.map.len() > self.cap * 3 / 4 {
             self.cap *= 2;
         }
     }
@@ -240,6 +259,23 @@ impl<K: Hash + Eq + JavaHash> JSet<K> {
         }
         s
     }
+    /// `HashSet(initialCapacity)` (see [JMap::with_capacity]).
+    pub fn with_capacity(initial: usize) -> Self {
+        JSet { map: JMap::with_capacity(initial) }
+    }
+    /// Kotlin's `toHashSet()` of a collection: a set presized for its elements ([map_capacity]), filled in order.
+    pub fn to_hash_set<I>(items: I) -> Self
+    where
+        I: IntoIterator<Item = K>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let it = items.into_iter();
+        let mut s = JSet::with_capacity(map_capacity(it.len()));
+        for k in it {
+            s.insert(k);
+        }
+        s
+    }
     /// `add`: whether it was new.
     pub fn insert(&mut self, k: K) -> bool {
         self.map.insert(k, ()).is_none()
@@ -337,5 +373,24 @@ mod tests {
         assert_eq!(collection_capacity(3), 16);
         let c = JSet::from_collection([40, 3, 20].into_iter());
         assert_eq!(c.iter().copied().collect::<Vec<_>>(), vec![3, 20, 40]);
+    }
+
+    #[test]
+    fn presized_sets_iterate_by_their_own_table() {
+        // Twelve keys: a default set holds them in 16 buckets, Kotlin's toHashSet in 32 (mapCapacity 17).
+        let keys: Vec<usize> = (0..12usize).map(|k| k * 8).collect();
+        let mut grown: JSet<usize> = JSet::new();
+        for k in &keys {
+            grown.insert(*k);
+        }
+        assert_eq!(grown.iter().copied().collect::<Vec<_>>(), vec![0, 16, 32, 48, 64, 80, 8, 24, 40, 56, 72, 88]);
+        let presized = JSet::to_hash_set(keys.clone());
+        assert_eq!(presized.iter().copied().collect::<Vec<_>>(), vec![0, 32, 64, 8, 40, 72, 16, 48, 80, 24, 56, 88]);
+        assert_eq!((map_capacity(0), map_capacity(2), map_capacity(3), map_capacity(12)), (1, 3, 5, 17));
+        // Tables below four: capacity 2 holds one entry, the second doubles it (Java's threshold (int) (2 * 0.75)).
+        let mut small: JSet<usize> = JSet::with_capacity(2);
+        small.insert(3);
+        small.insert(1);
+        assert_eq!(small.iter().copied().collect::<Vec<_>>(), vec![1, 3]);
     }
 }

@@ -70,5 +70,8 @@ t "t1|$J/t1.json|8,10|1,2" "t2|$J/t2.json|12,14|1,2" "t3|$J/t3.json|24|1,2" "t4|
   "t3_path|$T/t3_path.json|24|1" "circuit_clusters|$T/circuit_clusters.json|24|1" "green_clusters|$T/green_clusters.json|24|1" \
   "red_snap|$T/red_snap.json|20|1" "chem_cells|$T/chem_cells.json|40|1"
 t "krastorio_red_green|jobs/krastorio_red_green.json|30,36|1"
+# Power: more calls of every power/ function than the trials make (their stage inputs varied, test copies, valves,
+# seeds, farm modules, the Kotlin tests' cases), each with its arguments. After the trials: it reads them.
+j tests/golden/src/PowerDump.java tests/golden/trials tests/golden/power.json.gz
 # The verification kit, as data for the Rust version.
 j tests/golden/src/VerifyKitDump.java crates/fo-core/resources/verify_kit.json
