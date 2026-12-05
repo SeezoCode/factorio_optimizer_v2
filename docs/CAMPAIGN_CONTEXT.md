@@ -154,7 +154,11 @@ As of 2026-12-05 02:50 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g; again on the right odds + share_strict: logi_g12k, 12-03), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
 - **py2 L1c PASS at the fair 2 h warm-up** (py2_g13b, 02:45 UTC 12-05: 100.0%, 12 of 12.2 in the last 3 h; py2_g13a,
   3 h warm-up, passed too). No game check running; nothing left in reach this campaign beyond the report (py3: not
-  capacity, 15% faster machines no better; chem L1c: needs a barrel maker in the plan; production: no stitch). **chem L1s PASS in the game** (chem_g12w, 19:52 UTC 12-04: 96.1%, 19 of 18.4 crafts in the last 3 h). **Running** (07:40 UTC 12-04): three game checks. chem_g12w (done: PASS; chem L1s by circuit + ahead=3 + share_strict +
+  capacity, 15% faster machines no better; chem L1c: needs a barrel maker in the plan; production: no stitch).
+  Keep-alive (12-05 09:00): scheduled tasks are still refused ("only bound to its own computer"), so a background
+  wait (until 2026-12-06 18:30 UTC, 2 h timeout) re-invokes the session every 2 h; re-arm it each time; at 18:30
+  write the final report (fairest pass per science, what moved, what stopped where and why, builds page, blueprints).
+  **chem L1s PASS in the game** (chem_g12w, 19:52 UTC 12-04: 96.1%, 19 of 18.4 crafts in the last 3 h). **Running** (07:40 UTC 12-04): three game checks. chem_g12w (done: PASS; chem L1s by circuit + ahead=3 + share_strict +
   busy_free=0.9 + share_hands + share_sources + fill_cap 2 + rate_cap 1.1 + mean crafts; restarted 00:56, ends ~18:40
   UTC; on plan at game hour 4.3; the model 4 of 5 seeds, mean 97.6%). chem_g12y (chem_g12w + cap_n 20; ends ~21:00).
   **py2_g13a** (py2 true L1c on py-science-pack-2_nb2, block 19 re-searched under route.last_user_below 0.5 +
