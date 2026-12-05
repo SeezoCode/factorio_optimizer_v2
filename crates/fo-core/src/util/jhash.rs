@@ -150,6 +150,11 @@ impl<K: Hash + Eq + JavaHash, V> JMap<K, V> {
         old
     }
 
+    /// `remove`: the other entries keep their order (Java never shrinks its table).
+    pub fn remove(&mut self, k: &K) -> Option<V> {
+        self.map.shift_remove(k)
+    }
+
     /// `getOrPut`.
     pub fn get_or_insert_with(&mut self, k: K, f: impl FnOnce() -> V) -> &mut V {
         let new = !self.map.contains_key(&k);

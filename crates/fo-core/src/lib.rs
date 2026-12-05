@@ -12,5 +12,6 @@ pub mod geom;
 pub mod place;
 pub mod plan;
 pub mod power;
+pub mod route;
 pub mod util;
 pub mod validate;

@@ -14,13 +14,32 @@ pub fn java_double(d: f64) -> String {
         return if d.is_sign_negative() { "-0.0".into() } else { "0.0".into() };
     }
     // Rust's `{:e}` gives the shortest round-trip digits: "1.2345e7", "5e-4", "-1e0".
-    let e = format!("{:e}", d);
+    java_style(&format!("{:e}", d), d.abs())
+}
+
+/// Java's `Float.toString` (JDK 19 and later): as [java_double], with the shortest digits that read back as the same
+/// float.
+pub fn java_float(f: f32) -> String {
+    if f.is_nan() {
+        return "NaN".into();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+    }
+    if f == 0.0 {
+        return if f.is_sign_negative() { "-0.0".into() } else { "0.0".into() };
+    }
+    java_style(&format!("{:e}", f), f.abs() as f64)
+}
+
+/// A finite non-zero number from its shortest digits in Rust's `{:e}` form ([e]) and its magnitude ([a]), as Java
+/// prints it.
+fn java_style(e: &str, a: f64) -> String {
     let (mant, exp) = e.split_once('e').expect("exponent");
     let exp: i32 = exp.parse().expect("exponent");
     let neg = mant.starts_with('-');
     let digits: String = mant.chars().filter(|c| c.is_ascii_digit()).collect();
     let sign = if neg { "-" } else { "" };
-    let a = d.abs();
     if (1e-3..1e7).contains(&a) {
         // Plain: the point after exp + 1 digits.
         let point = exp + 1;
@@ -120,6 +139,15 @@ mod tests {
         ] {
             assert_eq!(java_double(d), s, "{}", d);
         }
+    }
+
+    #[test]
+    fn java_float_strings() {
+        for (f, s) in [(1.0f32, "1.0"), (0.1, "0.1"), (1.5e-4, "1.5E-4"), (2.4e7, "2.4E7"), (0.3, "0.3"), (12.25, "12.25")] {
+            assert_eq!(java_float(f), s, "{}", f);
+        }
+        assert_eq!(java_float(0.1f32 + 0.2f32), "0.3");
+        assert_eq!(java_float(1.0f32 / 3.0), "0.33333334");
     }
 
     #[test]
