@@ -1,0 +1,119 @@
+# Rust port: persistent context
+
+Read this first when resuming work on the port. It is the port's memory file: the task, the decisions, the
+conventions every module follows, and where each part stands.
+
+## The task (from the user, 2026-12-05 ~14:30 UTC)
+
+Rewrite the whole optimizer in Rust: the Kotlin program (src/main/kotlin, ~21,300 lines + 5,500 lines of tests) and
+the Python tools around it (game check launcher, exporter driver, level tagging, builds page, scheduler, analysis
+scripts). **Port everything** (robots, beacons, quality, Space Age, other mods included). **Quality over speed**:
+subagents are allowed for well-bounded modules, but nothing counts as ported until it matches the Kotlin version.
+
+The user's fixes on the way:
+
+1. **Live progress and steering in the browser UI** that works: the old one polled every 2.5 s, guessed a run alive
+   from its status file's age (< 20 s) and appended commands to a file with no acknowledgement.
+2. **Stitch on command only**: no automatic preview stitches during the block search.
+3. **Modular**: a run is phases that can be started, stopped and resumed one at a time.
+4. **No images** (no PNG rendering) unless one has to be generated; the UI draws everything.
+5. **The flow model (tools/flow-sim) as part of the routine.**
+6. **Belts that look like belts** in the UI (direction, tier, undergrounds, splitters), with an option to show the
+   items planned on them.
+7. Browser UI only (no terminal live view).
+8. Before deleting the Kotlin version from the main line: a branch with the old version. Done: `kotlin-legacy`
+   (pushed 2026-12-05 14:40 UTC, at commit 358c383).
+
+## Agreed design
+
+- **Run folder + phases**: plan → split → blocks → floorplan → route (stitch) → emit → sim → check. Each phase reads
+  files from the run folder and writes its own, with a manifest of its inputs' hashes (generalising today's plan.key);
+  a phase whose inputs changed shows as stale. Long phases (block search, routing) checkpoint, so stop + start goes on.
+- **One append-only event log per run** (`events.jsonl`): the server streams it to the browser (Server-Sent Events);
+  a reconnecting page resumes from its last offset. Commands carry an id; the run logs `received` then `applied` (or
+  `refused` with the reason), so the UI shows whether a command took effect.
+- **Repeatable runs**: one seed drives everything; results do not depend on thread timing where that can be avoided
+  (today "the first floorplan that routes wins" differs between runs).
+- **A job queue** with a core budget and a hard time limit per job (no runs going on for hours unnoticed).
+- **Levels (L0..L5) and the test copy built by the emit phase**, not merged by hand afterwards (tag.py merges caused
+  two mistakes in the campaign's last week).
+- **The flow model's input built from the optimizer's own layout** (no game needed); the game export stays as a
+  calibration test (the same blueprint both ways must give the same model).
+- **Game check launcher in Rust** (headless server over RCON), results in the same run folder and UI. The in-game
+  mods stay Lua (tools/factorio-verify/control.lua, tools/factorio-exporter, tools/flow-combinator, tools/factory-flow).
+
+## Workspace
+
+```
+Cargo.toml              workspace
+crates/fo-core          the optimizer library: data, geom, config, emit, plan, validate, route, place, power,
+                        search, blocks (one crate: the Kotlin packages refer to each other in cycles)
+crates/fo-run           phases, run folder, manifests, event log, commands, job queue
+crates/fo               the `fo` binary: CLI and the browser UI's server (axum); ui/ assets embedded
+crates/flow-sim         the flow model (moved from tools/flow-sim), a library and its own binary
+ui/                     the browser UI (static files)
+tests/golden/           outputs of the Kotlin version for parity checks (kept after the Kotlin code is gone)
+```
+
+## Conventions (every module)
+
+- **Traceability**: each Rust file starts with `//! Port of src/main/kotlin/<pkg>/<File>.kt` and keeps the Kotlin
+  doc comments (they record why things are as they are, with the game evidence). Names: Kotlin `camelCase` →
+  `snake_case`, types keep their names. Keep the Kotlin structure (one Rust module per Kotlin file) unless there is a
+  reason, written down here.
+- **JSON**: serde. Game data (Gson, `LOWER_CASE_WITH_UNDERSCORES`, unknown keys ignored, `{}` read as an empty list):
+  `#[serde(rename_all = "snake_case")]`, lists through `de::lenient_vec`. Jobs and tuning (kotlinx, strict): unknown
+  keys are errors (`deny_unknown_fields`), `None` omitted on write, defaults written. `serde_json` with
+  `preserve_order`; maps that the Kotlin version iterates in insertion order are `IndexMap`.
+- **Gson difference**: Gson fills a missing field with the JVM default (0, false, null) ignoring Kotlin defaults; serde
+  uses the declared default. Where that changes behaviour it is noted at the field.
+- **Game tables** (Kotlin `GameConstants`, one game's data in use at a time, the one loaded last): a process-wide
+  `RwLock<Arc<GameTables>>`; `game()` hands out the current `Arc`. Tests that swap tables take a lock.
+- **Errors**: Kotlin `error()`/`require()` on bad input (jobs, files) → `anyhow::Result` at the boundary; on broken
+  invariants (a bug) → `panic!` with the same message. `runCatching` → explicit `Result` handling.
+- **Randomness**: Kotlin uses `java.util.SplittableRandom` (13 places) and `java.util.Random` (2): ported bit for bit
+  (`util::SplittableRandom`, `util::JavaRandom`) so a seeded single-threaded part gives the same numbers.
+- **Collections**: Kotlin `HashMap`/`HashSet` iteration order is Java's hash order. Where the order changes a result,
+  the Rust version uses a deterministic order (insertion or sorted) and the difference is listed under "Known
+  differences" below with how it was checked.
+- **Floats**: f64 everywhere Kotlin has Double; formatting of reports follows Kotlin's (`%.1f` etc.).
+
+## Parity
+
+Nothing is ported until it matches. Levels:
+
+1. **Exact**: game data loading (every recipe, item, entity, fluid temperature split), blueprint JSON (decode → encode
+   gives the Kotlin JSON), tuning and job parsing (same values, same errors), validator verdicts on saved layouts.
+2. **Exact where deterministic**: router and placer runs given the same inputs and seed (single-threaded).
+3. **Equivalent**: planner (HiGHS instead of OR-Tools GLOP/SCIP; an LP's optimum need not be unique: compare objective,
+   machine counts and validity), searches and factories (same success rate and sizes within noise on the benchmark jobs).
+
+Golden outputs come from the Kotlin build (`build/install/factorio_optimizer_v2`, Java 21 here) and live in
+`tests/golden/`. The Kotlin tests (src/test/kotlin) are ported as Rust tests.
+
+## Status
+
+| Part | Kotlin | State |
+|---|---|---|
+| workspace, this file | | started 2026-12-05 |
+| data, geom, config, emit | data/ geom/ config/ emit/ | |
+| plan | plan/ | |
+| validate | validate/ | |
+| route | route/ | |
+| place | place/ | |
+| power | power/ | |
+| search | search/ | |
+| blocks (stitch on command) | blocks/ | |
+| phases, events, queue, CLI | Main.kt, blocks/Resume.kt | |
+| server + UI | ui/Server.kt, resources/ui | |
+| flow model from layout, sim phase | tools/flow-sim | |
+| game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py | |
+| remove Kotlin + Python | | |
+
+## Known differences from the Kotlin version
+
+(none yet)
+
+## Log
+
+- 2026-12-05 14:40 UTC: `kotlin-legacy` branch pushed; plan agreed with the user; this file started.

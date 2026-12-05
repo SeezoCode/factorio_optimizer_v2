@@ -1,0 +1,16 @@
+[package]
+name = "fo-core"
+description = "The factory optimizer: game data, planning, layout search, routing, validation and blueprints"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+flate2.workspace = true
+base64.workspace = true
+sha2.workspace = true
+highs.workspace = true

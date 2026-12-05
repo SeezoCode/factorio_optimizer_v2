@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/fo-core"]
+
+[workspace.package]
+edition = "2021"
+version = "3.0.0"
+license = "GPL-3.0-only"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+indexmap = { version = "2", features = ["serde"] }
+flate2 = "1"
+base64 = "0.22"
+sha2 = "0.10"
+highs = "1"
+
+[profile.release]
+opt-level = 3
+debug = 1
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
