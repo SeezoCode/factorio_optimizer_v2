@@ -107,3 +107,18 @@ java -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 --enable-native-access=ALL-
     "chemical_m2|solves/jobs/chemical-science-pack_m2.json|tests/golden/plans/solves__jobs__chemical-science-pack_m2.json.gz" \
     "production_s3_c40|solves/jobs/production-science-pack_s3_c40.json|tests/golden/plans/solves__jobs__production-science-pack_s3_c40.json.gz" \
     "py4_s3|solves/jobs/py-science-pack-4_s3.json|tests/golden/plans/solves__jobs__py-science-pack-4_s3.json.gz"
+# Stitching (blocks/Factory.kt): small factories of blocks, each block searched on one thread, then every floorplan
+# try's stitches, squeeze and reshuffles, finished factories and (cases marked assemble) the whole assembleFactory.
+# Needs the hook blocks/StitchTrace.kt. Args: name|job|layouts per block|assemble or -.
+java --enable-native-access=ALL-UNNAMED -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 \
+    -cp "build/libs/factorio_optimizer_v2-2.0.jar:build/install/factorio_optimizer_v2/lib/*" \
+    tests/golden/src/StitchDump.java tests/golden/stitch.json.gz \
+    "t3|tests/golden/jobs_stitch/t3.json|2|assemble" \
+    "t3_test|tests/golden/jobs_stitch/t3_test.json|1|-" \
+    "t3_lanes|tests/golden/jobs_stitch/t3_lanes.json|1|-" \
+    "t3_bots|tests/golden/jobs_stitch/t3_bots.json|1|-" \
+    "t4_edges|tests/golden/jobs_stitch/t4_edges.json|1|-" \
+    "acid_east|tests/golden/jobs_stitch/acid_east.json|1|assemble" \
+    "plastic|tests/golden/jobs_stitch/plastic.json|2|-" \
+    "plastic_global|tests/golden/jobs_stitch/plastic_global.json|1|-" \
+    "shared_outputs|tests/golden/jobs_stitch/shared_outputs.json|1|-"

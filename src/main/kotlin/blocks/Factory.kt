@@ -132,15 +132,7 @@ fun runFactory(
     sayPlan(split, plan, ::say)
     var bps = split.blocks.indices.map { blockPlan(plan, split, it, tuning, cfg.sharedOutputs) }
     val later = (if (cfg.repack) cfg.repackShare else 0.0) + (if (cfg.merge) cfg.mergeShare else 0.0)
-    fun blockConfig(budget: Double, aspect: Double, startSize: Int? = null) = config.copy(
-        blocks = null, testMode = false, reserved = emptyList(), forbiddenTiles = emptyList(),
-        // Cracking control is added once for the whole factory (its wires would not survive stitching).
-        fluids = config.fluids.copy(surplusOnly = emptyMap()),
-        box = config.box.copy(aspect = aspect, startSize = startSize, maxSize = null, fixedHeight = null, fixedWidth = null),
-        search = config.search.copy(timeBudgetS = budget),
-        // Aquilo: a block takes heat from any side; the factory's heat network joins its pipes (see finishFactory).
-        heat = config.heat.copy(edge = "any"),
-    )
+    fun blockConfig(budget: Double, aspect: Double, startSize: Int? = null) = blockConfigOf(config, budget, aspect, startSize)
 
     val weights = machineWeights(plan, cfg, tier.throughput)
     val blockSize = BlockSize.of(plan, weights, cfg)
@@ -398,6 +390,18 @@ fun runFactory(
 }
 
 /** The split, its links and the preliminary floorplan, in a few lines of the log. */
+/** The job's configuration for searching one block of it: [budget] seconds, at [aspect], from [startSize]. */
+@JvmOverloads
+fun blockConfigOf(config: RunConfiguration, budget: Double, aspect: Double, startSize: Int? = null) = config.copy(
+    blocks = null, testMode = false, reserved = emptyList(), forbiddenTiles = emptyList(),
+    // Cracking control is added once for the whole factory (its wires would not survive stitching).
+    fluids = config.fluids.copy(surplusOnly = emptyMap()),
+    box = config.box.copy(aspect = aspect, startSize = startSize, maxSize = null, fixedHeight = null, fixedWidth = null),
+    search = config.search.copy(timeBudgetS = budget),
+    // Aquilo: a block takes heat from any side; the factory's heat network joins its pipes (see finishFactory).
+    heat = config.heat.copy(edge = "any"),
+)
+
 private fun sayPlan(split: Split, plan: ProductionPlan, say: (String) -> Unit) {
     val p = split.partition
     say("${plan.machines.size} machines in ${split.blocks.size} blocks: " + split.blocks.mapIndexed { b, ms -> "block ${b + 1}: ${ms.size}" }.joinToString(", ") +
@@ -739,7 +743,7 @@ private class Stitching(
         IntArray(k) { input.blocks[it].shapes[p.state.shape[it]].rot })
     /** Lane pairs whose junction next to the supplier did not route: theirs goes in front of the consumer. */
     val atConsumer = HashSet<Int>()
-    private fun route(p: FpPlan) = layoutOf(p).let { arr -> stitchRoute(config, tuning, plan, split, bps, input.shapes, arr, atConsumer, debugDir, guidesFor(arr), threads) { say("$what: $it") } }
+    private fun route(p: FpPlan) = layoutOf(p).let { arr -> stitchRoute(config, tuning, plan, split, bps, input.shapes, arr, atConsumer, debugDir, guidesFor(arr), threads) { say("$what: $it") }.also { StitchTrace.emit(arr, it) } }
     /** blocks.stitch "global": each corridor link's coarse cells on [arr], for the fine router to keep to. */
     private fun guidesFor(arr: Arrangement): Map<Int, List<Tile>> =
         if (config.blocks?.stitch != "global") emptyMap()
@@ -824,6 +828,7 @@ private class Stitching(
             attempt++
             val arr = layoutOf(fp)
             val r = stitchRoute(config, tuning, plan, split, bps, input.shapes, arr, atConsumer, debugDir, guidesFor(arr), threads) { say("$what: $it") }
+            StitchTrace.emit(arr, r)
             if (r.stitched != null) { ok += r.stitched to fp.state; say("$what: routed at ${fp.w} x ${fp.h}${if (attempt > 1) " (attempt $attempt)" else ""}"); break }
             if (!atConsumer.containsAll(r.badPairs)) {
                 atConsumer += r.badPairs

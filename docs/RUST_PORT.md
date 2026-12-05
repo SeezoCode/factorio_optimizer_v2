@@ -130,8 +130,8 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | place | place/ | exact: clusters, start placements and every anneal (first and after each routing round, history fed back) of 74 search trials of 40 jobs, incl. column starts, column-only moves, clusters and cells, snap moves, the path belt cost, beacon lattices (tests/place_parity.rs) |
 | power | power/ | exact: every power stage of the 63 trial attempts that reach it (poles, harness, beacons, beacon and heat lattices, heat) and 2104 more calls of every public function (other poles, rings, heat ports and seeds, lanes, beacon needs, roboports, test copies, overflow valves, seed requests, Pyanodon farm modules, the large pole search, the Kotlin tests' cases) (tests/power_parity.rs, tests/power_unit.rs) |
 | search | search/Trial.kt, Search.kt | exact: 74 trials of 40 jobs stage by stage, end to end (tests/trial_parity.rs), and 7 whole searches on one thread (tests/search_parity.rs); templates: to do |
-| blocks (stitch on command) | blocks/ | exact: turned layouts, compaction, global routing, floorplanner (optimise, pack, critical, soft shapes) on 430 calls (tests/blocks_parity.rs); split: the partition of 11 jobs, and every function after it (sizes, links, local sinks, robot links, shared outputs, block plans, sliver moves, estimates) on Kotlin's split (tests/split_parity.rs). Written, parity to do: stitch, finish, assemble, merge |
-| phases, events, queue, CLI | Main.kt, blocks/Resume.kt | |
+| blocks (stitch on command) | blocks/ | exact: turned layouts, compaction, global routing, floorplanner (optimise, pack, critical, soft shapes) on 430 calls (tests/blocks_parity.rs); split: the partition of 11 jobs, and every function after it (sizes, links, local sinks, robot links, shared outputs, block plans, sliver moves, estimates) on Kotlin's split (tests/split_parity.rs); stitching exact on 9 small factories of blocks (two-block, test copies, shared lanes, robot links, edges with fluids, pipe trees, global routing, shared outputs): every stitch of every floorplan try (start, widen, tighten, squeeze, reshuffle) entity by entity, every line said, the finished factories and two whole assembleFactory runs (tests/stitch_parity.rs); the resume format reads and writes back every saved run's files unchanged (tests/resume_parity.rs, local). To do: merge parity, templates, the block engine |
+| phases, events, queue, CLI | Main.kt, blocks/Engine.kt | resume format done (blocks/resume.rs) |
 | server + UI | ui/Server.kt, resources/ui | |
 | flow model from layout, sim phase | tools/flow-sim | |
 | game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py | |
@@ -226,3 +226,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   tighten), finishing (`blocks::finish`: compaction, control, harness, robot links, heat, poles, validation),
   assembling (`blocks::assemble`: floorplan tries, squeeze, reshuffle, checkpoints) and merging two blocks
   (`blocks::merge`). The route helpers test now uses `search::trial::validation_spec`.
+- 2026-12-05 19:50 UTC: resume format (`blocks::resume`, Resume.kt): the Kotlin runs' resume/ folders load as they are
+  (13 splits and 228 block files read and written back unchanged). Stitching exact (StitchDump.java over
+  tests/golden/jobs_stitch; a trace hook `blocks/StitchTrace.kt` reports every stitch, `AssembleContext::trace` is
+  ours). runFactory's block configuration is now a top-level `blockConfigOf` (Kotlin) for the dump.

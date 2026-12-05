@@ -1,0 +1,55 @@
+{
+  "targets": [
+    {
+      "name": "automation-science-pack",
+      "amount": 1.0
+    },
+    {
+      "name": "logistic-science-pack",
+      "amount": 1.0
+    }
+  ],
+  "sources": [
+    {
+      "name": "iron-ore",
+      "edge": "west"
+    },
+    {
+      "name": "copper-ore",
+      "edge": "west"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "automation-science-pack",
+      "edge": "east"
+    },
+    {
+      "name": "logistic-science-pack",
+      "edge": "east"
+    }
+  ],
+  "blocks": {
+    "max_machines": 6,
+    "size_by": "machines",
+    "templates": false,
+    "shared_outputs": true
+  },
+  "search": {
+    "threads": 1,
+    "seeds_per_size": 1,
+    "time_budget_s": 100000,
+    "seed": 7
+  },
+  "tuning": {
+    "planner": {
+      "max_utilization": 1.0
+    },
+    "place": {
+      "duos": false
+    },
+    "search": {
+      "extra_rounds": 2
+    }
+  }
+}

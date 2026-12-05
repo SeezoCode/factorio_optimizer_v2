@@ -31,6 +31,33 @@ pub enum Kind {
 }
 
 impl Kind {
+    pub const ALL: [Kind; 19] = [
+        Kind::Machine,
+        Kind::Belt,
+        Kind::UgIn,
+        Kind::UgOut,
+        Kind::Splitter,
+        Kind::Inserter,
+        Kind::Chest,
+        Kind::Pole,
+        Kind::InfinityPipe,
+        Kind::InfinityChest,
+        Kind::Pipe,
+        Kind::PipeUg,
+        Kind::Tank,
+        Kind::Beacon,
+        Kind::LoaderIn,
+        Kind::LoaderOut,
+        Kind::HeatPipe,
+        Kind::Valve,
+        Kind::Roboport,
+    ];
+
+    /// The kind of a Kotlin enum name ("UG_IN"), or none.
+    pub fn try_from_name(s: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|k| k.name() == s)
+    }
+
     pub fn belt_family(self) -> bool {
         matches!(self, Kind::Belt | Kind::UgIn | Kind::UgOut | Kind::Splitter)
     }

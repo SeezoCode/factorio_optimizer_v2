@@ -1,0 +1,41 @@
+{
+  "targets": [
+    {
+      "name": "plastic-bar",
+      "amount": 6.0
+    }
+  ],
+  "sources": [
+    {
+      "name": "crude-oil",
+      "edge": "west"
+    },
+    {
+      "name": "coal",
+      "edge": "north"
+    }
+  ],
+  "blocks": {
+    "max_machines": 3,
+    "size_by": "machines",
+    "templates": false,
+    "stitch": "global"
+  },
+  "search": {
+    "threads": 1,
+    "seeds_per_size": 1,
+    "time_budget_s": 100000,
+    "seed": 7
+  },
+  "tuning": {
+    "planner": {
+      "max_utilization": 1.0
+    },
+    "place": {
+      "duos": false
+    },
+    "search": {
+      "extra_rounds": 2
+    }
+  }
+}

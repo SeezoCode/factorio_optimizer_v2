@@ -1034,6 +1034,8 @@ fn fixed_charge(f: FixedCharge) -> Option<Sol> {
         time_limit: Some(600.0),
         mip_nodes: Some(f.nodes),
         start: Some(start),
+        // (FO_MIP_DUMP=<file.mps>: the program written out, to try solver settings on it outside.)
+        write_mps: std::env::var("FO_MIP_DUMP").ok(),
         ..Default::default()
     });
     if !sol.status.has_solution() {

@@ -11,7 +11,9 @@ use crate::blocks::floorplan::{soft_shapes, DirSet, FpBlock, FpNet, FpParams, Fp
 use crate::blocks::global_route::{global_route, CoarseLink};
 use crate::blocks::rotate::{turn_layout, turned};
 use crate::blocks::split::{reserved_block, BlockPlan, Link, Split, EDGE};
-use crate::blocks::stitch::{grow, stitch_route, tighten, Arrangement, BlockShape, FailedStitch, StitchOptions, Stitched};
+use crate::blocks::stitch::{
+    grow, stitch_route, tighten, Arrangement, BlockShape, FailedStitch, StitchAttempt, StitchOptions, Stitched,
+};
 use crate::config::{BlocksConfig, RunConfiguration, Tuning};
 use crate::data::RootData;
 use crate::geom::{Dir, Rect, Tile};
@@ -243,6 +245,8 @@ pub struct AssembleContext<'a> {
     pub stop: Option<&'a AtomicBool>,
     /// The router's endgame without a work budget, as the parity goldens ran.
     pub untimed_endgame: bool,
+    /// Called with every stitch routed (its arrangement and what came of it), for live views and the parity tests.
+    pub trace: Option<&'a (dyn Fn(&Arrangement, &StitchAttempt) + Sync)>,
 }
 
 impl AssembleContext<'_> {
@@ -280,7 +284,7 @@ pub struct Stitching<'a> {
 }
 
 impl<'a> Stitching<'a> {
-    fn new(ctx: &'a AssembleContext<'a>, input: &'a FloorplanInput, params: FpParams, what: String, threads: usize) -> Self {
+    pub fn new(ctx: &'a AssembleContext<'a>, input: &'a FloorplanInput, params: FpParams, what: String, threads: usize) -> Self {
         let split = ctx.split;
         let k = split.blocks.len();
         let planner = Floorplanner::new(input.blocks.clone(), input.nets.clone(), params.clone());
@@ -368,7 +372,7 @@ impl<'a> Stitching<'a> {
         }
     }
 
-    fn stitch(&self, arr: &Arrangement) -> crate::blocks::stitch::StitchAttempt {
+    fn stitch(&self, arr: &Arrangement) -> StitchAttempt {
         let guides = self.guides_for(arr);
         let what = self.what.clone();
         let say = self.ctx.say;
@@ -378,10 +382,14 @@ impl<'a> Stitching<'a> {
         opts.untimed_endgame = self.ctx.untimed_endgame;
         opts.debug = self.ctx.debug;
         let c = self.ctx;
-        stitch_route(c.config, c.tuning, c.plan, c.split, c.bps, &self.input.shapes, arr, &opts)
+        let r = stitch_route(c.config, c.tuning, c.plan, c.split, c.bps, &self.input.shapes, arr, &opts);
+        if let Some(t) = c.trace {
+            t(arr, &r);
+        }
+        r
     }
 
-    fn route(&self, p: &FpPlan) -> crate::blocks::stitch::StitchAttempt {
+    fn route(&self, p: &FpPlan) -> StitchAttempt {
         self.stitch(&self.layout_of(p))
     }
 

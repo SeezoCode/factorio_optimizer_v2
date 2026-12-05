@@ -10,6 +10,7 @@ pub mod merge;
 pub mod parallel_route;
 pub mod partition;
 pub mod rebalance;
+pub mod resume;
 pub mod rotate;
 pub mod split;
 pub mod stitch;
@@ -30,3 +31,7 @@ pub use stitch::{grow, stitch_route, tighten, Arrangement, BlockShape, FailedSti
 pub use finish::{factory_manifest, finish_factory, Factory};
 pub use assemble::{assemble_factory, floorplan_input, initial_pads, reshape_targets, AssembleContext, FloorplanInput, Stitching};
 pub use merge::{merge_blocks, neighbour_pairs, state_without};
+pub use resume::{
+    block_from_json, block_json, deadlock_of, load_block, load_split, recipe_counts, resume_problem, save_all, save_block,
+    save_split, saved_job, split_fits, split_from_json, split_json, unstitchable,
+};

@@ -248,6 +248,11 @@ impl Program {
             if let Ok(c) = CString::new(path.as_str()) {
                 unsafe { Highs_writeModel(h.0, c.as_ptr()) };
             }
+            // The start, one value per column, beside it.
+            if let Some(s) = &opts.start {
+                let text: String = s.iter().map(|v| format!("{v}\n")).collect();
+                let _ = std::fs::write(format!("{path}.start"), text);
+            }
         }
         if let Some(s) = &opts.start {
             if s.len() == n {
