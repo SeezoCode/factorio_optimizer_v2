@@ -477,7 +477,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         format!(
             "{} merge(s) kept{}; factory {} against the stitched {} x {}",
             st.steps.len(),
-            if merges < st.steps.len() { format!(" ({merges} now)") } else { String::new() },
+            if merges < st.steps.len() { format!(" ({merges} this time)") } else { String::new() },
             b.map_or(format!("{best} tiles"), |b| format!("{} x {} ({} tiles)", b.w, b.h, b.w * b.h)),
             stitch_best.w,
             stitch_best.h
