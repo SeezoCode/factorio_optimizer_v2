@@ -7,6 +7,7 @@ use std::io::Read;
 use std::path::PathBuf;
 
 pub mod kotlin;
+pub mod templates;
 
 pub fn root() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("repository root")

@@ -122,3 +122,22 @@ java --enable-native-access=ALL-UNNAMED -XX:+UnlockExperimentalVMOptions -XX:has
     "plastic|tests/golden/jobs_stitch/plastic.json|2|-" \
     "plastic_global|tests/golden/jobs_stitch/plastic_global.json|1|-" \
     "shared_outputs|tests/golden/jobs_stitch/shared_outputs.json|1|-"
+# Machine column templates (blocks/Templates.kt): the Kotlin tests' cases and variations that reach every style and
+# refusal ("tests"), then factory jobs split as runFactory splits them with templates on (whatever the job says): each
+# block of one recipe, and the first two mixed ones, at its box's aspect. Args: tests, or name|job|plan golden or -.
+t=(tests)
+for n in chem_margin chem_margin3 chem_margin5 krastorio_singularity py_red_factory py_science_1 py_stress rocket_silo; do
+    t+=("$n|jobs/$n.json|tests/golden/plans/jobs__$n.json.gz")
+done
+for f in tests/golden/jobs_stitch/*.json; do t+=("stitch_$(basename "$f" .json)|$f|-"); done
+# (solves/ is not in git: the golden holds each job's text. Space and utility science are left out: their splits
+# take the Kotlin version over twenty minutes each.)
+for f in solves/jobs/*.json; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f" .json)
+    case "$n" in space-science-pack_* | utility-science-pack_*) continue ;; esac
+    t+=("$n|$f|tests/golden/plans/solves__jobs__$n.json.gz")
+done
+java --enable-native-access=ALL-UNNAMED -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 \
+    -cp "build/libs/factorio_optimizer_v2-2.0.jar:build/install/factorio_optimizer_v2/lib/*" \
+    tests/golden/src/TemplateDump.java tests/golden/templates.json.gz "${t[@]}"
