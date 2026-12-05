@@ -201,6 +201,34 @@ public class SplitDump {
                 }
             }
             call("machineDepth", cs + "}", json(SplitKt.machineDepth(input)));
+            // Merging neighbours (blocks/Factory.kt: neighbourPairs, mergeBlocks, FpState.without) on the split as the
+            // factory uses it (local sinks, robot links) and its preliminary floorplan's boxes; the first six pairs.
+            {
+                Class<?> fk = Class.forName("blocks.FactoryKt");
+                Method np = fk.getDeclaredMethod("neighbourPairs", List.class, int.class);
+                np.setAccessible(true);
+                int gap = cfg.getCorridor() * 3;
+                @SuppressWarnings("unchecked")
+                List<kotlin.Pair<Integer, Integer>> pairs = (List<kotlin.Pair<Integer, Integer>>) np.invoke(null, g.getBoxes(), gap);
+                call("neighbourPairs", cs + ",\"boxes\":" + json(g.getBoxes()) + ",\"gap\":" + gap + "}", json(pairs));
+                int k = 0;
+                for (var p : pairs) {
+                    if (k++ >= 6) break;
+                    int pa = p.getFirst(), pb = p.getSecond();
+                    Split m = FactoryKt.mergeBlocks(s3, pa, pb);
+                    BlockPlan bp = SplitKt.blockPlan(split.getPlan(), m, Math.min(pa, pb), tuning, cfg.getSharedOutputs());
+                    call("mergeBlocks", cs + ",\"links\":" + json(s3.getLinks()) + ",\"a\":" + pa + ",\"b\":" + pb + "}",
+                        "{\"blocks\":" + json(m.getBlocks()) + ",\"links\":" + json(m.getLinks()) + ",\"geometry\":" + json(m.getGeometry())
+                        + ",\"plan\":" + planJson(bp.getPlan()) + ",\"globalIds\":" + json(bp.getGlobalIds()) + "}");
+                }
+                if (g.getState() != null) {
+                    Method wo = fk.getDeclaredMethod("without", FpState.class, int.class);
+                    wo.setAccessible(true);
+                    for (int gone : new LinkedHashSet<>(List.of(0, nb / 2, nb - 1))) {
+                        call("stateWithout", cs + ",\"state\":" + json(g.getState()) + ",\"gone\":" + gone + "}", json(wo.invoke(null, g.getState(), gone)));
+                    }
+                }
+            }
             System.err.println(name + ": " + split.getBlocks().size() + " blocks, " + split.getLinks().size() + " links, "
                 + (System.currentTimeMillis() - t0) / 1000.0 + " s");
         }

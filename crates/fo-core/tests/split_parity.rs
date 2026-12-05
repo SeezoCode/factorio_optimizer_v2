@@ -1,15 +1,16 @@
 //! Parity of the split with the Kotlin version (tests/golden/splits.json.gz, written by tests/golden/src/SplitDump.java):
-//! partitions, links, whole machines, local sinks, robot links and block plans, each call with its arguments and the
-//! Kotlin result. The rebalancing is a linear program with many optimal solutions; Kotlin's GLOP and our HiGHS may
-//! pick different ones, so it is compared by objective, and the whole split (which rests on it) is counted apart.
+//! partitions, links, whole machines, local sinks, robot links, block plans and merging neighbours (Factory.kt), each
+//! call with its arguments and the Kotlin result. The rebalancing is a linear program with many optimal solutions;
+//! Kotlin's GLOP and our HiGHS may pick different ones, so it is compared by objective, and the whole split (which
+//! rests on it) is counted apart.
 
 mod common;
 
 use common::kotlin::*;
 use fo_core::blocks::{
-    block_plan_of, imbalance, link_mismatches, links_for, machine_depth, rebalance, split_plan, whole_machines,
-    with_bot_links, with_local_sinks, BlockGeometry, DirSet, FpState, Link, Partition, SliverMove, Split,
-    SplitOptions,
+    block_plan_of, imbalance, link_mismatches, links_for, machine_depth, merge_blocks, neighbour_pairs, rebalance,
+    split_plan, state_without, whole_machines, with_bot_links, with_local_sinks, BlockGeometry, DirSet, FpState, Link,
+    Partition, SliverMove, Split, SplitOptions,
 };
 use fo_core::config::{RunConfiguration, Tuning};
 use fo_core::data::load_root_data;
@@ -299,6 +300,33 @@ fn check(c: &Value, cases: &mut IndexMap<String, Case>) -> Option<String> {
         "machineDepth" => {
             let ks: Vec<f64> = k.as_array().unwrap().iter().map(num).collect();
             list_diff("depth", &ks, &machine_depth(&case.input))
+        }
+        "neighbourPairs" => {
+            let boxes: Vec<Rect> = a["boxes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| Rect::new(int(&r["x"]), int(&r["y"]), int(&r["w"]), int(&r["h"])))
+                .collect();
+            let ks: Vec<(usize, usize)> =
+                k.as_array().unwrap().iter().map(|p| (int(&p["first"]) as usize, int(&p["second"]) as usize)).collect();
+            list_diff("pairs", &ks, &neighbour_pairs(&boxes, int(&a["gap"])))
+        }
+        "mergeBlocks" => {
+            let s = Split { links: links(&a["links"]), ..ksplit() };
+            let (ma, mb) = (int(&a["a"]) as usize, int(&a["b"]) as usize);
+            let m = merge_blocks(&s, ma, mb);
+            let bp = block_plan_of(&s.plan, &m, ma.min(mb), &case.tuning, cfg.shared_outputs);
+            list_diff("blocks", &blocks(&k["blocks"]), &m.blocks)
+                .or_else(|| list_diff("links", &links(&k["links"]), &m.links))
+                .or_else(|| same("geometry", geometry(&k["geometry"]), m.geometry.clone()))
+                .or_else(|| plan_diff(&plan_of(&k["plan"]), &bp.plan))
+                .or_else(|| list_diff("global ids", &usizes(&k["globalIds"]), &bp.global_ids))
+        }
+        "stateWithout" => {
+            let st =
+                |v: &Value| FpState { plus: usizes(&v["plus"]), minus: usizes(&v["minus"]), shape: usizes(&v["shape"]) };
+            same("state", st(k), state_without(&st(&a["state"]), int(&a["gone"]) as usize))
         }
         f => Some(format!("unknown function {}", f)),
     }
