@@ -135,7 +135,7 @@ port over the measured window) over the level's full measured window.
 
 (Rewrite this section as the campaign goes; history is in CAMPAIGN_LOG.md.)
 
-As of 2026-12-04 23:15 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
+As of 2026-12-05 00:05 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud container only, 4 cores):
 
 - **The user's Mac is disconnected** (the user, 2026-12-03): do not use it. Keep 4 cores busy (game checks first),
   a Monitor armed (re-arm at each 30-minute expiry). The container restarted twice on 12-02 (~23:33, ~00:33 UTC):
@@ -152,7 +152,7 @@ As of 2026-12-04 23:15 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
 - Corrected model: chem_g12s's export 59.8% (matches the game, stalled at the nuclear sample: pu-238 is 1 in 100
   salt-solution crafts, and the silicate chain under it steps in lockstep); logistic's full mix on logi_cx 0 of 2
   (68%, was 27 of 30). Game results stand: logistic L1c PASS (logi_g12g; again on the right odds + share_strict: logi_g12k, 12-03), py1 L1c, automation, military; py2 L1s PASS (py2_g12e).
-- **chem L1s PASS in the game** (chem_g12w, 19:52 UTC 12-04: 96.1%, 19 of 18.4 crafts in the last 3 h). **Running** (07:40 UTC 12-04): three game checks. chem_g12w (done: PASS; chem L1s by circuit + ahead=3 + share_strict +
+- **py2 L1c PASS (3 h warm-up)** (py2_g13a, 00:00 UTC 12-05: 100.0%, 15 of 12.2 in the last 3 h); py2_g13b (fair 2 h) ends ~03:30. **chem L1s PASS in the game** (chem_g12w, 19:52 UTC 12-04: 96.1%, 19 of 18.4 crafts in the last 3 h). **Running** (07:40 UTC 12-04): three game checks. chem_g12w (done: PASS; chem L1s by circuit + ahead=3 + share_strict +
   busy_free=0.9 + share_hands + share_sources + fill_cap 2 + rate_cap 1.1 + mean crafts; restarted 00:56, ends ~18:40
   UTC; on plan at game hour 4.3; the model 4 of 5 seeds, mean 97.6%). chem_g12y (chem_g12w + cap_n 20; ends ~21:00).
   **py2_g13a** (py2 true L1c on py-science-pack-2_nb2, block 19 re-searched under route.last_user_below 0.5 +

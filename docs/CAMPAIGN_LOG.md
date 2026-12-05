@@ -2108,3 +2108,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   makers stand idle 97%. Stopped (seeds 4 and 6 not finished); the rule stays opt-in, off. Seed 6 of the current set
   (lh900 + los15): 100.0% at the port but 7 of 9.8 needed in the last 3 h: FAIL. The set is 3 of 6 in the model;
   py2_g13b (the game, the same set) decides py2's fair L1c.
+- **py2_g13a PASS: Py science 2 at L1c** (2026-12-05 00:00 UTC), with a 3 h warm-up (the fair set has 2 h): 100.0% of plan at
+  the port over the 10 measured hours, 15 pack crafts in the last 3 hours of 12.2 planned; the re-planned layout
+  py-science-pack-2_nb2 (437 machines); loop starters and the carrier kit in the warm-up only. Py science 2's fairest
+  pass moves from L1s to L1c (3 h warm-up). py2_g13b (the fair 2 h warm-up, + loop_hold_s 900 + short-only
+  loop_out_cap 1.5) at hour ~9.5; the model gives that set 3 of 6 seeds.

@@ -38,7 +38,7 @@ factory-flow mod a player installs), **L1 built** (real parts only: overflow exi
 | pY science pack 1 | 50 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | **pass** 10.8 h | **pass** 21.6 h | **pass** 12 h |
 | Logistic science pack | 386 | **L1c circuit** | **pass** 3.6 h | fail | · | **pass** 10.8 h | stopped | fail | fail, 100% | **pass** 10.8 h | stopped | stopped |
 | Military science pack | 13 | **L0 plain** | **pass** 3.6 h | **pass** 7.2 h | · | · | · | **pass** 21.6 h | **pass** 21.6 h | · | **pass** 21.6 h | **pass** 21.6 h |
-| pY science pack 2 | 411 | **L1s built+starters** | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | **pass** 10.8 h | fail | stopped | stopped | fail | · |
+| pY science pack 2 | 411 / 437 | **L1c circuit** (3 h warm-up) | **pass** 3.6 h | fail | stopped | **pass** 10.8 h | **pass** 10.8 h | fail | stopped | **pass** 13 h (3 h warm-up) | fail | · |
 | Chemical science pack | 487 | **L1s built+starters** | **pass** 3.6 h | fail | stopped | fail, 86% | **pass** 12 h | fail | stopped | stopped | fail | · |
 | pY science pack 3 | 569 | **L5 fed** | **pass** 3.6 h | · | stopped | stopped | · | · | stopped | stopped | · | · |
 | Production science pack | 24 blocks laid out; stitch did not converge (about 24 h of fine routing) | | · | · | · | · | · | · | · | · | · | · |
@@ -46,7 +46,7 @@ factory-flow mod a player installs), **L1 built** (real parts only: overflow exi
 | Utility science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 | Space science pack | stopped: too big for this machine on belts | | · | · | · | · | · | · | · | · | · | · |
 
-Updated 2026-12-04 23:10 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
+Updated 2026-12-05 00:00 UTC. Hours are game hours (warm-up included); a pass is the in-game check's verdict over the level's whole run. Builds drawn tile for tile: [the builds page](https://claude.ai/artifact/7rqXsL9UZFaMF8m7fdcyEk) (private link).
 <!-- campaign:end -->
 
 ## Examples
