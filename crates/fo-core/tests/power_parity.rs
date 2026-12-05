@@ -203,6 +203,8 @@ fn diff<T: PartialEq + std::fmt::Debug>(what: &str, ours: &T, theirs: &T) -> Opt
 struct Tally {
     stages: IndexMap<&'static str, (usize, usize)>,
     failures: Vec<String>,
+    /// The large pole searches' results (tests/golden/power_large.json.gz).
+    large: Vec<Value>,
 }
 
 impl Tally {
@@ -622,9 +624,51 @@ fn run_group(g: &Value, tally: &mut Tally) {
                 };
                 let ours = place_poles(list(&a["entities"]), &cands, a["pole"].as_str().unwrap(), &tiles(&a["fixed"]));
                 // (The large search runs past LARGE_POLE_SEARCH candidates that fit; these boxes are far past it.)
-                let stage = if cands.len() > LARGE_POLE_SEARCH { "placePoles (large)" } else { "placePoles" };
+                if cands.len() > LARGE_POLE_SEARCH {
+                    // The large search's bridging was fixed (docs/RUST_PORT.md, Kotlin bugs fixed): judged against
+                    // Kotlin's result for what it reaches, and against tests/golden/power_large.json.gz (this
+                    // version's own, FO_BLESS) for the rest.
+                    let theirs_poles = entities(&r["poles"]).len();
+                    let theirs_uncovered = entities(&r["uncovered"]).len();
+                    let mut problems = vec![];
+                    if flag(&r["ok"]) && !ours.ok {
+                        problems.push("ok: Kotlin's was, ours is not".to_string());
+                    }
+                    if ours.disconnected && !flag(&r["disconnected"]) {
+                        problems.push("disconnected: ours is, Kotlin's was not".to_string());
+                    }
+                    if ours.uncovered.len() > theirs_uncovered {
+                        problems.push(format!("uncovered: {} against Kotlin's {}", ours.uncovered.len(), theirs_uncovered));
+                    }
+                    if flag(&r["ok"]) && ours.poles.len() as f64 > theirs_poles as f64 * 1.05 + 2.0 {
+                        problems.push(format!("poles: {} against Kotlin's {}", ours.poles.len(), theirs_poles));
+                    }
+                    eprintln!(
+                        "{at} placePoles (large): ok {} (Kotlin {}), {} poles (Kotlin {}), {} uncovered (Kotlin {})",
+                        ours.ok,
+                        flag(&r["ok"]),
+                        ours.poles.len(),
+                        theirs_poles,
+                        ours.uncovered.len(),
+                        theirs_uncovered
+                    );
+                    tally.record("placePoles (large)", &at, problems.into_iter().map(Some).collect());
+                    let poles: Vec<Value> =
+                        ours.poles.iter().map(|e| serde_json::json!([e.name, e.x, e.y])).collect();
+                    let uncovered: Vec<Value> =
+                        ours.uncovered.iter().map(|e| serde_json::json!([e.name, e.x, e.y])).collect();
+                    tally.large.push(serde_json::json!({
+                        "at": at,
+                        "poles": poles,
+                        "wires": ours.wires,
+                        "ok": ours.ok,
+                        "uncovered": uncovered,
+                        "disconnected": ours.disconnected,
+                    }));
+                    continue;
+                }
                 tally.record(
-                    stage,
+                    "placePoles",
                     &at,
                     vec![
                         diff_entities(&ours.poles, &entities(&r["poles"])),
@@ -798,6 +842,26 @@ fn power_cases_match_kotlin() {
     for g in golden["groups"].as_array().unwrap() {
         if g["name"].as_str().unwrap().contains(&filter) {
             run_group(g, &mut tally);
+        }
+    }
+    if filter.is_empty() {
+        let large = Value::Array(std::mem::take(&mut tally.large));
+        if common::blessing() {
+            common::bless("power_large.json.gz", &large);
+        } else {
+            let before = common::golden("power_large.json.gz");
+            let (a, b) = (large.as_array().unwrap(), before.as_array().unwrap());
+            if a.len() != b.len() {
+                tally.failures.push(format!("large pole searches: {} against the golden's {}", a.len(), b.len()));
+            }
+            for (x, y) in a.iter().zip(b) {
+                if x != y {
+                    tally.failures.push(format!(
+                        "{} placePoles (large): differs from tests/golden/power_large.json.gz (FO_BLESS=1 after review)",
+                        x["at"].as_str().unwrap()
+                    ));
+                }
+            }
         }
     }
     for (f, (ok, n)) in &tally.stages {

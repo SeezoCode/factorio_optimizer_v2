@@ -277,6 +277,10 @@ checked for what it should do instead).
   component other than the largest to the pole nearest it, its rings starting one grid cell out, and stopped at the
   first pair no bridge could join. Now the nearest pair of poles in different components is bridged (from either
   end), and a pair that cannot be is set aside for the next nearest.
+  Of PowerDump's 5 large searches, the 4 Kotlin left disconnected (filling every free tile with poles: 456, 303,
+  377, 415) are connected now with 112, 127, 46 and 181 poles; the fifth is the same. tests/power_parity.rs judges
+  these against Kotlin's result (connected and covered when Kotlin's was, poles at most 5% + 2 more) and against
+  tests/golden/power_large.json.gz (this version's own output, FO_BLESS).
 - Roboports (roboports.rs): the path search's `break` on reaching a chest's spot left only the current grid cell, so
   a goal in a later cell replaced it; the first goal found is taken now.
 - Beacons (beacons.rs `place_beacons`): lattice spots were all checked free before any was added; each is checked as
