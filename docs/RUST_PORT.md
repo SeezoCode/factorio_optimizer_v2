@@ -101,7 +101,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 | config | config/ | exact: 104 job files + 32 edge cases, tuning, overrides (tests/config_parity.rs) |
 | emit: codec, blueprints | emit/Encode.kt, Blueprint.kt | exact: 15 blueprints up to 58k entities, every feature (tests/blueprint_parity.rs) |
 | emit: verify kit | emit/VerifyKit.kt | exact: 28 cases + t1-hand, as data (resources/verify_kit.json) |
-| plan | plan/ | |
+| plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending |
 | validate | validate/ | |
 | route | route/ | |
 | place | place/ | |
@@ -122,6 +122,14 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 - Fluids split by temperature are added to the fluid map in name order (Kotlin: hash order). Lookups are unaffected.
 - The verification kit is data (resources/verify_kit.json, written from the Kotlin cases) instead of code.
 - Blueprints: zlib output may differ byte for byte (another deflate implementation); the decoded JSON is the same.
+- Planner: HiGHS instead of OR-Tools (GLOP, SCIP). Every base, Space Age and Krastorio plan in the repository comes out
+  the same; where a program has several optimal solutions (Pyanodon) the two may pick different ones, and the
+  fixed-charge integer program stops at a node limit, so its incumbent can differ. Plans are then compared by
+  whole-machine cost and balance. The fallback after a failed simplex is HiGHS's interior point method (Kotlin: GLOP's
+  dual simplex); messages name the status as OR-Tools did (OPTIMAL, INFEASIBLE, ABNORMAL...).
+- Quality production keeps the data's recipe and item order, variants after (Kotlin: Java hash order). Only the order
+  of the planner's columns depends on it. Raw by-product items are added in name order (Kotlin: hash order).
+- Modules and beacons a job names are checked before planning (Kotlin: on first use, with the same messages).
 
 ## Kotlin bugs kept for parity (fix after sign-off)
 
@@ -133,3 +141,5 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 - 2026-12-05 15:00 UTC: data, geom (exact on base, Krastorio 2, Pyanodon), layouts.
 - 2026-12-05 15:10 UTC: jobs and tuning (exact on every job file).
 - 2026-12-05 15:25 UTC: blueprints and the verification kit (exact).
+- 2026-12-05 16:40 UTC: planner (HiGHS, `plan::solver`), modules, quality, by-products, launches. 49 plans identical;
+  goldens per job in tests/golden/plans (PlanDump.java, one JVM per job).

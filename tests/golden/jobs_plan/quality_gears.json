@@ -1,0 +1,3 @@
+{"targets": [{"name": "iron-gear-wheel@uncommon", "amount": 0.5}], "machines": ["assembling-machine-3"], "raw_resources": ["iron-plate"],
+ "sources": [{"name": "iron-plate", "edge": "west"}], "outputs": [{"name": "iron-gear-wheel@uncommon", "edge": "east"}],
+ "quality_production": {"recycle": false, "leftovers": "south"}}

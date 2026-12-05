@@ -1,0 +1,1 @@
+{"targets": [{"name": "plastic-bar", "amount": 5.0}], "sinks": {"mode": "port"}, "byproduct_overflow": "all"}

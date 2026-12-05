@@ -1,0 +1,2 @@
+{"targets": [{"name": "nutrients", "amount": 1.0}], "machines": ["biochamber"], "sources": [{"name": "spoilage", "edge": "west"}],
+ "recipe_overrides": {"nutrients": "nutrients-from-spoilage"}}

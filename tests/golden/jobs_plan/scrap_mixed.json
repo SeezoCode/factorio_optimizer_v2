@@ -1,0 +1,4 @@
+{"targets": [{"name": "iron-gear-wheel", "amount": 0.5}], "machines": ["recycler"], "raw_resources": [],
+ "sources": [{"name": "scrap", "edge": "west"}], "outputs": [{"name": "iron-gear-wheel", "edge": "east"}],
+ "recycling": {"mode": "full"},
+ "mixed_outputs": [{"items": ["solid-fuel", "concrete", "ice", "steel-plate", "battery", "stone", "advanced-circuit", "copper-cable", "processing-unit", "low-density-structure", "holmium-ore", "iron-plate", "copper-plate", "iron-gear-wheel"], "edge": "south"}]}

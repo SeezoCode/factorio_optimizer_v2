@@ -1,0 +1,2 @@
+{"targets": [{"name": "iron-plate", "amount": 6.0}], "machines": ["foundry"], "sources": [{"name": "calcite", "edge": "north"}],
+ "research": {"productivity": {"casting-iron": 0.1, "iron-ore-melting": 5.0}}}

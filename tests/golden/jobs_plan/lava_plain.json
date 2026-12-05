@@ -1,0 +1,3 @@
+{"targets": [{"name": "iron-plate", "amount": 6.0}], "machines": ["foundry"], "raw_resources": ["lava", "calcite"],
+ "sources": [{"name": "lava", "edge": "west"}, {"name": "calcite", "edge": "west"}],
+ "outputs": [{"name": "iron-plate", "edge": "east"}, {"name": "stone", "edge": "east"}]}

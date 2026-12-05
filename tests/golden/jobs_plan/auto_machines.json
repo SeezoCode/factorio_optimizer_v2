@@ -1,0 +1,2 @@
+{"targets": [{"name": "electronic-circuit", "amount": 2.0}], "machines": ["assembling-machine-2", "auto"], "machine_tier": "slowest",
+ "sources": [{"name": "iron-plate", "edge": "west"}]}

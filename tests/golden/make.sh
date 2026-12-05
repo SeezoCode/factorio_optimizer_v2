@@ -22,5 +22,11 @@ cases="features|recipes.json|tests/golden/blueprints/features.json"
 for d in auto_L0 mil_L5 py1_L5 py3_L5; do cases="$cases $d|$P|solves/$d/best_output_string.txt $d-test|$P|solves/$d/test_output_string.txt"; done
 for d in logi_x2 py2_L2g chem_L1; do cases="$cases $d|$P|solves/$d/best_output_string.txt"; done
 j tests/golden/src/BlueprintDump.java tests/golden/blueprints.json.gz $cases
+# Plans: every job in the repository and the planner's own cases, one JVM each (three at a time; Pyanodon's take up to
+# a quarter of an hour each). PLANS=<pattern> limits them to job files matching it.
+mkdir -p tests/golden/plans
+{ jobs | grep -v jobs_invalid; ls tests/golden/jobs_plan/*.json; } | grep -E "${PLANS:-.}" |
+    xargs -P 3 -I{} sh -c 'f="{}"; n=$(echo "${f%.json}" | sed "s|/|__|g"); \
+        java --enable-native-access=ALL-UNNAMED -cp "build/install/factorio_optimizer_v2/lib/*" tests/golden/src/PlanDump.java "tests/golden/plans/$n.json.gz" "$f" >/dev/null'
 # The verification kit, as data for the Rust version.
 j tests/golden/src/VerifyKitDump.java crates/fo-core/resources/verify_kit.json

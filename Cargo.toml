@@ -15,7 +15,7 @@ indexmap = { version = "2", features = ["serde"] }
 flate2 = "1"
 base64 = "0.22"
 sha2 = "0.10"
-highs = "1"
+highs-sys = "1"
 serde_path_to_error = "0.1"
 
 [profile.release]

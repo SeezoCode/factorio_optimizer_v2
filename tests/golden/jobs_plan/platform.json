@@ -1,0 +1,3 @@
+{"targets": [{"name": "iron-gear-wheel", "amount": 2.0}], "machines": ["crusher", "electric-furnace", "assembling-machine-3"], "raw_resources": [],
+ "sources": [{"name": "metallic-asteroid-chunk", "edge": "west"}],
+ "forbidden_recipes": ["advanced-metallic-asteroid-crushing", "metallic-asteroid-reprocessing"]}

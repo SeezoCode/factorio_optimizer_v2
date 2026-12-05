@@ -1,0 +1,2 @@
+{"targets": [{"name": "chemical-science-pack", "amount": 1.0}], "machines": ["assembling-machine-3", "electric-furnace", "chemical-plant", "oil-refinery"],
+ "tuning": {"planner": {"margin": 0.05}}}
