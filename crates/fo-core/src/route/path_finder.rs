@@ -15,6 +15,7 @@ use crate::data::game_constants::{recycler_output_tiles, BeltTier, Flow, GameTab
 use crate::data::{game, game_name};
 use crate::geom::{Dir, GridDims, Kind, PlacedEntity, Rect, Tile};
 use crate::place::{orientable, port_candidates, Placement};
+use crate::power::heat_lattice_tiles;
 use crate::plan::{belt_drop_rate, best_inserter_rate, inserter_count, inserter_rate, Net, ProductionPlan, Role};
 use crate::route::access::{
     access_options, assign_direct_insertion, effective_terminals, AccessOption, DiLink, EffectiveTerminal,
@@ -4738,15 +4739,6 @@ impl<'a> PathFinder<'a> {
         }
         out
     }
-}
-
-/// Tiles of the heat lattice (`heat.lattice`): every pitch-th row of the box, none without heating.
-fn heat_lattice_tiles(config: &RunConfiguration, w: i32, h: i32) -> Vec<Tile> {
-    let Some(p) = config.heat.lattice else { return vec![] };
-    if config.heat.mode == "off" {
-        return vec![];
-    }
-    ((p - 1)..(h - 1)).step_by(p as usize).flat_map(|y| (0..w).map(move |x| Tile::new(x, y))).collect()
 }
 
 /// Routes [problem]: see [PathFinder].

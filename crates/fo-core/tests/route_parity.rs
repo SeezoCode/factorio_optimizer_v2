@@ -7,16 +7,17 @@
 //! ("spread N", endgame seed 100 + N) and its near misses ("near miss N", the endgame given more rounds, seed N). The
 //! Kotlin endgame had no time limit when the goldens were taken (TrialTrace.untimed), so neither has this one here.
 //!
-//! Not yet covered: trials with beacon spots (the router's obstacles keep the spots that serve the placed machines,
-//! which needs the beacon planner). Set FO_ROUTE_FILTER to a substring of the file names to run only those.
+//! Set FO_ROUTE_FILTER to a substring of the file names to run only those.
 
 mod common;
 
 use fo_core::config::{RunConfiguration, Tuning};
 use fo_core::data::load_root_data;
-use fo_core::geom::{CircuitCondition, Dir, Kind, PlacedEntity, Tile};
+use fo_core::geom::{CircuitCondition, Dir, Kind, PlacedEntity, Rect, Tile};
 use fo_core::place::{PlacedMachine, Placement};
-use fo_core::plan::{prepare, ProductionPlan};
+use fo_core::plan::{beacon_spec, prepare, ProductionPlan};
+use fo_core::power::{beacon_needs, pick_beacon_spots};
+use indexmap::IndexMap;
 use fo_core::route::{route, RouteProblem, RouteResult};
 use fo_core::validate::{OutputSpec, SourceSpec};
 use serde_json::Value;
@@ -291,8 +292,9 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
     let base = load_root_data(g["data"].as_str().unwrap()).expect("game data");
     let text = std::fs::read_to_string(common::root().join(g["file"].as_str().unwrap())).expect("job file");
     let config0 = RunConfiguration::parse(&text).expect("job");
-    let (_data, config) = prepare(&base, &config0);
+    let (data, config) = prepare(&base, &config0);
     let plan: ProductionPlan = serde_json::from_value(g["plan"].clone()).expect("plan");
+    let bspec = beacon_spec(&data, &config).expect("beacon").filter(|_| plan.machines.iter().any(|m| m.beacons > 0));
     let mut tuning = Tuning::defaults().with_overrides(config0.tuning.as_ref()).expect("tuning");
     // Aquilo: belts keep off the tiles around machines (as in the trial).
     if config.heat.mode != "off" {
@@ -335,13 +337,27 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
                 tally.skipped += 1;
                 continue;
             };
-            if !spots.is_empty() {
-                tally.skipped += 1;
-                continue;
-            }
             let p = current.as_ref().expect("a placement before the route");
+            // The beacon spots that serve the placed machines stay obstacles; the others are free for belts and pipes.
+            let mut obstacles = statics.clone();
+            if !spots.is_empty() {
+                let b = bspec.as_ref().expect("beacon spots without beacons");
+                let placed: IndexMap<usize, Tile> = p.machines.iter().map(|m| (m.id as usize, Tile::new(m.x, m.y))).collect();
+                let rects: Vec<Rect> = p
+                    .machines
+                    .iter()
+                    .map(|pm| {
+                        let m = &plan.machines[pm.id as usize];
+                        let r = pm.rot.ordinal() % 2 == 1;
+                        Rect::new(pm.x, pm.y, if r { m.h } else { m.w }, if r { m.w } else { m.h })
+                    })
+                    .collect();
+                for s in pick_beacon_spots(b, &beacon_needs(&plan, &placed), &rects, &spots) {
+                    obstacles.extend(Rect::new(s.x, s.y, b.size, b.size).tiles());
+                }
+            }
             let mut problem = RouteProblem::new(&plan, &config, rt, p);
-            problem.obstacles = statics.clone();
+            problem.obstacles = obstacles;
             problem.endgame_seed = endgame_seed;
             problem.untimed_endgame = true;
             let t0 = Instant::now();
