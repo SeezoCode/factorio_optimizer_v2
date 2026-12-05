@@ -5,7 +5,7 @@
 //! Game data loads set process-wide tables, so the cases run one after another in one test.
 
 mod common;
-use common::{golden, root};
+use common::{bless, blessing, golden, root, summary};
 use fo_core::data::load_root_data;
 use fo_core::emit::{decode_blueprint, encode_blueprint, to_blueprint, to_layout, Blueprint, BuildQuality};
 use fo_core::geom::{CircuitCondition, Layout};
@@ -46,10 +46,13 @@ fn dump(l: &Layout) -> Value {
 fn blueprints_read_and_write_as_in_kotlin() {
     std::env::set_current_dir(root()).expect("cd to the repository");
     let g = golden("blueprints.json.gz");
+    let mut blessed = g.clone();
     let cases = g["cases"].as_array().unwrap();
     assert!(cases.len() >= 12);
     let mut failures = Vec::new();
-    for case in cases {
+    // (Failures that blessing does not excuse.)
+    let mut hard: Vec<String> = Vec::new();
+    for (ci, case) in cases.iter().enumerate() {
         let name = case["name"].as_str().unwrap();
         load_root_data(case["data"].as_str().unwrap()).expect("game data");
         let file = case["file"].as_str().unwrap();
@@ -69,20 +72,29 @@ fn blueprints_read_and_write_as_in_kotlin() {
                 pipe_to_ground: "ht-pipes-to-ground".into(),
             };
         }
-        for d in diff(&case["layout"], &dump(&layout), 0.0, 10) {
+        let max = if blessing() { usize::MAX } else { 10 };
+        for d in diff(&case["layout"], &dump(&layout), 0.0, max) {
             failures.push(format!("{} layout: {}", name, d));
         }
         let ours = to_blueprint(&layout, &q);
         let ours_json: Value = serde_json::from_str(&ours.to_json()).unwrap();
-        for d in diff(&case["blueprint"], &ours_json, 0.0, 10) {
+        for d in diff(&case["blueprint"], &ours_json, 0.0, max) {
             failures.push(format!("{} blueprint: {}", name, d));
         }
+        blessed["cases"][ci]["layout"] = dump(&layout);
+        blessed["cases"][ci]["blueprint"] = ours_json;
         // Our own string round trip.
         let again = decode_blueprint(&encode_blueprint(&ours)).unwrap();
         if again != ours {
-            failures.push(format!("{}: the blueprint string does not read back the same", name));
+            hard.push(format!("{}: the blueprint string does not read back the same", name));
         }
         eprintln!("{}: {} entities", name, layout.entities.len());
+    }
+    assert!(hard.is_empty(), "{}", hard.join("\n"));
+    if blessing() {
+        eprintln!("blessing blueprints.json.gz; {} differences:\n{}", failures.len(), summary(&failures));
+        bless("blueprints.json.gz", &blessed);
+        return;
     }
     assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.join("\n"));
 }
