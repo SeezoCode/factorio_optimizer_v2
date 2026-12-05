@@ -51,6 +51,8 @@ crates/fo-core          the optimizer library: data, geom, config, emit, plan, v
 crates/fo-run           phases, run folder, manifests, event log, commands, job queue
 crates/fo               the `fo` binary: CLI and the browser UI's server (axum); ui/ assets embedded
 crates/flow-sim         the flow model (moved from tools/flow-sim), a library and its own binary
+crates/plan-sim         the plan-level tools of tools/plan-sim (simulators, margin, readings of a check run) and
+                        LpFileTest's LP-file solver, a library and the `plan-sim` binary
 ui/                     the browser UI (static files)
 tests/golden/           outputs of the Kotlin version for parity checks (kept after the Kotlin code is gone)
 ```
@@ -135,6 +137,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | server + UI | ui/Server.kt, resources/ui | crates/fo/src/server.rs (axum: runs, phases, files, events over SSE from a byte offset, commands, queue, jobs, validation, icons when the game's graphics are there) and ui/ (runs and phases with start/stop, live status with the block engine's controls, commands with their answers, the log, layouts with belts drawn as belts: tier rails, curves, undergrounds with hoods, splitters, and the planned items moving at belt speed on both lanes, through undergrounds). Tested headless: a factory run created, planned, split and searched from the page, steered (pause, resume, focus, skip, lanes, stop), stitch refused while blocks lacked layouts |
 | diagnostic tools | src/test/kotlin DiagTest, RecheckTest, BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest | crates/fo/src/tools.rs: `fo diag` (single trials of a job, a run's plan, a saved plan or one block of a factory run; why routing fails; each trial's layout in the run's diag/ for the UI instead of a PNG), `fo recheck` (saved block layouts validated again, also as the factory sees them, with cracking control), `fo sweep`, `fo fuzz` (random jobs; the same seed makes the same jobs, though not Kotlin's). TemplateDiagTest waits for templates. LpFileTest: plan-sim's lp-solve |
 | flow model from layout, sim phase | tools/flow-sim | |
+| plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
 | game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py | |
 | remove Kotlin + Python | | |
 
@@ -193,6 +196,38 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   direct port but still counted it as a corridor link without an end, and failed the stitch ("a block port is
   missing"): every floorplan of a merged block on the edge failed so, and any floorplan putting such a block on the
   edge. No golden has such a stitch.
+- plan-sim (from the Python tools): margin's programs are solved with HiGHS (LpFileTest: GLOP). The caps came out as
+  GLOP's (to 1e-6) on the py-science-pack-1 (with and without keep=1) and automation plans; on chemical-science-pack_m2
+  (487 recipes) the second stage's objective is the same (73.20059901198687 against 73.20059901198684) at another
+  vertex: 2 recipes differ (GLOP leaves one off, HiGHS runs it at 0.10 of its plan), 441 machines against 440.
+  margin.sh's loop is one command; it stops with an error when the first stage does not end OPTIMAL (margin.py's
+  collect asserted that). The programs and solutions are still written beside the caps, the solutions in
+  LpFileTest's format.
+- plan-sim: sets the scripts walked in Python's hash order (what a machine lacks or holds in waits, the seeds and a
+  machine's waits in sim's trace, the recipe graph in structure) are walked in sorted order, so a report is the same on
+  every run (Python's string order changed from run to run). The random numbers (noise, order, outage) are still
+  Python's MT19937 seeded as the scripts seeded it, so a seed gives the numbers it gave there.
+- plan-sim: an unknown option, or an argument without `=`, is an error naming it (the scripts took any key and ignored
+  it). A product or ingredient planned at rate 0 never limits a machine (the scripts stopped with
+  ZeroDivisionError). dt must be above 0 and at most an hour. Planner goldens (`{"plan": ...}`) and gzipped files are
+  read as plans.
+
+## Python tool bugs fixed in the port (plan-sim)
+
+- sim.py printed "target by hour, %% of plan" (a plain print, not a format): now "%".
+- sim.py cut "target by hour" every 720 steps, an hour only at dt=5: now every hour at any dt.
+- sim2.py's outage took its share of all machines but drew them from those planned to run, and failed ("Sample larger
+  than population") when some were planned at zero and the share was high: now a share of those that run.
+- waits.py stopped with KeyError when a root of the waits was a machine whose usual state was none of work, off, full,
+  short (solves/py1_c1: `disabled_by_control_behavior`, the circuit-metered machines of `--circuit` checks): such a root
+  is now "usually <state>", and `disabled_by_control_behavior` counts as off (switched off by the meter, as
+  `disabled_by_script` is).
+- waits.py summed the plan's crafts under each recipe's base name (without `@quality`, `#tag`) but looked them up
+  under the report's full name: now both by base name.
+- waits.py printed the machines followed twice ("6 machines, 6 of them in waits that end at 1 roots"): now "6
+  machines; their waits end at 1 roots".
+- balance.py divided by zero for a plan that makes or uses no item: now 0%.
+- margin.py named the second program by replacing every ".json" in the path: now only the last.
 
 ## Kotlin bugs fixed (were kept for parity until the user dropped exact parity, 2026-12-05 21:40 UTC)
 
@@ -277,3 +312,10 @@ checked for what it should do instead).
 - 2026-12-05 21:45 UTC: the Kotlin diagnostic tests are `fo` subcommands (diag, recheck, sweep, fuzz; crates/fo
   tools.rs); fo-run has `phases::setting_of` and `phases::blocks::split_and_plans_in` for use outside a phase. A first
   three-minute fuzz (55 jobs: 50 ok, 2 ok after a retry, 2 without a plan, 1 invalid) found the loop gate bug above.
+- 2026-12-05 22:05 UTC: plan-level tools (crates/plan-sim, `plan-sim` binary): sim.py, sim2.py, margin.py with
+  margin.sh's loop, structure.py, balance.py, waits.py, and LpFileTest.kt's solver (`plan-sim lp-solve`, HiGHS through
+  `plan::solver`). The Python files stay. The user dropped exact parity with the scripts midway: the port keeps
+  Python's MT19937 and float formatting (already written), walks sets in sorted order, and is tested by behaviour
+  (Status above). The simulators return their results (per machine rate and state, a ledger per item) besides
+  printing. Bugs of the scripts fixed (list above). Fixture: solves/py1_c1's plan and check report, gzipped, in
+  tests/golden/plan_sim/py1_c1.
