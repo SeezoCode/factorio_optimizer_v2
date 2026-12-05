@@ -2121,3 +2121,8 @@ open). Context and the help levels: [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md).
   cell's planned share of speed scaled to match, as a 15% planner margin would give): seeds 1, 2 **32.7%, 30.6%** (the
   same set at 1.0x: 32.3%); 13-16 crafts an hour of 24.5, dead at hour 8 either way. Not capacity: a re-plan with
   more margin (all layouts are at 2%) would not lift py3. It stays at L5.
+- **py2_g13b PASS: Py science 2 at L1c, the fair set** (2026-12-05 02:46 UTC): 2 h warm-up + 10 h measured, 100.0% of plan
+  at the port, 12 pack crafts in the last 3 hours of 12.2 planned (crafts by game hour 1.2-10.8: 4, 14, 21, 27, 33,
+  40, 47, 55, 60); loop starters and the carrier kit in the first 2 h only; py2_g13a's set + loop_hold_s 900 +
+  loop_out_cap 1.5 while short. The model gave this set 3 of 6 seeds; the game passed. Py science 2's fairest pass:
+  **L1c** (no longer qualified by the warm-up).
