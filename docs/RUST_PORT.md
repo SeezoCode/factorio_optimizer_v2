@@ -88,15 +88,19 @@ Nothing is ported until it matches. Levels:
 3. **Equivalent**: planner (HiGHS instead of OR-Tools GLOP/SCIP; an LP's optimum need not be unique: compare objective,
    machine counts and validity), searches and factories (same success rate and sizes within noise on the benchmark jobs).
 
-Golden outputs come from the Kotlin build (`build/install/factorio_optimizer_v2`, Java 21 here) and live in
-`tests/golden/`. The Kotlin tests (src/test/kotlin) are ported as Rust tests.
+Golden outputs come from the Kotlin build (`build/install/factorio_optimizer_v2`, JDK 25 here: `apt-get install
+openjdk-25-jdk-headless`, then `./gradlew installDist`) and live in `tests/golden/`; `tests/golden/make.sh` regenerates
+them with the Java programs in `tests/golden/src/` (run from the repository root). The Kotlin tests (src/test/kotlin) are ported as Rust tests.
 
 ## Status
 
 | Part | Kotlin | State |
 |---|---|---|
-| workspace, this file | | started 2026-12-05 |
-| data, geom, config, emit | data/ geom/ config/ emit/ | |
+| workspace, this file | | done |
+| data, geom | data/ geom/ | exact: 3 game data files (tests/data_parity.rs) |
+| config | config/ | exact: 104 job files + 32 edge cases, tuning, overrides (tests/config_parity.rs) |
+| emit: codec, blueprints | emit/Encode.kt, Blueprint.kt | exact: 15 blueprints up to 58k entities, every feature (tests/blueprint_parity.rs) |
+| emit: verify kit | emit/VerifyKit.kt | exact: 28 cases + t1-hand, as data (resources/verify_kit.json) |
 | plan | plan/ | |
 | validate | validate/ | |
 | route | route/ | |
@@ -112,8 +116,20 @@ Golden outputs come from the Kotlin build (`build/install/factorio_optimizer_v2`
 
 ## Known differences from the Kotlin version
 
-(none yet)
+- JSON reader errors (unknown key, wrong type, missing field) have serde's wording, with the place in the file
+  ("at route.pmult: unknown field ..."); the checks after reading (validate) have the Kotlin messages word for word.
+- kotlinx read a number in quotes ("1") as a number; serde does not. No job in the repository does this.
+- Fluids split by temperature are added to the fluid map in name order (Kotlin: hash order). Lookups are unaffected.
+- The verification kit is data (resources/verify_kit.json, written from the Kotlin cases) instead of code.
+- Blueprints: zlib output may differ byte for byte (another deflate implementation); the decoded JSON is the same.
+
+## Kotlin bugs kept for parity (fix after sign-off)
+
+- Reading a blueprint, a machine's seed requests (inventory 2) are read as modules too (emit/blueprint.rs to_layout).
 
 ## Log
 
 - 2026-12-05 14:40 UTC: `kotlin-legacy` branch pushed; plan agreed with the user; this file started.
+- 2026-12-05 15:00 UTC: data, geom (exact on base, Krastorio 2, Pyanodon), layouts.
+- 2026-12-05 15:10 UTC: jobs and tuning (exact on every job file).
+- 2026-12-05 15:25 UTC: blueprints and the verification kit (exact).

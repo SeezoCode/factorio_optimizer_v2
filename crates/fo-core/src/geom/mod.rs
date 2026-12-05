@@ -1,5 +1,6 @@
 //! Geometry and layouts (port of src/main/kotlin/geom).
 
+#[allow(clippy::module_inception)]
 pub mod geom;
 pub mod layout;
 

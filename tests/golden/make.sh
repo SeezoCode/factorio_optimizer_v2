@@ -16,3 +16,11 @@ jobs() {
     ls tests/golden/jobs_invalid/*.json
 }
 j tests/golden/src/ConfigDump.java tests/golden/config.json.gz $(jobs)
+# Blueprints: a hand-made one with every feature (base game), and factories from solves/ (Pyanodon).
+P=data/pyanodon.json
+cases="features|recipes.json|tests/golden/blueprints/features.json"
+for d in auto_L0 mil_L5 py1_L5 py3_L5; do cases="$cases $d|$P|solves/$d/best_output_string.txt $d-test|$P|solves/$d/test_output_string.txt"; done
+for d in logi_x2 py2_L2g chem_L1; do cases="$cases $d|$P|solves/$d/best_output_string.txt"; done
+j tests/golden/src/BlueprintDump.java tests/golden/blueprints.json.gz $cases
+# The verification kit, as data for the Rust version.
+j tests/golden/src/VerifyKitDump.java crates/fo-core/resources/verify_kit.json

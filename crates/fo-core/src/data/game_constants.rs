@@ -34,6 +34,7 @@ pub const MARKER_TILES: [&str; 7] = [
 ];
 
 /// major << 48 | minor << 32 | patch << 16 | build. 2.0.10.1 is the example in \[W2\]; newer games migrate it.
+#[allow(clippy::identity_op)]
 pub const BLUEPRINT_VERSION: i64 = (2i64 << 48) | (0i64 << 32) | (10i64 << 16) | 1i64;
 
 /// Copper wire connector id for poles in the 2.0 "wires" tuple [a, 5, b, 5]. \[W2\]
@@ -556,7 +557,7 @@ pub fn place_connection(c: &FluidConnection, w: i32, h: i32, rot: i32, mirror: b
     if mirror {
         x = -x;
     }
-    for _ in 0..((rot % 4) + 4) % 4 {
+    for _ in 0..rot.rem_euclid(4) {
         let nx = -y;
         y = x;
         x = nx;
@@ -570,7 +571,7 @@ pub fn place_side(c: &FluidConnection, rot: i32, mirror: bool) -> Dir {
     if mirror && d.axis() == 0 {
         d = d.opposite();
     }
-    for _ in 0..((rot % 4) + 4) % 4 {
+    for _ in 0..rot.rem_euclid(4) {
         d = d.cw();
     }
     d
@@ -786,7 +787,7 @@ impl GameTables {
                 if let Some(default) = data.fluids.get(&p.name).and_then(|f| f.default_temperature) {
                     let set = made_at.entry(p.name.clone()).or_default();
                     let v = p.temperature.unwrap_or(default);
-                    if !set.iter().any(|&x| x == v) {
+                    if !set.contains(&v) {
                         set.push(v);
                     }
                 }
@@ -894,7 +895,7 @@ impl GameTables {
         for e in voids {
             let cats = e.crafting_categories().unwrap_or(&[]);
             for r in &void_recipes {
-                if cats.iter().any(|c| *c == r.category) {
+                if cats.contains(&r.category) {
                     t.fluid_voids
                         .entry(r.ingredients[0].name.clone())
                         .or_insert((e.name().to_string(), r.name.clone()));
