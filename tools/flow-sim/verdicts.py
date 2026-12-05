@@ -33,7 +33,7 @@ for run in runs:
     pf = f"solves/{run}/flow_sim_replay_programs.txt"
     if os.path.exists(pf):
         progs = open(pf).read().strip()
-    args = ["tools/flow-sim/target/release/flow-sim", model, "--hours", f"{hours:.3f}", "--quiet", "--report", os.path.join(scratch, f"verdict_{run}.json")]
+    args = ["target/release/flow-sim", model, "--hours", f"{hours:.3f}", "--quiet", "--report", os.path.join(scratch, f"verdict_{run}.json")]
     if progs and os.path.exists(os.path.join(progs, "flow.lua")):
         args += ["--programs", progs]
     r = subprocess.run(args, capture_output=True, text=True)

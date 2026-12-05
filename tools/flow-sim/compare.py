@@ -16,7 +16,7 @@ if '--hours' in sys.argv:
 if '--programs' in sys.argv:
     extra += ['--programs', sys.argv[sys.argv.index('--programs') + 1]]
 rep = f"solves/{run}/flow_sim_report.json"
-r = subprocess.run(['tools/flow-sim/target/release/flow-sim', model, '--report', rep, '--quiet'] + extra, capture_output=True, text=True)
+r = subprocess.run(['target/release/flow-sim', model, '--report', rep, '--quiet'] + extra, capture_output=True, text=True)
 print(r.stdout.strip())
 if r.returncode != 0:
     print(r.stderr[-2000:]); sys.exit(1)

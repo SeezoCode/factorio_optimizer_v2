@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fo-core", "crates/fo-run", "crates/fo", "crates/plan-sim", "crates/fo-check"]
+members = ["crates/fo-core", "crates/fo-run", "crates/fo", "crates/plan-sim", "crates/fo-check", "crates/flow-sim"]
 
 [workspace.package]
 edition = "2021"

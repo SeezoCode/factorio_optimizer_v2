@@ -24,7 +24,7 @@ def parse(lines):
     return out
 G = parse(open(gfile).read().splitlines())
 rep = os.path.join(os.environ.get("FLOW_SIM_SCRATCH", "/tmp"), f"mseries_{run}.json")
-subprocess.run(["tools/flow-sim/target/release/flow-sim", model, "--hours", "0.03", "--mseries", "30", "--quiet", "--report", rep], capture_output=True)
+subprocess.run(["target/release/flow-sim", model, "--hours", "0.03", "--mseries", "30", "--quiet", "--report", rep], capture_output=True)
 S = parse(json.load(open(rep))["mseries"])
 st = {t: d for t, d in S}
 def first_on(series, u):

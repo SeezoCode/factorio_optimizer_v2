@@ -124,7 +124,8 @@ fn json_to_lua(lua: &Lua, v: &Value) -> mlua::Result<LV> {
         }
         Value::Object(o) => {
             let t = lua.create_table()?;
-            for (k, x) in o.iter() {
+            // (in sorted key order: the order entries go into a Lua table is the order `pairs` may visit them in)
+            for (k, x) in crate::json::sorted(o) {
                 // (a key that is a number came out of a Lua array with holes)
                 if let Ok(i) = k.parse::<i64>() {
                     t.raw_set(i, json_to_lua(lua, x)?)?;

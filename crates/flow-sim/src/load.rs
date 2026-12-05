@@ -77,11 +77,17 @@ fn inv(sg: &mut Signals, v: Option<&Value>) -> Inv {
     out
 }
 
-pub fn load(path: &str, lua_dir: &str) -> World {
-    let text = std::fs::read_to_string(path).expect("read the model");
-    let m: Value = serde_json::from_str(&text).expect("parse the model");
+/// The World of the model file at [path] (plain or gzipped JSON).
+pub fn load(path: &str) -> World {
+    let m = crate::json::read_file(std::path::Path::new(path)).expect("read the model");
+    load_value(&m)
+}
+
+/// The World of a model document. Its objects must be in sorted key order ([crate::json::canonical]): the order in
+/// which keys are met numbers the signals and fills the maps.
+pub fn load_value(m: &Value) -> World {
     let mut w = World::default();
-    w.tick0 = f(&m, "tick") as u64;
+    w.tick0 = f(m, "tick") as u64;
     w.tick = w.tick0;
     w.params = m.get("params").cloned().unwrap_or(Value::Null);
     let sg = &mut w.sig;
@@ -864,8 +870,8 @@ pub fn load(path: &str, lua_dir: &str) -> World {
             }
         }
     }
-    w.t0 = f(&m, "t0") as u64;
-    w.warm_end = w.t0 + f(&m, "warmup") as u64;
+    w.t0 = f(m, "t0") as u64;
+    w.warm_end = w.t0 + f(m, "warmup") as u64;
     w.seed_stop = (fo(&w.params, "seed_stop").unwrap_or(0.0) * 60.0) as u64;
     // (the check's seed_through: starters while measuring too; with no seed_stop, all along)
     if w.params.get("seed_through").and_then(|v| v.as_bool()) == Some(true) {
@@ -875,7 +881,6 @@ pub fn load(path: &str, lua_dir: &str) -> World {
         }
     }
     let _ = HashSet::<u64>::default();
-    let _ = lua_dir;
     w
 }
 
