@@ -93,13 +93,15 @@ def runs_for(layout):
         full = re.search(r"running ([\d.]+) s warm-up \+ ([\d.]+) s measuring", txt)
         if full and re.search(r"^(PASS|FAIL)", txt, re.M):
             hours = (float(full.group(1)) + float(full.group(2))) / 3600  # a checked run: its whole length
+        # (A warm-up of 2 h or less is the fair set's; py2_g13a passed L1c on 3 h before py2_g13b on 2 h.)
+        fair = not full or float(full.group(1)) <= 7200
         rate = re.search(r"total " + re.escape(layout.rsplit("_", 1)[0]) + r"\s+([\d.]+)\s+planned\s+([\d.]+)\s+([\d.]+)%", txt)
         r = {"run": d, "verdict": verdict, "hours": round(hours, 1), "pct": float(rate.group(3)) if rate else None,
-             "checked": bool(re.search(r"^(PASS|FAIL)", txt, re.M))}
+             "checked": bool(re.search(r"^(PASS|FAIL)", txt, re.M)), "fair": fair}
         prev = out.get(lvl)
-        # a level's shown run: a pass beats a running run beats a fail; within those, the longest
+        # a level's shown run: a pass beats a running run beats a fail; within those, the fair warm-up, then the longest
         rank = {"pass": 2, "running": 1, "fail": 0}
-        if prev is None or (rank[r["verdict"]], r["hours"]) > (rank[prev["verdict"]], prev["hours"]):
+        if prev is None or (rank[r["verdict"]], r["fair"], r["hours"]) > (rank[prev["verdict"]], prev.get("fair", True), prev["hours"]):
             out[lvl] = r
     return out
 
@@ -152,7 +154,7 @@ def main():
         for L in row["layouts"]:
             for lvl, r in L["runs"].items():
                 r = dict(r, layout=L["layout"], kind=L["kind"])
-                if lvl not in best or (rank[r["verdict"]], r["hours"]) > (rank[best[lvl]["verdict"]], best[lvl]["hours"]):
+                if lvl not in best or (rank[r["verdict"]], r.get("fair", True), r["hours"]) > (rank[best[lvl]["verdict"]], best[lvl].get("fair", True), best[lvl]["hours"]):
                     best[lvl] = r
         row["runs"] = best
         status.append(row)
