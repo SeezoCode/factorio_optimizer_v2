@@ -1,4 +1,5 @@
-//! The emit phase: the run's outputs in emit/, from the best result (the stitched factory, or a single box's search):
+//! The emit phase: the run's outputs in emit/, from the best result (the stitched factory or, when smaller, the merged
+//! one; or a single box's search):
 //! the blueprint strings, the test copy, ports.json, blocks.json, the factory's notes and its layout view. The levels
 //! (L0..L5) and the test copy for the in-game check are made here too once that part is in (docs/RUST_PORT.md).
 
@@ -18,8 +19,30 @@ const FILES: [&str; 8] = [
     "layout.json",
 ];
 
+/// A result's size and whether it is valid (none: no result there).
+fn result_of(ctx: &Ctx, p: Phase) -> Option<(i64, i64, bool)> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(ctx.run.dir(p).join("result/layout.json")).ok()?).ok()?;
+    let valid = v["errors"].as_array().is_none_or(|e| e.is_empty());
+    Some((v["w"].as_i64()?, v["h"].as_i64()?, valid))
+}
+
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
-    let src_phase = if ctx.run.blocks_run()? { Phase::Stitch } else { Phase::Search };
+    let src_phase = if !ctx.run.blocks_run()? {
+        Phase::Search
+    } else {
+        match (result_of(ctx, Phase::Stitch), result_of(ctx, Phase::Merge)) {
+            (Some((sw, sh, true)), Some((mw, mh, true))) => {
+                ctx.say(&format!("stitched {sw} x {sh}, merged {mw} x {mh}"));
+                if mw * mh < sw * sh {
+                    Phase::Merge
+                } else {
+                    Phase::Stitch
+                }
+            }
+            (s, Some((_, _, true))) if s.is_none_or(|s| !s.2) => Phase::Merge,
+            _ => Phase::Stitch,
+        }
+    };
     let src = ctx.run.dir(src_phase).join("result");
     if !src.join("best_output_string.txt").is_file() {
         bail!("no result to emit: the {src_phase} phase has no valid layout yet");

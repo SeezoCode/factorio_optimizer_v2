@@ -2,9 +2,12 @@
 //! commands sent to it answered, and record how it ended (manifest.json, the event log). A phase that panics or fails
 //! is recorded as failed with the reason; a stopped one keeps what it had (blocks found, the best factory so far).
 
+pub mod block_search;
 pub mod blocks;
 pub mod emit;
+pub mod merge;
 pub mod plan;
+pub mod reshape;
 pub mod search;
 pub mod split;
 pub mod stitch;
@@ -171,7 +174,9 @@ pub fn run_phase(run: &RunDir, phase: Phase, opts: PhaseOptions) -> Result<Outco
         Phase::Plan => plan::run(&ctx),
         Phase::Split => split::run(&ctx),
         Phase::Blocks => blocks::run(&ctx),
+        Phase::Reshape => reshape::run(&ctx),
         Phase::Stitch => stitch::run(&ctx),
+        Phase::Merge => merge::run(&ctx),
         Phase::Search => search::run(&ctx),
         Phase::Emit => emit::run(&ctx),
         Phase::Sim | Phase::Check => Err(anyhow!("the {phase} phase is not there yet")),

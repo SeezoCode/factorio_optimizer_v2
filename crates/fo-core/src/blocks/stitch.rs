@@ -396,6 +396,10 @@ pub fn stitch_route(
     let mut shared_starts: Vec<Vec<usize>> = vec![];
     // Edge links whose port did not end up on its edge: they run through the corridors to it.
     let mut detoured: HashSet<usize> = HashSet::new();
+    // Links whose port, as the block lies, already faces out of the factory on a side the job allows: they leave or
+    // enter there, not through the corridors (a block a routed link was meant for that the floorplan put on the edge,
+    // or a merged block).
+    let mut direct: HashSet<usize> = HashSet::new();
     let mut sources: Vec<SourceSpec> = vec![];
     let mut outputs: Vec<OutputSpec> = vec![];
     // (On the ring, or on the box's own edge row: fluid ports start with a pipe-to-ground there.)
@@ -467,6 +471,7 @@ pub fn stitch_route(
             // leaves there (its corridor would start outside the factory).
             if group.len() == 1 && l.to == EDGE && !l.hub() && !in_bounds(t + d) && edge_allowed(&l.item, true, d) {
                 outputs.push(OutputSpec { tile: t, port: -1, ..o.clone() });
+                direct.insert(l.id);
                 continue;
             }
             // Links sharing the port all start there (one belt, branching in the corridors).
@@ -506,6 +511,7 @@ pub fn stitch_route(
             let out = side(l.to_side, b).unwrap_or_else(|| side_of(s.tile, r.w, r.h));
             if l.from == EDGE && !l.hub() && !in_bounds(t + out) && edge_allowed(&l.item, false, out) {
                 sources.push(SourceSpec { tile: t, port: -1, ..s.clone() });
+                direct.insert(l.id);
                 continue;
             }
             ends.insert(l.id as i32, (t + out, out.opposite()));
@@ -514,7 +520,7 @@ pub fn stitch_route(
     let corridor_links: Vec<&Link> = split
         .links
         .iter()
-        .filter(|l| (l.through_corridor() || detoured.contains(&l.id)) && !l.local && !l.bot)
+        .filter(|l| (l.through_corridor() || detoured.contains(&l.id)) && !l.local && !l.bot && !direct.contains(&l.id))
         .collect();
     let has = |m: &JMap<i32, (Tile, Dir)>, id: usize| m.contains_key(&(id as i32));
     let missing: Vec<&&Link> = corridor_links

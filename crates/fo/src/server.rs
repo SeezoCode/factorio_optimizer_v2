@@ -161,7 +161,7 @@ async fn page_css() -> Response {
 fn run_summary(run: &RunDir) -> Value {
     let states = run.states().unwrap_or_default();
     let blocks = run.blocks_run().unwrap_or(false);
-    let best = [Phase::Emit, Phase::Stitch, Phase::Search]
+    let best = [Phase::Emit, Phase::Merge, Phase::Stitch, Phase::Search]
         .iter()
         .filter_map(|p| {
             let f = run.dir(*p).join("result").join("layout.json");
@@ -236,11 +236,17 @@ async fn api_new_run(State(app): State<App>, Json(b): Json<NewRun>) -> ApiResult
     let name = b.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("{stem} {}", stamp()));
     let name = name.replace(['/', '\\'], "-");
     let run = RunDir::create(&app.runs, &name, &text, b.tuning.as_deref())?;
-    // "auto": every phase up to the search (and its emit) for a one-box job; up to the block search for a factory,
-    // whose stitch is started by hand.
+    // "auto": every phase up to the search (and its emit) for a one-box job; up to the block search (and the reshape,
+    // if the job has one) for a factory, whose stitch is started by hand.
     let start: Vec<Phase> = if b.start.iter().any(|s| s == "auto") {
         let phases = run.phases()?;
-        let last = if run.blocks_run()? { Phase::Blocks } else { Phase::Emit };
+        let last = if !run.blocks_run()? {
+            Phase::Emit
+        } else if phases.contains(&Phase::Reshape) {
+            Phase::Reshape
+        } else {
+            Phase::Blocks
+        };
         let n = phases.iter().position(|p| *p == last).map_or(phases.len(), |i| i + 1);
         phases[..n].to_vec()
     } else {
@@ -292,11 +298,28 @@ async fn api_run(State(app): State<App>, UrlPath(name): UrlPath<String>) -> ApiR
         // Every layout there is to show, with when it last changed.
         let mut layouts = vec![];
         let mut rels: Vec<String> =
-            ["emit/layout.json", "stitch/result/layout.json", "stitch/last/layout.json", "search/result/layout.json"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect();
+            [
+                "emit/layout.json",
+                "merge/result/layout.json",
+                "stitch/result/layout.json",
+                "stitch/last/layout.json",
+                "search/result/layout.json",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         rels.extend((1..=blocks.len()).map(|b| format!("blocks/block_{b}/result/layout.json")));
+        rels.extend((1..=blocks.len()).map(|b| format!("reshape/block_{b}/result/layout.json")));
+        // Merged blocks as searched (merge/<n>_blocks_<a>_<b>/result).
+        if let Ok(es) = std::fs::read_dir(run.dir(Phase::Merge)) {
+            let mut ds: Vec<String> = es
+                .flatten()
+                .filter(|e| e.path().join("result/layout.json").is_file())
+                .map(|e| format!("merge/{}/result/layout.json", e.file_name().to_string_lossy()))
+                .collect();
+            ds.sort();
+            rels.extend(ds);
+        }
         for rel in rels {
             let modified = std::fs::metadata(run.root.join(&rel))
                 .and_then(|m| m.modified())

@@ -66,6 +66,9 @@ fn hard_limit(run: &RunDir, phase: Phase, opts: &PhaseOptions) -> f64 {
         Phase::Stitch => {
             opts.limit_s.or(blocks.as_ref().and_then(|b| b.compact_s)).unwrap_or(f64::max(30.0, budget * 0.3)) + 1200.0
         }
+        Phase::Reshape => opts.limit_s.unwrap_or(budget * blocks.as_ref().map_or(0.1, |b| b.repack_share)) + 300.0,
+        // (The merged factory's full compaction comes after the merges.)
+        Phase::Merge => opts.limit_s.unwrap_or(budget * blocks.as_ref().map_or(0.3, |b| b.merge_share)) + 1500.0,
         Phase::Search => opts.limit_s.unwrap_or(budget) + 300.0,
         Phase::Emit => 600.0,
         Phase::Sim => 1800.0,

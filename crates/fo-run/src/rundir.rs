@@ -36,8 +36,14 @@ pub enum Phase {
     Split,
     /// A factory of blocks: every block searched, in turns (the block engine).
     Blocks,
+    /// A factory of blocks (blocks.repack): blocks far from the shape a floorplan of their real areas asks for, searched
+    /// again at it; the stitch then picks among every shape a block has.
+    Reshape,
     /// A factory of blocks: floorplan the blocks' layouts and route between them (on command only).
     Stitch,
+    /// A factory of blocks (blocks.merge): neighbouring blocks of the stitched factory made one and searched again from
+    /// their placements; kept when the factory gets smaller.
+    Merge,
     /// A job that fits one box: its search.
     Search,
     /// The run's outputs from the best result: blueprint strings, test copy, ports, notes.
@@ -49,15 +55,27 @@ pub enum Phase {
 }
 
 impl Phase {
-    pub const ALL: [Phase; 8] =
-        [Phase::Plan, Phase::Split, Phase::Blocks, Phase::Stitch, Phase::Search, Phase::Emit, Phase::Sim, Phase::Check];
+    pub const ALL: [Phase; 10] = [
+        Phase::Plan,
+        Phase::Split,
+        Phase::Blocks,
+        Phase::Reshape,
+        Phase::Stitch,
+        Phase::Merge,
+        Phase::Search,
+        Phase::Emit,
+        Phase::Sim,
+        Phase::Check,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Phase::Plan => "plan",
             Phase::Split => "split",
             Phase::Blocks => "blocks",
+            Phase::Reshape => "reshape",
             Phase::Stitch => "stitch",
+            Phase::Merge => "merge",
             Phase::Search => "search",
             Phase::Emit => "emit",
             Phase::Sim => "sim",
@@ -114,7 +132,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn hash_file(p: &Path) -> Option<String> {
+pub fn hash_file(p: &Path) -> Option<String> {
     std::fs::read(p).ok().map(|b| sha256_hex(&b))
 }
 
@@ -231,10 +249,21 @@ impl RunDir {
         }
     }
 
-    /// The phases of this run, in order.
+    /// The phases of this run, in order (reshape and merge only where the job's blocks section turns them on).
     pub fn phases(&self) -> Result<Vec<Phase>> {
         Ok(if self.blocks_run()? {
-            vec![Phase::Plan, Phase::Split, Phase::Blocks, Phase::Stitch, Phase::Emit, Phase::Sim, Phase::Check]
+            let config = self.config()?;
+            let (repack, merge) = config.blocks.as_ref().map_or((false, false), |b| (b.repack, b.merge));
+            let mut v = vec![Phase::Plan, Phase::Split, Phase::Blocks];
+            if repack {
+                v.push(Phase::Reshape);
+            }
+            v.push(Phase::Stitch);
+            if merge {
+                v.push(Phase::Merge);
+            }
+            v.extend([Phase::Emit, Phase::Sim, Phase::Check]);
+            v
         } else {
             vec![Phase::Plan, Phase::Search, Phase::Emit, Phase::Sim, Phase::Check]
         })
@@ -284,13 +313,35 @@ impl RunDir {
                 m.insert("job".into(), Some(section(&["search", "box"])));
                 m.insert("tuning".into(), tuning);
             }
-            Phase::Stitch => {
+            Phase::Reshape => {
                 m.insert("split".into(), hash_file(&self.dir(Phase::Split).join("split.json")));
                 m.insert("blocks".into(), self.blocks_hash());
             }
+            Phase::Stitch => {
+                m.insert("split".into(), hash_file(&self.dir(Phase::Split).join("split.json")));
+                m.insert("blocks".into(), self.blocks_hash());
+                // Reshaped layouts, once there are some (the stitch does not wait for them).
+                if let Some(h) = self.reshape_hash() {
+                    m.insert("reshape".into(), Some(h));
+                }
+            }
+            Phase::Merge => {
+                m.insert("stitch".into(), hash_file(&self.dir(Phase::Stitch).join("best.json")));
+                m.insert("blocks".into(), self.blocks_hash());
+                if let Some(h) = self.reshape_hash() {
+                    m.insert("reshape".into(), Some(h));
+                }
+            }
             Phase::Emit => {
-                let src = if self.blocks_run()? { Phase::Stitch } else { Phase::Search };
-                m.insert(src.name().into(), hash_file(&self.dir(src).join("result/layout.json")));
+                if self.blocks_run()? {
+                    m.insert("stitch".into(), hash_file(&self.dir(Phase::Stitch).join("result/layout.json")));
+                    // A merged factory, once there is one: emit takes the smaller valid one.
+                    if let Some(h) = hash_file(&self.dir(Phase::Merge).join("result/layout.json")) {
+                        m.insert("merge".into(), Some(h));
+                    }
+                } else {
+                    m.insert("search".into(), hash_file(&self.dir(Phase::Search).join("result/layout.json")));
+                }
             }
             Phase::Sim | Phase::Check => {
                 m.insert("emit".into(), hash_file(&self.dir(Phase::Emit).join("best_output_string.txt")));
@@ -305,6 +356,25 @@ impl RunDir {
         let mut all = vec![];
         for b in 1.. {
             let Ok(bytes) = std::fs::read(d.join(format!("block_{b}.json"))) else { break };
+            all.extend(sha256_hex(&bytes).into_bytes());
+        }
+        (!all.is_empty()).then(|| sha256_hex(&all))
+    }
+
+    /// One hash over the reshaped layouts (reshape/block_<n>.json; none: there are none).
+    pub fn reshape_hash(&self) -> Option<String> {
+        let d = self.dir(Phase::Reshape);
+        let mut names: Vec<String> = std::fs::read_dir(&d)
+            .ok()?
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("block_") && n.ends_with(".json"))
+            .collect();
+        names.sort();
+        let mut all = vec![];
+        for n in &names {
+            let bytes = std::fs::read(d.join(n)).ok()?;
+            all.extend(n.as_bytes());
             all.extend(sha256_hex(&bytes).into_bytes());
         }
         (!all.is_empty()).then(|| sha256_hex(&all))

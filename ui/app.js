@@ -189,13 +189,15 @@ const PHASE_HELP = {
   plan: "Works out the machines and the flows between them (the production plan).",
   split: "Splits the plan into blocks, each laid out by itself.",
   blocks: "Searches a layout for every block; runs until its time is up or it is stopped.",
+  reshape: "Searches the blocks far from the shape a floorplan of their real areas asks for again at that shape; the stitch then picks among every shape.",
   stitch: "Puts the blocks' layouts together into the factory, on command only; may run beside the block search and steers it.",
+  merge: "Makes neighbouring blocks of the stitched factory one block, searched again from where they lie; kept when the factory gets smaller.",
   search: "Searches a layout for the whole job in one box.",
   emit: "Writes the result: the blueprint string and the files to check.",
   sim: "Runs the factory in the flow model.",
   check: "Builds the factory in the game and checks it.",
 };
-const LIMITED = new Set(["blocks", "stitch", "search"]);
+const LIMITED = new Set(["blocks", "reshape", "stitch", "merge", "search"]);
 
 function renderPhases() {
   const d = S.detail;
@@ -247,14 +249,19 @@ function openPhaseOpts(phase) {
   $("#optPhase").textContent = phase;
   const limited = LIMITED.has(phase);
   $("#optLimit").closest("label").hidden = !limited;
-  $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search");
+  $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search" || phase === "merge");
   $("#optThreads").closest("label").hidden = !limited;
   $("#optFresh").closest("label").hidden = !limited;
   $("#optLimit").value = "";
   $("#optUntil").checked = false;
   $("#optThreads").value = "";
   $("#optFresh").checked = false;
-  msg($("#optMsg"), phase === "stitch" ? "Stitches the blocks' layouts as they are now." : "");
+  const notes = {
+    stitch: "Stitches the blocks' layouts as they are now.",
+    merge: "Continues from the merges kept before, unless started fresh or the stitch has a new best.",
+    reshape: "Refines what it reshaped before, unless started fresh.",
+  };
+  msg($("#optMsg"), notes[phase] || "");
   $("#phaseOpts").hidden = false;
 }
 $("#optCancel").addEventListener("click", () => { $("#phaseOpts").hidden = true; });
@@ -426,6 +433,11 @@ $("#logFilter").addEventListener("change", renderLog);
 function layoutLabel(file) {
   const m = file.match(/^blocks\/block_(\d+)\//);
   if (m) return `block ${m[1]}`;
+  const r = file.match(/^reshape\/block_(\d+)\//);
+  if (r) return `block ${r[1]} reshaped`;
+  const g = file.match(/^merge\/\d+_blocks_(\d+)_(\d+)\//);
+  if (g) return `blocks ${g[1]} and ${g[2]} merged`;
+  if (file.startsWith("merge/result")) return "factory (merge)";
   if (file.startsWith("stitch/result")) return "factory (stitch)";
   if (file.startsWith("stitch/last")) return "last stitch, not valid";
   if (file.startsWith("search/")) return "search best";
@@ -448,7 +460,7 @@ function renderLayoutPick() {
   sel.value = ls.includes(cur) ? cur : "";
 }
 function layoutOrder(f) {
-  return f.startsWith("emit/") ? 0 : f.startsWith("stitch/result") ? 1 : f.startsWith("search/") ? 2 : f.startsWith("stitch/last") ? 3 : 4;
+  return f.startsWith("emit/") ? 0 : f.startsWith("merge/result") ? 1 : f.startsWith("stitch/result") ? 2 : f.startsWith("search/") ? 3 : f.startsWith("stitch/last") ? 4 : 5;
 }
 
 function newestLayout() {

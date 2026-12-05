@@ -6,12 +6,13 @@
 //!
 //! A factory that routed but is not valid goes to stitch/last (with its errors, for the UI); with no valid factory yet
 //! it floorplans afresh up to three times (Factory.kt). Each new start begins from the last valid factory's floorplan.
+//! Reshaped layouts (the reshape phase) are shapes the floorplan may pick, next to the block search's own.
 
 use super::{Ctx, Outcome};
 use crate::results::{write_result, ResultInput};
-use crate::rundir::Phase;
+use crate::rundir::{hash_file, Phase};
 use anyhow::{bail, Context, Result};
-use fo_core::blocks::{assemble_factory, factory_manifest, AssembleContext, Factory, FpState};
+use fo_core::blocks::{assemble_factory, factory_manifest, unstitchable, AssembleContext, BlockPlan, Factory, FpState};
 use fo_core::search::TrialResult;
 use fo_core::util::fmt::fixed;
 use serde::{Deserialize, Serialize};
@@ -22,31 +23,54 @@ use std::time::{Duration, Instant};
 
 /// The best factory so far: its size, and the floorplan it came from (where the next stitch starts).
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct Best {
-    w: i32,
-    h: i32,
-    state: FpState,
+pub(super) struct Best {
+    pub w: i32,
+    pub h: i32,
+    pub state: FpState,
+}
+
+/// Every layout each block has: the block search's (blocks/block_<n>.json) and then the reshape phase's
+/// (reshape/block_<n>.json, when they were made from the current split). Each block needs one.
+pub(super) fn load_variants(ctx: &Ctx, bps: &[BlockPlan]) -> Result<Vec<Vec<Arc<TrialResult>>>> {
+    let blocks_dir = ctx.run.dir(Phase::Blocks);
+    let reshape_dir = ctx.run.dir(Phase::Reshape);
+    let split_hash = hash_file(&ctx.run.dir(Phase::Split).join("split.json"));
+    let reshaped_here =
+        split_hash.is_some() && std::fs::read_to_string(reshape_dir.join("split.sha")).ok() == split_hash;
+    let mut variants: Vec<Vec<Arc<TrialResult>>> = vec![];
+    for (b, bp) in bps.iter().enumerate() {
+        let mut ls = super::blocks::load_block(&blocks_dir, b)?;
+        if ls.is_empty() {
+            bail!("block {} has no layout yet: the blocks phase has to find one first", b + 1);
+        }
+        let n0 = ls.len();
+        if reshaped_here {
+            for r in super::blocks::load_block(&reshape_dir, b)? {
+                match unstitchable(bp, &r) {
+                    None => ls.push(r),
+                    Some(why) => ctx.say(&format!("block {}: reshaped layout {} x {} left out: {why}", b + 1, r.w, r.h)),
+                }
+            }
+        }
+        let shapes = |rs: &[TrialResult]| rs.iter().map(|r| format!("{} x {}", r.w, r.h)).collect::<Vec<_>>().join(", ");
+        let mut line = format!("block {}: {} x {}", b + 1, ls[0].w, ls[0].h);
+        if n0 > 1 {
+            line += &format!("; shapes {}", shapes(&ls[1..n0]));
+        }
+        if ls.len() > n0 {
+            line += &format!("; reshaped {}", shapes(&ls[n0..]));
+        }
+        ctx.say(&line);
+        variants.push(ls.into_iter().map(Arc::new).collect());
+    }
+    Ok(variants)
 }
 
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let (config, tuning, data, _) = ctx.setting()?;
     let Some(cfg) = config.blocks.clone() else { bail!("the job has no blocks section") };
     let (split, bps) = super::blocks::split_and_plans(ctx, &data, &config, &tuning)?;
-    let blocks_dir = ctx.run.dir(Phase::Blocks);
-    let mut variants: Vec<Vec<Arc<TrialResult>>> = vec![];
-    for b in 0..bps.len() {
-        let ls = super::blocks::load_block(&blocks_dir, b)?;
-        if ls.is_empty() {
-            bail!("block {} has no layout yet: the blocks phase has to find one first", b + 1);
-        }
-        let more = if ls.len() > 1 {
-            format!("; shapes {}", ls[1..].iter().map(|r| format!("{} x {}", r.w, r.h)).collect::<Vec<_>>().join(", "))
-        } else {
-            String::new()
-        };
-        ctx.say(&format!("block {}: {} x {}{more}", b + 1, ls[0].w, ls[0].h));
-        variants.push(ls.into_iter().map(Arc::new).collect());
-    }
+    let variants = load_variants(ctx, &bps)?;
     let dir = ctx.run.dir(Phase::Stitch);
     std::fs::create_dir_all(&dir)?;
     let best_file = dir.join("best.json");
@@ -182,7 +206,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     })
 }
 
-fn write_factory(
+pub(super) fn write_factory(
     ctx: &Ctx,
     dir: &std::path::Path,
     data: &fo_core::data::RootData,
