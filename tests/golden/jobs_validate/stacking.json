@@ -1,0 +1,2 @@
+{"targets": [{"name": "iron-gear-wheel", "amount": 10.0}], "sources": [{"name": "iron-plate", "edge": "west"}],
+ "outputs": [{"name": "iron-gear-wheel", "edge": "east"}], "belt_tier": "basic", "belt_stack_size": 4}

@@ -1,0 +1,4 @@
+{"targets": [{"name": "nutrients", "amount": 2.0}], "machines": ["biochamber"],
+ "sources": [{"name": "yumako", "edge": "west"}],
+ "outputs": [{"name": "nutrients", "edge": "east"}, {"name": "yumako-seed", "edge": "east"}],
+ "recipe_overrides": {"nutrients": "nutrients-from-yumako-mash"}, "spoilage": {"mode": "drain"}}

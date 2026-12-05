@@ -20,7 +20,9 @@ use crate::data::data_model::{Recipe, RootData};
 use crate::data::QUALITIES;
 use crate::emit::{split_quality, with_quality};
 use crate::plan::lp::{default_raw, effective_machines, self_recycling, RECYCLING_CATEGORIES};
-use crate::plan::modules::{checked_beacon_spec, job_module_multiplier, machine_modules, planned_beacons, quality_effect};
+use crate::plan::modules::{
+    checked_beacon_spec, job_module_multiplier, machine_modules, planned_beacons, quality_effect,
+};
 use indexmap::IndexSet;
 use std::collections::{HashSet, VecDeque};
 
@@ -30,9 +32,8 @@ pub fn with_quality_production(data: &RootData, config: &RunConfiguration) -> (R
     let tiers = QUALITIES;
     let chain_prob: Vec<f64> = tiers.iter().map(|t| data.quality.get(*t).map(|q| q.chain()).unwrap_or(0.0)).collect();
     let machines = effective_machines(config, Some(data));
-    let machine_for = |r: &Recipe| -> Option<String> {
-        machines.iter().find(|m| r.in_any(data.crafting_categories(m))).cloned()
-    };
+    let machine_for =
+        |r: &Recipe| -> Option<String> { machines.iter().find(|m| r.in_any(data.crafting_categories(m))).cloned() };
     let mut raw: HashSet<String> = match &config.raw_resources {
         Some(r) => r.iter().cloned().collect(),
         None => default_raw(data),

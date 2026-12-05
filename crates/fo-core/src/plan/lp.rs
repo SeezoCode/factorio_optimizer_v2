@@ -175,7 +175,10 @@ pub fn auto_machines(data: &RootData, config: &RunConfiguration, listed: &[Strin
         if hidden == Some(true) || config.skip_recipes.iter().any(|s| name.contains(s.as_str())) {
             continue;
         }
-        if source != "electric" && source != "burner" && !(source == "fluid" && fluid_fuel(data, name, config).is_some()) {
+        if source != "electric"
+            && source != "burner"
+            && !(source == "fluid" && fluid_fuel(data, name, config).is_some())
+        {
             continue;
         }
         let base = data.crafting_speed(name, &config.quality);
@@ -239,8 +242,10 @@ pub fn auto_machines(data: &RootData, config: &RunConfiguration, listed: &[Strin
 /// found a pipe for the third). Machines whose boxes were not exported pass.
 pub fn fluids_fit(data: &RootData, r: &Recipe, machine: &str) -> bool {
     let Some(boxes) = data.entities.get(machine).and_then(|e| e.fluid_boxes()) else { return true };
-    let ins = boxes.iter().filter(|b| b.production_type == "input" || b.production_type == "input-output").count() as i32;
-    let outs = boxes.iter().filter(|b| b.production_type == "output" || b.production_type == "input-output").count() as i32;
+    let ins =
+        boxes.iter().filter(|b| b.production_type == "input" || b.production_type == "input-output").count() as i32;
+    let outs =
+        boxes.iter().filter(|b| b.production_type == "output" || b.production_type == "input-output").count() as i32;
     let (fi, fo) = data.fluid_boxes(r, Some(machine));
     fi.values().copied().max().unwrap_or(0) <= ins && fo.values().copied().max().unwrap_or(0) <= outs
 }
@@ -470,7 +475,9 @@ pub fn solve_rates<'a>(
     let mut choices: Vec<RecipeChoice<'a>> = Vec::new();
     for r in data.recipes.values() {
         let barrel_only = excluded_sub(r) && r.products.iter().any(|p| only_barrelled.contains(p.name.as_str()));
-        if r.in_any(&EXCLUDED_CATEGORIES) || (excluded_sub(r) && !barrel_only) || config.forbidden_recipes.contains(&r.name)
+        if r.in_any(&EXCLUDED_CATEGORIES)
+            || (excluded_sub(r) && !barrel_only)
+            || config.forbidden_recipes.contains(&r.name)
         {
             continue;
         }
@@ -577,9 +584,14 @@ pub fn solve_rates<'a>(
         supply_allowed.iter().map(|i| (i.clone(), prog.add_col(0.0, INF, supply_cost(i)))).collect();
     // Items the job voids by recycling may not leave the block (unless they are targets): their surplus is
     // destroyed. (And the items sinks.burn names, where a void recipe for them was among the choices.)
-    let mut voided: HashSet<String> =
-        if config.recycling.mode == "off" { HashSet::new() } else { config.recycling.void_items.iter().cloned().collect() };
-    voided.extend(choices.iter().filter(|c| burn_allowed(c.recipe, config)).map(|c| c.recipe.ingredients[0].name.clone()));
+    let mut voided: HashSet<String> = if config.recycling.mode == "off" {
+        HashSet::new()
+    } else {
+        config.recycling.void_items.iter().cloned().collect()
+    };
+    voided.extend(
+        choices.iter().filter(|c| burn_allowed(c.recipe, config)).map(|c| c.recipe.ingredients[0].name.clone()),
+    );
     // Items the job lets leave on a mixed belt (quality production's other qualities among them) leave almost free:
     // otherwise the planner would rather turn them into something else that leaves in smaller numbers.
     let may_leave: HashSet<&str> =
@@ -619,7 +631,8 @@ pub fn solve_rates<'a>(
     };
     // GLOP's primal simplex could cycle on this program (Py science 2 without olechemicals-from-skin ran an hour);
     // HiGHS gets two minutes as well, then the interior point method.
-    let mut opts = Options { time_limit: Some(120.0), write_mps: std::env::var("FO_LP_DUMP").ok(), ..Default::default() };
+    let mut opts =
+        Options { time_limit: Some(120.0), write_mps: std::env::var("FO_LP_DUMP").ok(), ..Default::default() };
     let mut sol = prog.solve(&opts);
     opts.write_mps = None;
     if !solved(sol.status) {
@@ -641,20 +654,18 @@ pub fn solve_rates<'a>(
         let a: f64 = choices
             .iter()
             .zip(&sol.x)
-            .map(|(c, &v)| {
-                if v <= EPS {
-                    0.0
-                } else {
-                    (v * c.machine_time() - 1e-6).ceil() / c.machine_time() * area(c)
-                }
-            })
+            .map(
+                |(c, &v)| {
+                    if v <= EPS {
+                        0.0
+                    } else {
+                        (v * c.machine_time() - 1e-6).ceil() / c.machine_time() * area(c)
+                    }
+                },
+            )
             .sum();
         let b: f64 = sol.s.iter().map(|(i, v)| v * supply_cost(i)).sum();
-        let d: f64 = sol
-            .out
-            .iter()
-            .map(|(i, v)| if targets.contains_key(i) { 0.0 } else { v * surplus_cost(i) })
-            .sum();
+        let d: f64 = sol.out.iter().map(|(i, v)| if targets.contains_key(i) { 0.0 } else { v * surplus_cost(i) }).sum();
         a + b + d
     };
     let used_of = |sol: &Sol| -> Vec<usize> { (0..choices.len()).filter(|&k| sol.x[k] > EPS).collect() };
@@ -673,7 +684,8 @@ pub fn solve_rates<'a>(
                 let m = v * c.machine_time();
                 // At most 1,000 times a machine's area (a sliver of 1e-6 of a machine would weigh a million times and
                 // leave the simplex with numbers it cannot handle).
-                let cost = if v > EPS { area(c) * f64::max((m - 1e-6).ceil(), 1.0) / f64::max(m, 1e-3) } else { area(c) };
+                let cost =
+                    if v > EPS { area(c) * f64::max((m - 1e-6).ceil(), 1.0) / f64::max(m, 1e-3) } else { area(c) };
                 prog.set_cost(x[k], cost);
             }
             let st = prog.solve(&round_opts);
@@ -776,9 +788,11 @@ pub fn solve_rates<'a>(
                 break;
             }
             let thin_new: Vec<usize> = (0..choices.len())
-                .filter(|k| !chosen.contains(k) && {
-                    let v = st.value(x[*k]);
-                    v > EPS && v < MIN_CRAFTS
+                .filter(|k| {
+                    !chosen.contains(k) && {
+                        let v = st.value(x[*k]);
+                        v > EPS && v < MIN_CRAFTS
+                    }
                 })
                 .collect();
             if thin_new.is_empty() || round == 3 {
@@ -797,8 +811,11 @@ pub fn solve_rates<'a>(
                 .filter(|k| best.x[*k] > EPS && !chosen.contains(k))
                 .map(|k| choices[k].recipe.name.as_str())
                 .collect();
-            let under: Vec<&str> =
-                slack.iter().filter(|(_, v)| st.value(*v) > 1e-9).map(|(k, _)| choices[*k].recipe.name.as_str()).collect();
+            let under: Vec<&str> = slack
+                .iter()
+                .filter(|(_, v)| st.value(*v) > 1e-9)
+                .map(|(k, _)| choices[*k].recipe.name.as_str())
+                .collect();
             if !added.is_empty() {
                 warn(format!(
                     "planner: balancing exactly took {} more recipes: {}",
@@ -827,7 +844,8 @@ pub fn solve_rates<'a>(
     }
     let crafts: Vec<(RecipeChoice<'a>, f64)> =
         choices.iter().zip(&best.x).filter(|(_, v)| **v > EPS).map(|(c, v)| (c.clone(), *v)).collect();
-    let supply: IndexMap<String, f64> = best.s.iter().filter(|(_, v)| **v > EPS).map(|(k, v)| (k.clone(), *v)).collect();
+    let supply: IndexMap<String, f64> =
+        best.s.iter().filter(|(_, v)| **v > EPS).map(|(k, v)| (k.clone(), *v)).collect();
     // What leaves the block: each target plus any surplus.
     let output: IndexMap<String, f64> = best
         .out
@@ -869,10 +887,8 @@ fn no_plan_message(
     status: Status,
 ) -> String {
     let makes = |c: &RecipeChoice, t: &str| c.recipe.products.iter().any(|p| p.name == t);
-    let missing: Vec<&String> = targets
-        .keys()
-        .filter(|t| !choices.iter().any(|c| makes(c, t)) && !supply_allowed.contains(*t))
-        .collect();
+    let missing: Vec<&String> =
+        targets.keys().filter(|t| !choices.iter().any(|c| makes(c, t)) && !supply_allowed.contains(*t)).collect();
     let mut reach: HashSet<String> = supply_allowed.iter().cloned().collect();
     let mut grew = true;
     while grew {
@@ -957,8 +973,11 @@ struct FixedCharge<'s, 'a> {
 fn fixed_charge(f: FixedCharge) -> Option<Sol> {
     let mut p = Program::new();
     let x: Vec<usize> = f.cands.iter().map(|&k| p.add_col(0.0, INF, (f.area)(&f.choices[k]))).collect();
-    let y: Vec<usize> =
-        f.cands.iter().map(|&k| p.add_int_col(0.0, 1.0, (f.area)(&f.choices[k]) / f.choices[k].machine_time())).collect();
+    let y: Vec<usize> = f
+        .cands
+        .iter()
+        .map(|&k| p.add_int_col(0.0, 1.0, (f.area)(&f.choices[k]) / f.choices[k].machine_time()))
+        .collect();
     for (j, &k) in f.cands.iter().enumerate() {
         // At most 500 machines of a recipe.
         p.add_row(-INF, 0.0, vec![(x[j], 1.0), (y[j], -500.0 / f.choices[k].machine_time())]);
@@ -1011,7 +1030,12 @@ fn fixed_charge(f: FixedCharge) -> Option<Sol> {
         start[c] = f.start.out.get(*i).copied().unwrap_or(0.0);
     }
     // The clock stays only as a safety net.
-    let sol = p.solve(&Options { time_limit: Some(600.0), mip_nodes: Some(f.nodes), start: Some(start), ..Default::default() });
+    let sol = p.solve(&Options {
+        time_limit: Some(600.0),
+        mip_nodes: Some(f.nodes),
+        start: Some(start),
+        ..Default::default()
+    });
     if !sol.status.has_solution() {
         return None;
     }
@@ -1045,8 +1069,10 @@ fn margin_rates<'a>(m: MarginIn<'_, 'a>, warn: &mut dyn FnMut(String)) -> Option
     let d = m.tun.margin;
     let n_used = m.crafts.len();
     let crafts_of = |k: usize| m.crafts[k].1;
-    let made: HashSet<&str> = m.net.iter().flat_map(|n| n.iter().filter(|(_, v)| **v > 0.0).map(|(k, _)| k.as_str())).collect();
-    let taken: HashSet<&str> = m.net.iter().flat_map(|n| n.iter().filter(|(_, v)| **v < 0.0).map(|(k, _)| k.as_str())).collect();
+    let made: HashSet<&str> =
+        m.net.iter().flat_map(|n| n.iter().filter(|(_, v)| **v > 0.0).map(|(k, _)| k.as_str())).collect();
+    let taken: HashSet<&str> =
+        m.net.iter().flat_map(|n| n.iter().filter(|(_, v)| **v < 0.0).map(|(k, _)| k.as_str())).collect();
     // What may come in from outside is as good as raw: no surplus asked of it.
     let rows: Vec<String> = {
         let mut r: BTreeSet<&str> = made.intersection(&taken).copied().collect();
@@ -1056,7 +1082,8 @@ fn margin_rates<'a>(m: MarginIn<'_, 'a>, warn: &mut dyn FnMut(String)) -> Option
     let flow: HashMap<&str, f64> = rows
         .iter()
         .map(|i| {
-            let f: f64 = (0..n_used).map(|k| f64::max(-m.net[k].get(i).copied().unwrap_or(0.0), 0.0) * crafts_of(k)).sum();
+            let f: f64 =
+                (0..n_used).map(|k| f64::max(-m.net[k].get(i).copied().unwrap_or(0.0), 0.0) * crafts_of(k)).sum();
             (i.as_str(), f + m.targets.get(i).copied().unwrap_or(0.0))
         })
         .collect();

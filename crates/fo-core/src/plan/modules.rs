@@ -50,7 +50,8 @@ pub fn beacon_spec(data: &RootData, config: &RunConfiguration) -> Result<Option<
             "beacons.modules: '{}' has productivity; productivity modules go in machine_modules",
             m
         );
-        let off: Vec<&str> = effect_keys(&fx).into_iter().filter(|k| !e.allowed_effects.iter().any(|a| a == k)).collect();
+        let off: Vec<&str> =
+            effect_keys(&fx).into_iter().filter(|k| !e.allowed_effects.iter().any(|a| a == k)).collect();
         ensure!(off.is_empty(), "a {} does not take '{}' (effects {})", b.beacon, m, kotlin_list(&off));
     }
     // A better beacon passes on more (distribution effectivity per quality level, from recipes.json).
@@ -58,7 +59,12 @@ pub fn beacon_spec(data: &RootData, config: &RunConfiguration) -> Result<Option<
     Ok(Some(BeaconSpec {
         name: b.beacon.clone(),
         size: e.base.width,
-        supply: e.supply_area_distance.get(&b.quality).or_else(|| e.supply_area_distance.get("normal")).copied().unwrap_or(3),
+        supply: e
+            .supply_area_distance
+            .get(&b.quality)
+            .or_else(|| e.supply_area_distance.get("normal"))
+            .copied()
+            .unwrap_or(3),
         effectivity: e.distribution_effectivity + e.distribution_effectivity_bonus_per_quality_level * level as f64,
         slots,
         modules: b.modules.clone(),
@@ -240,8 +246,10 @@ pub fn farm_module(data: &RootData, machine: &str, recipe: Option<&Recipe>) -> O
     for m in data.items.values().filter(|m| takes(m)) {
         let better = match pick {
             None => true,
-            Some(p) => (special(m), speed(m), &m.name).partial_cmp(&(special(p), speed(p), &p.name))
-                == Some(std::cmp::Ordering::Less),
+            Some(p) => {
+                (special(m), speed(m), &m.name).partial_cmp(&(special(p), speed(p), &p.name))
+                    == Some(std::cmp::Ordering::Less)
+            }
         };
         if better {
             pick = Some(m);
@@ -256,7 +264,12 @@ pub fn machine_modules(data: &RootData, config: &RunConfiguration, recipe: &Reci
     // A farm is full of its animals or plants, whatever the job says about modules.
     if needs_modules(data, machine) {
         let Some(m) = farm_module(data, machine, Some(recipe)) else { return Vec::new() };
-        let slots = data.entities.get(machine).and_then(|e| e.as_assembler()).map(|a| a.base.module_inventory_size).unwrap_or(0);
+        let slots = data
+            .entities
+            .get(machine)
+            .and_then(|e| e.as_assembler())
+            .map(|a| a.base.module_inventory_size)
+            .unwrap_or(0);
         return vec![m; slots.max(0) as usize];
     }
     // Quality production: quality modules in every machine that takes them (recyclers their own), whatever else.
@@ -270,7 +283,8 @@ pub fn machine_modules(data: &RootData, config: &RunConfiguration, recipe: &Reci
             .iter()
             .take(rc.slots as usize)
             .filter(|m| {
-                module_effects(data, m).speed.unwrap_or(0.0) == 0.0 || (rc.allows("speed") && recipe.allowed_effects.speed)
+                module_effects(data, m).speed.unwrap_or(0.0) == 0.0
+                    || (rc.allows("speed") && recipe.allowed_effects.speed)
             })
             .cloned()
             .collect();
@@ -341,7 +355,8 @@ pub fn module_speed(data: &RootData, config: &RunConfiguration, recipe: &Recipe,
     let mut bonus = sum_effect(data, &machine_modules(data, config, recipe, machine), "speed", recipe, &rc, mult);
     if beacons > 0 && rc.beacons {
         let Some(spec) = spec(data, config) else { return base * f64::max(0.2, 1.0 + bonus) };
-        bonus += spec.effectivity * (beacons as f64).sqrt() * sum_effect(data, &spec.modules, "speed", recipe, &rc, mult);
+        bonus +=
+            spec.effectivity * (beacons as f64).sqrt() * sum_effect(data, &spec.modules, "speed", recipe, &rc, mult);
     }
     // A farm's -100% base speed is made up by its modules (each animal or plant +100%: Py's farm_speed).
     let base_fx = base_speed_effect(data, machine);

@@ -72,7 +72,8 @@ fn plan_cost(plan: &ProductionPlan, data: &RootData, config: &RunConfiguration, 
     let t = &tuning.planner;
     let fluid = |i: &str| data.fluids.contains_key(i);
     let targets: HashSet<&str> = config.targets.iter().map(|t| t.name.as_str()).collect();
-    let may_leave: HashSet<&str> = config.mixed_outputs.iter().flat_map(|m| m.items.iter().map(|s| s.as_str())).collect();
+    let may_leave: HashSet<&str> =
+        config.mixed_outputs.iter().flat_map(|m| m.items.iter().map(|s| s.as_str())).collect();
     let machines: f64 = plan.machines.iter().map(|m| (m.w * m.h) as f64 / 9.0).sum();
     let supply: f64 =
         plan.raw_rates.iter().map(|(i, v)| v * if fluid(i) { t.supply_cost_fluid } else { t.supply_cost_item }).sum();
@@ -101,11 +102,8 @@ fn imbalances(plan: &ProductionPlan) -> Vec<String> {
     let mut out = Vec::new();
     for i in &all {
         let made: f64 = plan.machines.iter().map(|m| m.products.get(i).copied().unwrap_or(0.0)).sum();
-        let used: f64 = plan
-            .machines
-            .iter()
-            .map(|m| m.demand.get(i).or(m.fluid_demand.get(i)).copied().unwrap_or(0.0))
-            .sum();
+        let used: f64 =
+            plan.machines.iter().map(|m| m.demand.get(i).or(m.fluid_demand.get(i)).copied().unwrap_or(0.0)).sum();
         let supply = plan.raw_rates.get(i).copied().unwrap_or(0.0);
         let leaves = plan.outputs.get(i).copied().unwrap_or(0.0);
         let off = made + supply - used - leaves;
@@ -187,7 +185,10 @@ fn run_case(path: &std::path::Path) -> Outcome {
     }
     let verdict = if diffs.is_empty() {
         if theirs.warnings != plan.warnings {
-            failures.push(format!("{} warnings differ:\n  kotlin: {:?}\n  rust:   {:?}", name, theirs.warnings, plan.warnings));
+            failures.push(format!(
+                "{} warnings differ:\n  kotlin: {:?}\n  rust:   {:?}",
+                name, theirs.warnings, plan.warnings
+            ));
         }
         "identical".to_string()
     } else if cr <= ck * (1.0 + 1e-6) + 1e-9 {

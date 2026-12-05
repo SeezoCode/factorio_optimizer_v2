@@ -330,7 +330,9 @@ pub fn inserter_rate(g: &GameTables, name: &str, config: &RunConfiguration, from
     if !spec.bulk || hand <= 1.0 {
         return rate * f;
     }
-    let Some(belt) = g.try_belt_tier(&config.belt_tier).map(|_| g.belt_tier_stacked(&config.belt_tier, config.belt_stack_size).throughput)
+    let Some(belt) = g
+        .try_belt_tier(&config.belt_tier)
+        .map(|_| g.belt_tier_stacked(&config.belt_tier, config.belt_stack_size).throughput)
     else {
         return rate * f;
     };
@@ -345,7 +347,12 @@ pub fn inserter_rate(g: &GameTables, name: &str, config: &RunConfiguration, from
 
 /// Best rate among the allowed inserters that sit at d = 1 (long-handed only serves trick options).
 pub fn best_inserter_rate(g: &GameTables, config: &RunConfiguration, from_belt: bool, to_belt: bool) -> f64 {
-    config.inserters.allowed.iter().map(|i| inserter_rate(g, i, config, from_belt, to_belt)).fold(f64::NEG_INFINITY, f64::max)
+    config
+        .inserters
+        .allowed
+        .iter()
+        .map(|i| inserter_rate(g, i, config, from_belt, to_belt))
+        .fold(f64::NEG_INFINITY, f64::max)
 }
 
 /// Best rate of an inserter dropping onto a belt: it drops onto one lane, which holds half the belt (a bulk inserter

@@ -1,0 +1,248 @@
+{
+ "blueprint": {
+  "item": "blueprint",
+  "label": "validator edge cases",
+  "entities": [
+   {
+    "name": "recycler",
+    "position": {
+     "x": 2.0,
+     "y": 4.0
+    },
+    "recipe": "iron-gear-wheel-recycling",
+    "entity_number": 1
+   },
+   {
+    "name": "transport-belt",
+    "position": {
+     "x": 1.5,
+     "y": 1.5
+    },
+    "direction": 4,
+    "entity_number": 2
+   },
+   {
+    "name": "transport-belt",
+    "position": {
+     "x": 5.5,
+     "y": 1.5
+    },
+    "direction": 4,
+    "entity_number": 3
+   },
+   {
+    "name": "fast-inserter",
+    "position": {
+     "x": 5.5,
+     "y": 2.5
+    },
+    "use_filters": true,
+    "filters": [
+     {
+      "index": 1,
+      "name": "iron-plate",
+      "quality": "normal",
+      "comparator": "="
+     },
+     {
+      "index": 2,
+      "name": "copper-plate",
+      "quality": "normal",
+      "comparator": "="
+     },
+     {
+      "index": 3,
+      "name": "steel-plate",
+      "quality": "normal",
+      "comparator": "="
+     },
+     {
+      "index": 4,
+      "name": "coal",
+      "quality": "normal",
+      "comparator": "="
+     },
+     {
+      "index": 5,
+      "name": "stone",
+      "quality": "normal",
+      "comparator": "="
+     },
+     {
+      "index": 6,
+      "name": "iron-gear-wheel",
+      "quality": "normal",
+      "comparator": "="
+     }
+    ],
+    "entity_number": 4
+   },
+   {
+    "name": "steel-chest",
+    "position": {
+     "x": 5.5,
+     "y": 3.5
+    },
+    "entity_number": 5
+   },
+   {
+    "name": "transport-belt",
+    "position": {
+     "x": 7.5,
+     "y": 1.5
+    },
+    "direction": 4,
+    "entity_number": 6
+   },
+   {
+    "name": "long-handed-inserter",
+    "position": {
+     "x": 7.5,
+     "y": 3.5
+    },
+    "use_filters": true,
+    "filters": [
+     {
+      "index": 1,
+      "name": "iron-plate",
+      "quality": "normal",
+      "comparator": "="
+     },
+     {
+      "index": 2,
+      "name": "copper-plate",
+      "quality": "normal",
+      "comparator": "="
+     }
+    ],
+    "entity_number": 7
+   },
+   {
+    "name": "steel-chest",
+    "position": {
+     "x": 7.5,
+     "y": 5.5
+    },
+    "entity_number": 8
+   },
+   {
+    "name": "chemical-plant",
+    "position": {
+     "x": 11.5,
+     "y": 3.5
+    },
+    "recipe": "plastic-bar",
+    "control_behavior": {
+     "circuit_enabled": true,
+     "circuit_condition": {
+      "first_signal": {
+       "type": "fluid",
+       "name": "petroleum-gas"
+      },
+      "constant": 100,
+      "comparator": "<"
+     }
+    },
+    "entity_number": 9
+   },
+   {
+    "name": "pipe",
+    "position": {
+     "x": 10.5,
+     "y": 1.5
+    },
+    "entity_number": 10
+   },
+   {
+    "name": "pipe",
+    "position": {
+     "x": 12.5,
+     "y": 1.5
+    },
+    "entity_number": 11
+   },
+   {
+    "name": "storage-tank",
+    "position": {
+     "x": 26.5,
+     "y": 3.5
+    },
+    "direction": 0,
+    "entity_number": 12
+   },
+   {
+    "name": "assembling-machine-2",
+    "position": {
+     "x": 16.5,
+     "y": 3.5
+    },
+    "recipe": "iron-gear-wheel",
+    "control_behavior": {
+     "circuit_enabled": true,
+     "circuit_condition": {
+      "first_signal": {
+       "type": "fluid",
+       "name": "water"
+      },
+      "constant": 10,
+      "comparator": ">"
+     }
+    },
+    "entity_number": 13
+   },
+   {
+    "name": "transport-belt",
+    "position": {
+     "x": 20.5,
+     "y": 1.5
+    },
+    "direction": 4,
+    "control_behavior": {
+     "circuit_read_hand_contents": true,
+     "circuit_contents_read_mode": 1
+    },
+    "entity_number": 14
+   },
+   {
+    "name": "inserter",
+    "position": {
+     "x": 20.5,
+     "y": 2.5
+    },
+    "control_behavior": {
+     "circuit_enabled": true,
+     "circuit_condition": {
+      "first_signal": {
+       "type": "item",
+       "name": "iron-plate"
+      },
+      "constant": 1,
+      "comparator": "<"
+     }
+    },
+    "entity_number": 15
+   }
+  ],
+  "wires": [
+   [
+    9,
+    1,
+    12,
+    1
+   ],
+   [
+    13,
+    2,
+    9,
+    2
+   ],
+   [
+    14,
+    1,
+    15,
+    1
+   ]
+  ],
+  "version": 562949954076673
+ }
+}

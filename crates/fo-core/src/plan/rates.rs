@@ -81,7 +81,11 @@ pub struct Rates {
 
 /// Expands targets (main product items/s) into recipe output rates and raw-input rates. Raw = no allowed recipe makes
 /// it. Fluid ingredients are collected separately.
-pub fn compute_rates(targets: &[(String, f64)], index: &mut RecipeIndex, warn: &mut dyn FnMut(String)) -> Result<Rates> {
+pub fn compute_rates(
+    targets: &[(String, f64)],
+    index: &mut RecipeIndex,
+    warn: &mut dyn FnMut(String),
+) -> Result<Rates> {
     let mut rates = Rates::default();
     fn demand(
         item: &str,
@@ -119,7 +123,8 @@ pub fn compute_rates(targets: &[(String, f64)], index: &mut RecipeIndex, warn: &
 
 /// Machines needed: ceil(r * e / (a * s)), with a small tolerance so 2.0000001 does not become 3.
 pub fn machine_count(output_rate: f64, recipe: &Recipe, crafting_speed: f64) -> i32 {
-    let exact = output_rate * recipe.energy / (recipe.main_product.as_ref().unwrap().expected_amount() * crafting_speed);
+    let exact =
+        output_rate * recipe.energy / (recipe.main_product.as_ref().unwrap().expected_amount() * crafting_speed);
     1.max((exact - 1e-9).ceil() as i32)
 }
 

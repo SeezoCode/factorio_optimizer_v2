@@ -8,7 +8,8 @@ use crate::data::game_constants::OVERFLOW_VALVE;
 use crate::plan::launches::is_launch;
 use crate::plan::lp::{burnt_per_craft, fuel_item, fuel_per_craft, products_per_craft, solve_rates};
 use crate::plan::model::{
-    belt_drop_rate, best_inserter_rate, inserter_count, MachineInstance, Net, Port, ProductionPlan, Rates, Role, Terminal,
+    belt_drop_rate, best_inserter_rate, inserter_count, MachineInstance, Net, Port, ProductionPlan, Rates, Role,
+    Terminal,
 };
 use crate::plan::modules::{check_modules, module_speed, planned_beacons};
 use anyhow::Result;
@@ -117,7 +118,10 @@ pub fn build_plan_with(
                     .iter()
                     .enumerate()
                     .filter_map(|(j, (d, _))| {
-                        level.get(d.recipe.name.as_str()).copied().filter(|_| makes[k].iter().any(|p| uses[j].contains(p)))
+                        level
+                            .get(d.recipe.name.as_str())
+                            .copied()
+                            .filter(|_| makes[k].iter().any(|p| uses[j].contains(p)))
                     })
                     .max();
                 if let Some(l) = down {
@@ -128,8 +132,9 @@ pub fn build_plan_with(
             }
         }
     }
-    let util_of =
-        |recipe: &str| pt.max_utilization * pt.upstream_utilization.powf(level.get(recipe).copied().unwrap_or(0) as f64);
+    let util_of = |recipe: &str| {
+        pt.max_utilization * pt.upstream_utilization.powf(level.get(recipe).copied().unwrap_or(0) as f64)
+    };
     let mut extra_for: HashMap<&str, i32> = HashMap::new();
     let duos = tuning.place.duos && config.beacons.is_none() && config.heat.mode == "off";
     let per = pt.di_consumers_per_producer;
@@ -155,7 +160,11 @@ pub fn build_plan_with(
             let mut changed = false;
             for (c, _) in crafts.iter() {
                 let Some(main) = c.recipe.main_product.as_ref().map(|m| m.name.as_str()) else { continue };
-                if is_fluid(main) || lp.targets.contains_key(main) || output_of(main) > 1e-9 || c.recipe.products.len() > 1 {
+                if is_fluid(main)
+                    || lp.targets.contains_key(main)
+                    || output_of(main) > 1e-9
+                    || c.recipe.products.len() > 1
+                {
                     continue;
                 }
                 let users = users_of(main);
@@ -241,8 +250,10 @@ pub fn build_plan_with(
         };
         let room = ((demand_per.len() + item_out.len()) as i32).max(
             (pt.access_share
-                * (2 * (e.width() + e.height()) - beacon_side - fluid_ingredients.len() as i32 - fluid_products.len() as i32)
-                    as f64) as i32,
+                * (2 * (e.width() + e.height())
+                    - beacon_side
+                    - fluid_ingredients.len() as i32
+                    - fluid_products.len() as i32) as f64) as i32,
         );
         let base = 1.max((x * c.machine_time() / util_of(&r.name) - 1e-6).ceil() as i32);
         let di = base.max(extra_for.get(r.name.as_str()).copied().unwrap_or(0));
@@ -270,8 +281,11 @@ pub fn build_plan_with(
             .collect();
         let cap = ins_cap.iter().copied().fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.min(v))));
         let max_crafts = crafts_each.max((1.0 / c.machine_time()).min(cap.unwrap_or(f64::MAX)));
-        let products: Rates =
-            if launched { IndexMap::new() } else { products_per.iter().map(|(k, v)| (k.clone(), crafts_each * v)).collect() };
+        let products: Rates = if launched {
+            IndexMap::new()
+        } else {
+            products_per.iter().map(|(k, v)| (k.clone(), crafts_each * v)).collect()
+        };
         let demand: Rates = demand_per.iter().map(|(k, v)| (k.clone(), crafts_each * v)).collect();
         let beacons = planned_beacons(data, config, r, &c.machine);
         let beacon_crafts: Vec<f64> = if beacons == 0 {
@@ -348,7 +362,8 @@ pub fn build_plan_with(
         }
     }
     launched.retain(|_, v| *v > 1e-12);
-    let outputs: Rates = lp.output.iter().filter(|(k, _)| !launched.contains_key(*k)).map(|(k, v)| (k.clone(), *v)).collect();
+    let outputs: Rates =
+        lp.output.iter().filter(|(k, _)| !launched.contains_key(*k)).map(|(k, v)| (k.clone(), *v)).collect();
     let mut out_items: Vec<&String> = outputs.keys().collect();
     out_items.sort();
     for item in out_items.into_iter().filter(|i| (port_mode || is_fluid(i)) && !mixed.contains_key(*i)) {
@@ -408,8 +423,9 @@ pub fn build_plan_with(
             .collect();
         for item in candidates {
             let producers = machines.iter().filter(|m| m.products.get(&item).copied().unwrap_or(0.0) > 1e-12);
-            let all_take =
-                producers.into_iter().all(|m| m.demand.get(&item).or(m.fluid_demand.get(&item)).copied().unwrap_or(0.0) > 1e-12);
+            let all_take = producers
+                .into_iter()
+                .all(|m| m.demand.get(&item).or(m.fluid_demand.get(&item)).copied().unwrap_or(0.0) > 1e-12);
             if all_take {
                 let mut p = Port::new(ports.len() as i32, item.clone(), specs_or_any(&config.sources, &item));
                 p.fluid = is_fluid(&item);
@@ -434,8 +450,23 @@ pub fn build_plan_with(
     let mut nets: Vec<Net> = Vec::new();
     let drop_rate = belt_drop_rate(&g, config);
     let pick_rate = best_inserter_rate(&g, config, true, false);
-    let add_terminal = |terminals: &mut Vec<Terminal>, role: Role, item: &str, rate: f64, k: i32, machine: Option<i32>, port: Option<i32>| {
-        let t = Terminal { id: terminals.len() as i32, role, item: item.to_string(), rate, k, machine, port, fluid: is_fluid(item) };
+    let add_terminal = |terminals: &mut Vec<Terminal>,
+                        role: Role,
+                        item: &str,
+                        rate: f64,
+                        k: i32,
+                        machine: Option<i32>,
+                        port: Option<i32>| {
+        let t = Terminal {
+            id: terminals.len() as i32,
+            role,
+            item: item.to_string(),
+            rate,
+            k,
+            machine,
+            port,
+            fluid: is_fluid(item),
+        };
         terminals.push(t);
         terminals.len() as i32 - 1
     };
@@ -448,7 +479,8 @@ pub fn build_plan_with(
         items.extend(m.fluid_demand.keys().cloned());
     }
     items.extend(lp.supply.keys().cloned());
-    let belts_for = |flow: f64| 1.max((flow / (tuning.net.belt_utilisation * belt_tier.throughput) - 1e-9).ceil() as i32);
+    let belts_for =
+        |flow: f64| 1.max((flow / (tuning.net.belt_utilisation * belt_tier.throughput) - 1e-9).ceil() as i32);
     for item in items.iter().filter(|i| !mixed.contains_key(*i)) {
         let fluid = is_fluid(item);
         let takes = |m: &MachineInstance| m.demand.get(item).or(m.fluid_demand.get(item)).copied().unwrap_or(0.0);
@@ -464,7 +496,15 @@ pub fn build_plan_with(
             // Chest mode: what leaves the block is split over producers in proportion to what they make.
             let chest_share = if out_port.is_none() && produced > 0.0 { out_total * made / produced } else { 0.0 };
             if chest_share > 1e-9 {
-                add_terminal(&mut terminals, Role::Sink, item, chest_share, inserter_count(chest_share, drop_rate), Some(m.id), None);
+                add_terminal(
+                    &mut terminals,
+                    Role::Sink,
+                    item,
+                    chest_share,
+                    inserter_count(chest_share, drop_rate),
+                    Some(m.id),
+                    None,
+                );
             }
             let belt_share = made - chest_share;
             if (!consumers.is_empty() || out_port.is_some()) && belt_share > 1e-9 {
@@ -489,7 +529,8 @@ pub fn build_plan_with(
         let is_taker = |t: &Terminal| t.role == Role::Consumer || t.role == Role::Output;
         let takers = net_terminals.iter().any(|&t| is_taker(&terminals[t as usize]));
         if net_terminals.len() >= 2 && takers {
-            let flow: f64 = net_terminals.iter().map(|&t| &terminals[t as usize]).filter(|t| is_taker(t)).map(|t| t.rate).sum();
+            let flow: f64 =
+                net_terminals.iter().map(|&t| &terminals[t as usize]).filter(|t| is_taker(t)).map(|t| t.rate).sum();
             let belts = if fluid { 1 } else { belts_for(flow) };
             nets.push(Net {
                 id: nets.len() as i32,
@@ -509,7 +550,15 @@ pub fn build_plan_with(
         for m in &machines {
             let made: f64 = m.products.iter().filter(|(k, _)| mixed.get(*k) == Some(name)).map(|(_, v)| *v).sum();
             if made > 1e-9 {
-                net_terminals.push(add_terminal(&mut terminals, Role::Producer, name, made, inserter_count(made, drop_rate), Some(m.id), None));
+                net_terminals.push(add_terminal(
+                    &mut terminals,
+                    Role::Producer,
+                    name,
+                    made,
+                    inserter_count(made, drop_rate),
+                    Some(m.id),
+                    None,
+                ));
             }
         }
         let total: f64 = mixed.iter().filter(|(_, v)| *v == name).map(|(k, _)| output_of(k)).sum();
@@ -529,17 +578,16 @@ pub fn build_plan_with(
     let supplied: HashSet<&str> = lp.supply.keys().map(|s| s.as_str()).collect();
     let seeds = loop_seeds(&machines, &supplied, &|m| !g.takes_recipe(m));
     if !seeds.is_empty() {
-        warn(format!(
-            "production loops start only with some {} in them: put a few in by hand once",
-            seeds.join(", ")
-        ));
+        warn(format!("production loops start only with some {} in them: put a few in by hand once", seeds.join(", ")));
     }
     let carriers = loop_carriers(&machines, &supplied);
     let fluid_rates: Rates = lp.supply.iter().filter(|(k, _)| is_fluid(k)).map(|(k, v)| (k.clone(), *v)).collect();
     let recipe_rates: Rates = lp
         .crafts
         .iter()
-        .map(|(c, x)| (c.recipe.name.clone(), x * c.recipe.main_product.as_ref().map(|m| m.expected_amount()).unwrap_or(1.0)))
+        .map(|(c, x)| {
+            (c.recipe.name.clone(), x * c.recipe.main_product.as_ref().map(|m| m.expected_amount()).unwrap_or(1.0))
+        })
         .collect();
     let utilization: Rates = crafts.iter().map(|(c, _)| (c.recipe.name.clone(), util_of(&c.recipe.name))).collect();
     let seed_carriers: Vec<String> = seeds.iter().filter(|s| carriers.contains(s.as_str())).cloned().collect();
@@ -590,7 +638,8 @@ fn loop_graph(machines: &[MachineInstance], supplied: &HashSet<&str>) -> (BTreeS
     let mut next: Graph = HashMap::new();
     for m in machines {
         let ins: Vec<&String> = takes_set(m).filter(|i| made.contains(*i)).collect();
-        let outs: Vec<&String> = m.products.iter().filter(|(k, v)| **v > 1e-12 && made.contains(*k)).map(|(k, _)| k).collect();
+        let outs: Vec<&String> =
+            m.products.iter().filter(|(k, v)| **v > 1e-12 && made.contains(*k)).map(|(k, _)| k).collect();
         for i in &ins {
             for o in &outs {
                 if o != i {
@@ -862,13 +911,16 @@ fn carrier(p: &str, machines: &[MachineInstance], loop_of: &HashMap<String, BTre
     let Some(ring) = loop_of.get(p) else { return false };
     let same = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.max(b) + 1e-12;
     let takes_loop = |m: &MachineInstance| takes_set(m).any(|i| i != p && ring.contains(i));
-    let makers: Vec<&MachineInstance> = machines.iter().filter(|m| m.products.get(p).copied().unwrap_or(0.0) > 1e-12).collect();
+    let makers: Vec<&MachineInstance> =
+        machines.iter().filter(|m| m.products.get(p).copied().unwrap_or(0.0) > 1e-12).collect();
     // Makers off the loop (taking none of its items) are fine while users off the loop take all they make: the ring
     // stays closed (Py chemical science's bricks: a stone brick furnace feeding planter boxes beside the heat-brick
     // ring).
-    let (ring_makers, outside): (Vec<&MachineInstance>, Vec<&MachineInstance>) = makers.into_iter().partition(|m| takes_loop(m));
+    let (ring_makers, outside): (Vec<&MachineInstance>, Vec<&MachineInstance>) =
+        makers.into_iter().partition(|m| takes_loop(m));
     if !outside.is_empty() {
-        let used_off: f64 = machines.iter().filter(|m| !m.products.keys().any(|k| ring.contains(k))).map(|m| takes_of(m, p)).sum();
+        let used_off: f64 =
+            machines.iter().filter(|m| !m.products.keys().any(|k| ring.contains(k))).map(|m| takes_of(m, p)).sum();
         let made_off: f64 = outside.iter().map(|m| m.products[p]).sum();
         if made_off > used_off * (1.0 + 1e-6) + 1e-12 {
             return false;

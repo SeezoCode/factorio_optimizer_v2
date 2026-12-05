@@ -38,23 +38,58 @@ pub fn java_double(d: f64) -> String {
     }
 }
 
-/// Kotlin's `"%.Nf".format(x)` (Java's Formatter: HALF_UP rounding of the exact decimal value of the double).
+/// Kotlin's `"%.Nf".format(x)`. Java's Formatter rounds the double's shortest decimal form (the digits
+/// `Double.toString` prints) half up, not its exact binary value: 3.815 (just below in binary) gives "3.82", 1.005
+/// gives "1.01", as a person reading the number would expect.
 pub fn fixed(x: f64, decimals: usize) -> String {
     if !x.is_finite() {
         return java_double(x);
     }
-    // Java rounds the double's exact binary value half up; Rust's `{:.N}` rounds it half to even on the exact value.
-    // Exact ties (a double exactly halfway at N decimals) are the only place they differ.
-    let s = format!("{:.*}", decimals, x);
-    let exact = format!("{:.*}", decimals + 30, x);
-    let (int_part, frac) = exact.split_once('.').unwrap_or((&exact, ""));
-    let tail = &frac[decimals.min(frac.len())..];
-    if tail.starts_with('5') && tail[1..].chars().all(|c| c == '0') {
-        // A tie: round away from zero.
-        let keep = format!("{}.{}", int_part, &frac[..decimals.min(frac.len())]);
-        let up = 10f64.powi(-(decimals as i32)) * if x < 0.0 { -1.0 } else { 1.0 };
-        let v: f64 = keep.parse::<f64>().unwrap_or(x) + up;
-        return format!("{:.*}", decimals, v);
+    // Shortest round-trip digits: x = 0.d1 d2 ... * 10^point.
+    let e = format!("{:e}", x.abs());
+    let (mant, exp) = e.split_once('e').expect("exponent");
+    let mut ds: Vec<u8> = mant.bytes().filter(u8::is_ascii_digit).map(|c| c - b'0').collect();
+    let mut point = exp.parse::<i64>().expect("exponent") + 1;
+    if point < 1 {
+        // At least one digit before the point.
+        let pad = (1 - point) as usize;
+        ds.splice(0..0, std::iter::repeat_n(0, pad));
+        point = 1;
+    }
+    let mut point = point as usize;
+    let keep = point + decimals;
+    if ds.len() < keep + 1 {
+        ds.resize(keep + 1, 0);
+    }
+    let up = ds[keep] >= 5;
+    ds.truncate(keep);
+    if up {
+        let mut k = keep;
+        loop {
+            if k == 0 {
+                ds.insert(0, 1);
+                point += 1;
+                break;
+            }
+            k -= 1;
+            if ds[k] == 9 {
+                ds[k] = 0;
+            } else {
+                ds[k] += 1;
+                break;
+            }
+        }
+    }
+    let int_digits: String = ds[..point].iter().map(|d| (b'0' + d) as char).collect();
+    let int_digits = int_digits.trim_start_matches('0');
+    let mut s = String::new();
+    if x.is_sign_negative() {
+        s.push('-');
+    }
+    s.push_str(if int_digits.is_empty() { "0" } else { int_digits });
+    if decimals > 0 {
+        s.push('.');
+        s.extend(ds[point..].iter().map(|d| (b'0' + d) as char));
     }
     s
 }
@@ -92,7 +127,17 @@ mod tests {
         assert_eq!(fixed(0.125, 2), "0.13");
         assert_eq!(fixed(2.5, 0), "3");
         assert_eq!(fixed(-2.5, 0), "-3");
-        assert_eq!(fixed(1.005, 2), "1.00"); // 1.005 is just below in binary
+        assert_eq!(fixed(1.005, 2), "1.01"); // just below in binary, but Java rounds the shortest digits
+        assert_eq!(fixed(3.815, 2), "3.82");
+        assert_eq!(fixed(3.8149999999999995, 2), "3.81");
+        assert_eq!(fixed(2.675, 1), "2.7");
+        assert_eq!(fixed(1e-5, 2), "0.00");
+        assert_eq!(fixed(0.045, 2), "0.05");
+        assert_eq!(fixed(12.345, 1), "12.3");
+        assert_eq!(fixed(9.996, 2), "10.00");
+        assert_eq!(fixed(-0.001, 2), "-0.00");
+        assert_eq!(fixed(123456789.0, 2), "123456789.00");
+        assert_eq!(fixed(1.5e20, 0), "150000000000000000000");
         assert_eq!(fixed(97.5, 1), "97.5");
         assert_eq!(fixed(1.0 / 3.0, 3), "0.333");
     }

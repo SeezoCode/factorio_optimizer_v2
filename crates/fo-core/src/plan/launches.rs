@@ -41,10 +41,16 @@ pub fn with_launch_products(data: RootData) -> RootData {
                     Value::Number(n) => n.to_string(),
                     _ => return None,
                 };
-                let amount = num(o, "amount")
-                    .unwrap_or_else(|| (num(o, "amount_min").unwrap_or(0.0) + num(o, "amount_max").unwrap_or(0.0)) / 2.0);
+                let amount = num(o, "amount").unwrap_or_else(|| {
+                    (num(o, "amount_min").unwrap_or(0.0) + num(o, "amount_max").unwrap_or(0.0)) / 2.0
+                });
                 let type_ = o.get("type").and_then(|t| t.as_str()).unwrap_or("item").to_string();
-                Some(Product { type_, name, amount: amount * num(o, "probability").unwrap_or(1.0), ..Default::default() })
+                Some(Product {
+                    type_,
+                    name,
+                    amount: amount * num(o, "probability").unwrap_or(1.0),
+                    ..Default::default()
+                })
             })
             .filter(|p| p.amount > 0.0)
             .collect();
@@ -61,11 +67,15 @@ pub fn with_launch_products(data: RootData) -> RootData {
         let n = silo.rocket_parts_required as f64;
         for (payload, back) in &payloads {
             let name = format!("{}{}{}", part.name, LAUNCH_MARK, payload);
-            let products: Vec<Product> =
-                back.iter().map(|p| Product { amount: p.amount / n, ..p.clone() }).collect();
+            let products: Vec<Product> = back.iter().map(|p| Product { amount: p.amount / n, ..p.clone() }).collect();
             let mut r = part.clone();
             r.name = name.clone();
-            r.ingredients.push(Ingredient { type_: "item".into(), name: payload.clone(), amount: 1.0 / n, ..Default::default() });
+            r.ingredients.push(Ingredient {
+                type_: "item".into(),
+                name: payload.clone(),
+                amount: 1.0 / n,
+                ..Default::default()
+            });
             r.main_product = products.first().cloned();
             r.products = products;
             // The game hides its part recipe (a silo is set to it, never chosen); a payload's variant is a choice.

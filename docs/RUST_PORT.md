@@ -73,10 +73,16 @@ tests/golden/           outputs of the Kotlin version for parity checks (kept af
   invariants (a bug) → `panic!` with the same message. `runCatching` → explicit `Result` handling.
 - **Randomness**: Kotlin uses `java.util.SplittableRandom` (13 places) and `java.util.Random` (2): ported bit for bit
   (`util::SplittableRandom`, `util::JavaRandom`) so a seeded single-threaded part gives the same numbers.
-- **Collections**: Kotlin `HashMap`/`HashSet` iteration order is Java's hash order. Where the order changes a result,
-  the Rust version uses a deterministic order (insertion or sorted) and the difference is listed under "Known
-  differences" below with how it was checked.
-- **Floats**: f64 everywhere Kotlin has Double; formatting of reports follows Kotlin's (`%.1f` etc.).
+- **Collections**: Kotlin's `mutableMapOf`, `mutableSetOf`, `groupBy`, `associate*`, `toSet` keep insertion order:
+  `IndexMap`/`IndexSet`. Kotlin `HashMap`/`HashSet` iterate in Java's hash order: where that order changes a result
+  (which of several maximum flows a max flow finds, the order of errors or of items in a message), the Rust version
+  iterates in the same order with `util::jhash::{JMap, JSet}` (Java's bucket layout: hash spread, table doubling,
+  insertion order within a bucket; not Java's tree bins for 9+ colliding keys). Lookup-only maps are `HashMap`. Where
+  a deterministic order of its own is used instead, the difference is listed under "Known differences" below.
+- **Floats**: f64 everywhere Kotlin has Double; formatting of reports follows Kotlin's (`%.1f` etc.): `util::fmt::fixed`
+  rounds the shortest decimal form half up, as Java's Formatter does (3.815, just below in binary, prints "3.82").
+  Kotlin's `sum()` starts from +0.0 (`util::ksum`; Rust's `Sum` from -0.0), `maxOf`/`minOf` are Java's `Math.max`/`min`
+  (`util::jmax`/`jmin`: NaN and signed zeros).
 
 ## Parity
 
@@ -102,7 +108,7 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 | emit: codec, blueprints | emit/Encode.kt, Blueprint.kt | exact: 15 blueprints up to 58k entities, every feature (tests/blueprint_parity.rs) |
 | emit: verify kit | emit/VerifyKit.kt | exact: 28 cases + t1-hand, as data (resources/verify_kit.json) |
 | plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon: equivalence run pending |
-| validate | validate/ | |
+| validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word; 4-5x faster (tests/validate_parity.rs) |
 | route | route/ | |
 | place | place/ | |
 | power | power/ | |
@@ -130,6 +136,9 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 - Quality production keeps the data's recipe and item order, variants after (Kotlin: Java hash order). Only the order
   of the planner's columns depends on it. Raw by-product items are added in name order (Kotlin: hash order).
 - Modules and beacons a job names are checked before planning (Kotlin: on first use, with the same messages).
+- Validator: with rates checked, an inserter from a machine the validator knows nothing about (no spec, recipe not in
+  the data) into another machine made the Kotlin version fail (`machineOutput(it)!!`); the Rust version leaves that
+  pair out of direct insertion. Validator goldens of whole blueprints are taken without rate checks for this reason.
 
 ## Kotlin bugs kept for parity (fix after sign-off)
 
@@ -143,3 +152,6 @@ them with the Java programs in `tests/golden/src/` (run from the repository root
 - 2026-12-05 15:25 UTC: blueprints and the verification kit (exact).
 - 2026-12-05 16:40 UTC: planner (HiGHS, `plan::solver`), modules, quality, by-products, launches. 49 plans identical;
   goldens per job in tests/golden/plans (PlanDump.java, one JVM per job).
+- 2026-12-05 16:30 UTC (clock): validator (`validate`, with `place::connections_of`, `power::heat`): exact on every golden
+  layout and breakage (ValidateDump.java). Java hash order emulated where it matters (`util::jhash`); `fixed` now
+  rounds as Java's Formatter does.
