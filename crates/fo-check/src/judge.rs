@@ -628,7 +628,8 @@ pub fn judge(report: &Value, ports: Option<&Value>, plan: Option<&Value>, o: &Ju
                     .join(", "),
                 _ => String::new(),
             };
-            let edge = pp.get("edge").map_or_else(String::new, str_value);
+            // (verify.py failed on a port whose edge is null.)
+            let edge = pp.get("edge").filter(|e| !e.is_null()).map_or_else(String::new, str_value);
             p(format!(
                 "  {} at ({},{}) {} {}  planned {}  {}%{}{}{}",
                 ljust(item, 34),

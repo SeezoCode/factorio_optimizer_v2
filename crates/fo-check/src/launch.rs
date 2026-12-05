@@ -382,6 +382,22 @@ fn drive(
         str_opt(params.get("measure_s"))
     ));
     let script_output = game.user.join("script-output");
+    // (The built copy first: verify.py returned for --export-only before copying it.)
+    if let Some(to) = params.get("export_built").filter(|v| truthy(v)) {
+        let built = script_output.join("factorio-optimizer-built.txt");
+        let to = str_value(to);
+        if built.exists() {
+            std::fs::copy(&built, &to)?;
+            ctl.say(&format!("built copy written to {to}"));
+        } else {
+            let warnings: Vec<String> = started
+                .get("warnings")
+                .and_then(|w| w.as_array())
+                .map(|w| w.iter().map(str_value).collect())
+                .unwrap_or_default();
+            ctl.say(&format!("the built copy was not written: {}", warnings.join("; ")));
+        }
+    }
     if let Some(to) = params.get("export_model").filter(|v| truthy(v)) {
         // The flow simulator's model (tools/flow-sim), written by the game right after the build.
         let exp = script_output.join("flow-sim-model.json");
@@ -397,21 +413,6 @@ fn drive(
         }
         if o.export_only {
             return Ok(GameEnd::ExportOnly);
-        }
-    }
-    if let Some(to) = params.get("export_built").filter(|v| truthy(v)) {
-        let built = script_output.join("factorio-optimizer-built.txt");
-        let to = str_value(to);
-        if built.exists() {
-            std::fs::copy(&built, &to)?;
-            ctl.say(&format!("built copy written to {to}"));
-        } else {
-            let warnings: Vec<String> = started
-                .get("warnings")
-                .and_then(|w| w.as_array())
-                .map(|w| w.iter().map(str_value).collect())
-                .unwrap_or_default();
-            ctl.say(&format!("the built copy was not written: {}", warnings.join("; ")));
         }
     }
     wait_game(game, o, params, ck_dir, &started, ctl)

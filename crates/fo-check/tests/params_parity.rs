@@ -113,7 +113,18 @@ fn check_case(
         None if p.blueprint != inputs.blueprint => fails.push(format!("{label}: the blueprint changed, golden not")),
         None => {}
         Some(h) => {
-            let got = sha256(&dumps_tight(&decode(&p.blueprint).expect("blueprint")));
+            let mut bp = decode(&p.blueprint).expect("blueprint");
+            // A base game job (no data file) is tagged with the built-in game data here: its makers of targets carry
+            // "target", which verify.py never gave them (it looked for data/recipes.json). Without those, the rest is
+            // verify.py's.
+            let base_game = inputs.job.as_ref().is_none_or(|j| j.get("data").is_none_or(|d| d.is_null()));
+            if base_game {
+                let n = strip_targets(&mut bp);
+                if n == 0 {
+                    fails.push(format!("{label}: no maker of a target tagged as such"));
+                }
+            }
+            let got = sha256(&dumps_tight(&bp));
             if got != h {
                 fails.push(format!("{label}: blueprint hash {got}, golden {h}"));
             }

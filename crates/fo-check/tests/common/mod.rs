@@ -155,6 +155,17 @@ pub fn order_diffs(a: &Value, b: &Value, path: &str, out: &mut Vec<String>) {
     }
 }
 
+/// Takes the "target" flag out of every machine's flow tags; returns how many had it.
+pub fn strip_targets(bp: &mut Value) -> usize {
+    let mut n = 0;
+    for e in bp["blueprint"]["entities"].as_array_mut().into_iter().flatten() {
+        if let Some(flow) = e.pointer_mut("/tags/flow").and_then(|f| f.as_object_mut()) {
+            n += usize::from(flow.shift_remove("target").is_some());
+        }
+    }
+    n
+}
+
 fn short(v: &Value) -> String {
     let s = v.to_string();
     if s.chars().count() > 300 {

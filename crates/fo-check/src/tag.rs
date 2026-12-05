@@ -406,7 +406,14 @@ pub fn merge_built(bp_obj: &mut Value, built_obj: &Value, pipes: &BTreeSet<Strin
     let Some(anchor) = ents.iter().find(|e| e.get("recipe").is_some_and(truthy)) else {
         bail!("the blueprint has no machine with a recipe to match the built copy by");
     };
-    let sample: Vec<&Value> = bents.iter().step_by(29).collect();
+    // (Every 29th of the entities both should have. tag.py sampled every 29th of all the built copy's entities, the
+    // test copy's port loaders and infinity chests and the parts the check added among them, which the blueprint
+    // does not have: in a small factory two of five samples could be such, and a built copy that matched was refused.)
+    let shared = |e: &&Value| {
+        let n = sget(e, "name");
+        !n.contains("loader") && !n.contains("infinity") && !EXTRAS.contains(&n) && !pipes.contains(n)
+    };
+    let sample: Vec<&Value> = bents.iter().filter(shared).step_by(29).collect();
     let mut best: Option<(usize, PyNum, PyNum)> = None;
     let pos = |e: &Value, k: &str| PyNum::of(&e["position"][k]);
     for e in bents {
@@ -419,10 +426,9 @@ pub fn merge_built(bp_obj: &mut Value, built_obj: &Value, pipes: &BTreeSet<Strin
             }
         }
     }
-    let Some((n, dx, dy)) = best.filter(|(n, _, _)| *n as f64 >= 0.8 * sample.len() as f64) else {
+    let Some((_, dx, dy)) = best.filter(|(n, _, _)| *n as f64 >= 0.8 * sample.len() as f64) else {
         bail!("the built copy does not match this blueprint");
     };
-    let _ = n;
     let num_of = |e: &Value| e.get("entity_number").and_then(|n| n.as_i64()).unwrap_or(0);
     let last = ents.iter().map(num_of).max().unwrap_or(0);
     let mut nxt = last + 1;
@@ -565,18 +571,24 @@ pub struct TagArgs {
     pub output: Option<std::path::PathBuf>,
 }
 
-/// The recipes tag.py reads: [file], else the job's data file, else data/recipes.json, opened as given (relative to
-/// [cwd]); none when it is not there.
+/// The recipes to tag with: [file], else the job's data file, else the built-in game data (recipes.json), opened as
+/// given (relative to [cwd]), else built into the optimizer; none when it is not found. (tag.py looked for
+/// `data/recipes.json`, which is not there, so a base game job's makers of targets were never tagged as such.)
 pub fn recipes_for(job: &Value, file: Option<&str>, cwd: &Path) -> Result<Recipes> {
     let data = file
         .map(str::to_string)
         .or_else(|| job.get("data").filter(|d| truthy(d)).and_then(|d| d.as_str()).map(str::to_string))
-        .unwrap_or_else(|| "data/recipes.json".into());
+        .unwrap_or_else(|| "recipes.json".into());
     let p = cwd.join(&data);
-    if !p.exists() {
-        return Ok(Recipes::new());
-    }
-    crate::params::recipe_products(&std::fs::read_to_string(&p).with_context(|| p.display().to_string())?)
+    let text = if p.exists() {
+        std::fs::read_to_string(&p).with_context(|| p.display().to_string())?
+    } else {
+        match fo_core::data::loader::built_in(&data) {
+            Some(t) => t.to_string(),
+            None => return Ok(Recipes::new()),
+        }
+    };
+    crate::params::recipe_products(&text)
 }
 
 /// tag.py main on run folder [out] (either layout: the built plan, ports.json and the blueprint file are read from

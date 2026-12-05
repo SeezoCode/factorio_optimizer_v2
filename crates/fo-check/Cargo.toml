@@ -5,10 +5,6 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 
-[[bin]]
-name = "fo-check"
-path = "src/bin/fo-check.rs"
-
 [dependencies]
 fo-core = { path = "../fo-core" }
 anyhow.workspace = true

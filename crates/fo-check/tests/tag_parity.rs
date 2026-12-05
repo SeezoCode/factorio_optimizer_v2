@@ -30,7 +30,7 @@ fn flag<'a>(flags: &'a [String], name: &str) -> Option<&'a str> {
 #[test]
 fn tags_match_tag_py() {
     let gold = golden("tag.json.gz").expect("tests/golden/check/tag.json.gz");
-    let (mut cases, mut with_built) = (0, 0);
+    let (mut cases, mut with_built, mut fixed, mut failed) = (0, 0, 0, 0);
     let mut fails: Vec<String> = vec![];
     let tmp = scratch("tag");
     for g in gold.as_array().expect("cases") {
@@ -59,7 +59,32 @@ fn tags_match_tag_py() {
         };
         // (tag.py ran in the repository, which a relative data file is read from.)
         let recipes = recipes_for(&job, a.recipes.as_deref(), &root()).expect("recipes");
+        // A base game job (no data file, no --recipes) is tagged with the built-in game data here: its makers of
+        // targets carry "target", which tag.py never gave them (it looked for data/recipes.json). Without those, the
+        // rest is tag.py's.
+        let base_game = job.get("data").is_none_or(|d| d.is_null()) && a.recipes.is_none();
+        let failed_before = fails.len();
         match tag_run(&folder, &a, &recipes) {
+            // tag.py refused a built copy that matched when two of its five samples were port parts (rs_rg): it is
+            // merged here.
+            Ok((t, _))
+                if g["error"].as_str().is_some_and(|e| e.ends_with("the built copy does not match this blueprint")) =>
+            {
+                fixed += 1;
+                let bp = decode(&t.blueprint).expect("tagged blueprint");
+                let source = std::fs::read_to_string(
+                    folder
+                        .join(if layout == "rust" { "emit" } else { "" })
+                        .join(a.blueprint.as_deref().unwrap_or("best_output_string.txt")),
+                )
+                .expect("blueprint");
+                let n = |b: &Value| b["blueprint"]["entities"].as_array().map_or(0, |a| a.len());
+                if n(&bp) < n(&decode(&source).expect("blueprint"))
+                    || !t.lines.iter().any(|l| l.starts_with("added from"))
+                {
+                    fails.push(format!("{case}: the built copy was not merged: {:?}", t.lines));
+                }
+            }
             Err(e) => {
                 // (tag.py's own errors are sys.exit messages: "SystemExit: <message>".)
                 let got = format!("{e:#}");
@@ -78,7 +103,10 @@ fn tags_match_tag_py() {
                 if lines != want {
                     fails.push(format!("{case}: lines {lines:?}\n   golden {want:?}"));
                 }
-                let bp = decode(&t.blueprint).expect("tagged blueprint");
+                let mut bp = decode(&t.blueprint).expect("tagged blueprint");
+                if base_game && !a.merge_only && strip_targets(&mut bp) == 0 {
+                    fails.push(format!("{case}: no maker of a target tagged as such"));
+                }
                 if let Some(d) = first_diff(&tag_rows(&bp), &g["tags"], "tags") {
                     fails.push(format!("{case}: {d}"));
                 }
@@ -98,8 +126,12 @@ fn tags_match_tag_py() {
                 }
             }
         }
+        failed += usize::from(fails.len() > failed_before);
     }
     let _ = std::fs::remove_dir_all(&tmp);
-    eprintln!("tag: {cases} cases ({with_built} with a built copy), {} as tag.py", cases - fails.len().min(cases));
+    eprintln!(
+        "tag: {cases} cases ({with_built} with a built copy), {} as tag.py, {fixed} where tag.py failed",
+        cases - failed - fixed
+    );
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }

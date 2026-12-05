@@ -6,7 +6,7 @@
 //! hashes, so it changes from run to run) are in name order here. The lines verify.py prints on the way are returned
 //! with it.
 
-use crate::inputs::{find_file, CheckInputs, GameEnv};
+use crate::inputs::{CheckInputs, GameEnv};
 use crate::options::Options;
 use crate::py::{base, fmt_g, fsum, hash_base, py_max, py_min, repr_f64, repr_value, truthy, PyNum};
 use crate::tag;
@@ -165,13 +165,13 @@ pub fn recipe_products(text: &str) -> Result<tag::Recipes> {
         .collect())
 }
 
-/// The recipes of the job's data file for tag.py (verify.py: `data/recipes.json` when the job names none; none when
-/// the file is not found).
+/// The recipes of the job's data file for tagging: the built-in game data (recipes.json) when the job names none;
+/// none when the file is not found. (verify.py looked for `data/recipes.json`, which is not there, so a base game
+/// job's makers of targets were never tagged as such.)
 fn job_recipes(job: Option<&Value>, env: &GameEnv) -> Result<tag::Recipes> {
-    let name =
-        job.and_then(|j| j.get("data")).filter(|d| truthy(d)).and_then(|d| d.as_str()).unwrap_or("data/recipes.json");
-    match find_file(name, &env.repo) {
-        Some(p) => recipe_products(&std::fs::read_to_string(&p).with_context(|| format!("{}", p.display()))?),
+    let name = job.and_then(|j| j.get("data")).filter(|d| truthy(d)).and_then(|d| d.as_str()).unwrap_or("recipes.json");
+    match crate::inputs::data_text(name, &env.repo) {
+        Some(text) => recipe_products(&text).with_context(|| name.to_string()),
         None => Ok(IndexMap::new()),
     }
 }
@@ -840,8 +840,8 @@ fn meters(
             params.insert("vb_caps".into(), Value::Object(caps));
         }
         if a.meter_start {
-            let most =
-                start.values().copied().reduce(py_max).ok_or_else(|| anyhow!("max() arg is an empty sequence"))?;
+            // (verify.py's max() failed on a plan without users to start: none is 0 here.)
+            let most = start.values().copied().reduce(py_max).unwrap_or(0.0);
             params.insert("meter_start".into(), Value::Object(start.iter().map(|(k, v)| (k.clone(), f(*v))).collect()));
             say(format!(
                 "meter-start: each meter starts with its users' first batch in hand (up to {} crafts)",
@@ -1068,6 +1068,10 @@ fn with_built(
     params: &mut Params,
     say: &mut impl FnMut(String),
 ) -> Result<()> {
+    // (verify.py merged the built copy first and refused the options after.)
+    if a.relief_exits || a.real_voids {
+        bail!("--with-built brings the exits and voids with the blueprint: leave out --relief-exits and --real-voids");
+    }
     let ents = arr(bp_obj["blueprint"].get("entities"));
     let mut pipes: BTreeSet<String> = ents
         .iter()
@@ -1104,9 +1108,6 @@ fn with_built(
         .collect();
     bp_obj["blueprint"]["entities"] = Value::Array(kept);
     bp_obj["blueprint"]["wires"] = Value::Array(wires);
-    if a.relief_exits || a.real_voids {
-        bail!("--with-built brings the exits and voids with the blueprint: leave out --relief-exits and --real-voids");
-    }
     params.insert("bp_exits".into(), json!(true));
     params.insert("relief".into(), json!(true));
     let mut sorted: Vec<(&String, &i64)> = added.iter().collect();

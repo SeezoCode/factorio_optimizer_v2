@@ -51,6 +51,8 @@ crates/fo-core          the optimizer library: data, geom, config, emit, plan, v
 crates/fo-run           phases, run folder, manifests, event log, commands, job queue
 crates/fo               the `fo` binary: CLI and the browser UI's server (axum); ui/ assets embedded
 crates/flow-sim         the flow model (moved from tools/flow-sim), a library and its own binary
+crates/fo-check         the in-game check's launcher (verify.py), help levels (launch.py LEVELS), the verdict,
+                        tagging (tag.py): a library and the `fo-check` binary
 ui/                     the browser UI (static files)
 tests/golden/           outputs of the Kotlin version for parity checks (kept after the Kotlin code is gone)
 ```
@@ -134,7 +136,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | phases, events, queue, CLI | Main.kt, blocks/Engine.kt, Factory.kt runFactory | crates/fo-run: run folder, manifests with input hashes and stale phases, events.jsonl, commands.jsonl with answers; phases plan, split, blocks, stitch (on command), search, emit, run end to end on a one-box job and a two-block factory. crates/fo: the CLI (new, run, phase, status, cmd, log, serve, tuning, verify-kit, test-copy) and the job queue (child processes, core budget, phases of a run in order but a stitch beside its block search, hard time limits: stop now, then kill). To do: reshape and merge as phases; calibrate |
 | server + UI | ui/Server.kt, resources/ui | crates/fo/src/server.rs (axum: runs, phases, files, events over SSE from a byte offset, commands, queue, jobs, validation, icons when the game's graphics are there) and ui/ (runs and phases with start/stop, live status with the block engine's controls, commands with their answers, the log, layouts with belts drawn as belts: tier rails, curves, undergrounds with hoods, splitters, and the planned items moving at belt speed on both lanes, through undergrounds). Tested headless: a factory run created, planned, split and searched from the page, steered (pause, resume, focus, skip, lanes, stop), stitch refused while blocks lacked layouts |
 | flow model from layout, sim phase | tools/flow-sim | |
-| game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py | |
+| game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels) | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). Not ported: the analysis scripts beside verify.py |
 | remove Kotlin + Python | | |
 
 ## Known differences from the Kotlin version
@@ -175,6 +177,41 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   integrality tolerance, and the big-M bound then lets x carry crafts nobody paid a machine for). Base, Space Age and
   Krastorio plans are unchanged; Pyanodon plans get better (chem_margin: 424 machines instead of Kotlin's 487).
 - The stitch phase runs only on command (the Kotlin version stitched previews by itself while blocks were searched).
+
+## The game check (crates/fo-check): differences from the Python tools, bugs fixed
+
+The user dropped exact parity for the Python tools (2026-12-05 ~21:45 UTC): fo-check is tested for behaviour, and the
+goldens taken from verify.py and tag.py (tests/golden/check, dump.py) stay as regression checks with the fixes below
+allowed for.
+
+Differences on purpose:
+
+- Maps verify.py and tag.py filled from sets (loop_first, loop_budget, purpose, reserve_lf, disposal's lists) are in
+  name order (Python: string hash order, another each run).
+- The user's mods folder is listed sorted (Python: in the order the system gives), so of two copies of a mod with the
+  same version the first by file name wins.
+- A job's data file that is not on disk is taken from the data built into the optimizer (for mods_for and tagging).
+- The caller can stop a check (a flag): with a checkpoint folder the game is saved there first, so --resume goes on.
+- What verify.py printed goes to a callback line by line; the verdict is data too (ports, totals, machine groups, idle
+  machines, stuck inserters by kind).
+- Kept as verify.py has it: an option given as 0 counts as off (the check's Lua reads 0 as true, so 0 was never sent).
+
+Python bugs fixed:
+
+1. A base game job (no data file) was tagged without game data: verify.py and tag.py looked for `data/recipes.json`,
+   which is not there, so the makers of the targets never got `target` in their flow tags (--flow-mod, --circuit, tag).
+   The built-in recipes.json is used now.
+2. tag.py `--built` sampled every 29th entity of the built copy, port loaders, infinity chests and the check's own
+   parts among them, which the blueprint does not have: in a small factory two of five samples could be such and a
+   built copy that matched was refused ("the built copy does not match this blueprint", rs_rg). Only entities both
+   should have are sampled now.
+3. `--export-only` returned before `--export-built` copied the built copy out.
+4. The verdict failed on a port whose `edge` is null.
+5. `--meter-start` failed (max of an empty sequence) on a plan where no machine had users to start with.
+6. `--with-built` merged the built copy before refusing `--relief-exits`/`--real-voids`; it refuses first now.
+
+Not ported (verify.py does not import them; analysis scripts run by hand on a report or a run): shortfall.py,
+starve.py, stall.py, why.py, pipes.py, overflow_last.py, bench.py, blocks.py, chains.py, live.py, nets.py.
 
 ## Kotlin bugs kept for parity (fix after sign-off)
 
@@ -249,3 +286,10 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
   the browser page are in: the queue runs a run's phases in order (a stitch may run beside the block search), the page
   follows events.jsonl over SSE, sends commands and shows their answers, and draws layouts with belts as belts and the
   planned items moving on them. `fo serve --runs <dir>`; FO_UI_DIR serves ui/ from disk while editing it.
+- 2026-12-05 22:06 UTC: the game check (crates/fo-check, `fo-check`): verify.py's options, params, mods, RCON, server
+  run, checkpoints and --resume, report and verdict; launch.py's levels; tag.py. Parity with the Python tools was
+  dropped by the user on the way: tested for behaviour without the game (hand-made reports, blueprints and mod
+  folders, a fake game for the launcher, every level from a real run of src/test/resources/jobs/t3.json kept in
+  tests/golden/check/runs/t3), the Python goldens kept as regression checks. Six Python bugs fixed (see the game
+  check's section). In the game (Factorio 2.1 headless, here): t3 passes at L0, L2, L1c and L4; at L0 with a
+  checkpoint every 6 s, then --resume from the last one, whose report is the same as the run's to the end.
