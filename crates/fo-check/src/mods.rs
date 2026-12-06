@@ -3,8 +3,8 @@
 //!
 //! The mods are taken from the game's user folder (install them in game first; they may stay disabled there). They
 //! and their required dependencies are enabled in a mod folder of the check's own, together with the verify mod
-//! (mods/factorio-optimizer-verify), so the user's own mod list is never changed. It has a data folder of its own too, so it
-//! runs beside a game the user has open and leaves its saves, logs and settings alone.
+//! (mods/factorio-optimizer-verify), so the user's own mod list is never changed. It has a data folder of its own
+//! too, so it runs beside a game the user has open and leaves its saves, logs and settings alone.
 
 use crate::inputs::{find_file, GameEnv};
 use crate::py::dumps_indent;
@@ -251,7 +251,8 @@ pub struct InGameMod<'a> {
 
 /// The check's own mod. Its probes and live queries are sent over RCON from the repository, so they stay out of the
 /// copy (and with them the samples probes/out collects).
-pub const VERIFY_MOD: InGameMod<'static> = InGameMod { dir: "mods/factorio-optimizer-verify", ignore: &["probes", "live"] };
+pub const VERIFY_MOD: InGameMod<'static> =
+    InGameMod { dir: "mods/factorio-optimizer-verify", ignore: &["probes", "live"] };
 /// The factory-flow mod (--flow-mod), without its notes.
 pub const FLOW_MOD: InGameMod<'static> = InGameMod { dir: "mods/factory-flow", ignore: &["*.md"] };
 /// The flow-combinator mod (--circuit), without its notes and its sandbox tests.
