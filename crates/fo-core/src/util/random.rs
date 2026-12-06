@@ -1,13 +1,11 @@
-//! Java's random number generators, bit for bit: the Kotlin version used `java.util.SplittableRandom` (the annealers,
-//! floorplanner, partitioner, trials) and `java.util.Random` (shuffles in the router's endgame and the trial's nudges),
-//! so a seeded single-threaded part of the Rust version draws the same numbers and can be compared run for run.
-//!
-//! References: OpenJDK 21 `java.util.SplittableRandom`, `jdk.internal.util.random.RandomSupport.boundedNextInt`,
-//! `java.util.Random`, `java.util.Collections.shuffle`.
+//! The seeded random number generator every random choice uses (the annealers, floorplanner, partitioner, trials,
+//! the router's endgame): SplitMix64 (Steele, Lea and Flood, "Fast splittable pseudorandom number generators", 2014),
+//! the generator of OpenJDK's `java.util.SplittableRandom`. The same seed gives the same numbers on every platform, so
+//! a seeded single-threaded run repeats exactly.
 
 const GOLDEN_GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
 
-/// `java.util.SplittableRandom` (SplitMix64), as constructed from a seed: `new SplittableRandom(seed)`.
+/// A SplitMix64 stream from a seed.
 #[derive(Clone, Debug)]
 pub struct SplittableRandom {
     seed: u64,
@@ -35,29 +33,29 @@ impl SplittableRandom {
         self.seed
     }
 
-    /// `nextInt()`: any int.
+    /// Any int.
     pub fn next_int(&mut self) -> i32 {
         let s = self.next_seed();
         mix32(s)
     }
 
-    /// `nextLong()`: any long.
+    /// Any long.
     pub fn next_long(&mut self) -> i64 {
         let s = self.next_seed();
         mix64(s) as i64
     }
 
-    /// `nextDouble()`: in [0, 1).
+    /// In [0, 1).
     pub fn next_double(&mut self) -> f64 {
         ((self.next_long() as u64) >> 11) as f64 * (1.0 / (1u64 << 53) as f64)
     }
 
-    /// `nextBoolean()`.
+    /// True or false.
     pub fn next_boolean(&mut self) -> bool {
         self.next_int() < 0
     }
 
-    /// `nextInt(bound)`: in [0, bound). Panics when bound <= 0, as Java throws.
+    /// In [0, bound), uniformly (rejection sampling). Panics when bound <= 0.
     pub fn next_int_bound(&mut self, bound: i32) -> i32 {
         assert!(bound > 0, "bound must be positive");
         let mut r = self.next_int();
@@ -77,7 +75,7 @@ impl SplittableRandom {
         r
     }
 
-    /// `nextInt(origin, bound)`: in [origin, bound). Panics when origin >= bound, as Java throws.
+    /// In [origin, bound), uniformly. Panics when origin >= bound.
     pub fn next_int_range(&mut self, origin: i32, bound: i32) -> i32 {
         assert!(origin < bound, "bound must be greater than origin");
         let mut r = self.next_int();
@@ -103,76 +101,18 @@ impl SplittableRandom {
         r
     }
 
-    /// `nextInt(bound)` for a `usize` bound (a collection's size), as an index.
+    /// In [0, len): an index into a collection of [len] elements.
     pub fn index(&mut self, len: usize) -> usize {
         self.next_int_bound(i32::try_from(len).expect("bound fits an int")) as usize
     }
-}
 
-/// `java.util.Random` (the 48-bit linear congruential generator), as constructed from a seed: `new Random(seed)`.
-#[derive(Clone, Debug)]
-pub struct JavaRandom {
-    seed: u64,
-}
-
-const MULTIPLIER: u64 = 0x5_DEEC_E66D;
-const ADDEND: u64 = 0xB;
-const MASK: u64 = (1 << 48) - 1;
-
-impl JavaRandom {
-    pub fn new(seed: i64) -> Self {
-        JavaRandom { seed: (seed as u64 ^ MULTIPLIER) & MASK }
-    }
-
-    fn next(&mut self, bits: u32) -> i32 {
-        self.seed = self.seed.wrapping_mul(MULTIPLIER).wrapping_add(ADDEND) & MASK;
-        (self.seed >> (48 - bits)) as i64 as i32
-    }
-
-    /// `nextInt()`.
-    pub fn next_int(&mut self) -> i32 {
-        self.next(32)
-    }
-
-    /// `nextInt(bound)`: in [0, bound). Panics when bound <= 0, as Java throws.
-    pub fn next_int_bound(&mut self, bound: i32) -> i32 {
-        assert!(bound > 0, "bound must be positive");
-        let mut r = self.next(31);
-        let m = bound - 1;
-        if bound & m == 0 {
-            r = ((bound as i64 * r as i64) >> 31) as i32;
-        } else {
-            let mut u = r;
-            loop {
-                r = u % bound;
-                if u.wrapping_sub(r).wrapping_add(m) >= 0 {
-                    break;
-                }
-                u = self.next(31);
-            }
+    /// Shuffles [list] in place (Fisher-Yates): from the last element down, each swapped with a random one at or before
+    /// it.
+    pub fn shuffle<T>(&mut self, list: &mut [T]) {
+        for i in (1..list.len()).rev() {
+            let j = self.index(i + 1);
+            list.swap(i, j);
         }
-        r
-    }
-
-    /// `nextLong()`.
-    pub fn next_long(&mut self) -> i64 {
-        ((self.next(32) as i64) << 32).wrapping_add(self.next(32) as i64)
-    }
-
-    /// `nextDouble()`: in [0, 1).
-    pub fn next_double(&mut self) -> f64 {
-        let hi = (self.next(26) as i64) << 27;
-        (hi + self.next(27) as i64) as f64 * (1.0 / (1u64 << 53) as f64)
-    }
-}
-
-/// `java.util.Collections.shuffle(list, rnd)` (what Kotlin's `shuffle(java.util.Random)` and
-/// `shuffled(java.util.Random)` call): from the end, each element swapped with a random one at or before it.
-pub fn shuffle<T>(list: &mut [T], rnd: &mut JavaRandom) {
-    let n = list.len();
-    for i in (2..=n).rev() {
-        let j = rnd.next_int_bound(i32::try_from(i).expect("list fits an int")) as usize;
-        list.swap(i - 1, j);
     }
 }
 
@@ -180,45 +120,77 @@ pub fn shuffle<T>(list: &mut [T], rnd: &mut JavaRandom) {
 mod tests {
     use super::*;
 
-    // Reference values printed by OpenJDK 21 (tests/golden/java_random.txt has the program and its output).
+    /// The stream of seed 12345 must not change: seeded runs and the tests' goldens rest on it. (These are also the
+    /// numbers OpenJDK 21's `SplittableRandom(12345)` gives.)
     #[test]
-    fn splittable_random_matches_java() {
-        let golden = include_str!("../../../../tests/golden/java_random.txt");
-        let mut lines = golden.lines().filter(|l| !l.starts_with('#'));
-        let mut expect = |tag: &str| -> Vec<String> {
-            let l = lines.next().expect("golden line");
-            let (t, rest) = l.split_once(':').expect("tag");
-            assert_eq!(t, tag);
-            rest.split_whitespace().map(|s| s.to_string()).collect()
-        };
+    fn seeded_stream_is_fixed() {
         let mut r = SplittableRandom::new(12345);
-        let got: Vec<String> = (0..8).map(|_| r.next_int().to_string()).collect();
-        assert_eq!(got, expect("sr_nextInt"));
-        let got: Vec<String> = (0..8).map(|_| r.next_long().to_string()).collect();
-        assert_eq!(got, expect("sr_nextLong"));
-        let got: Vec<String> = (0..8).map(|_| (r.next_double().to_bits() as i64).to_string()).collect();
-        assert_eq!(got, expect("sr_nextDouble"));
-        let got: Vec<String> = (0..8).map(|_| r.next_boolean().to_string()).collect();
-        assert_eq!(got, expect("sr_nextBoolean"));
+        let ints: Vec<i32> = (0..8).map(|_| r.next_int()).collect();
+        assert_eq!(
+            ints,
+            [-1526108289, 384012526, -422007946, 1680581996, 986084586, -1013877753, -149321187, 343033459]
+        );
+        let longs: Vec<i64> = (0..8).map(|_| r.next_long()).collect();
+        assert_eq!(
+            longs,
+            [
+                8850488307750713623,
+                -2443789156207034673,
+                3405751836678233477,
+                7014104804809742358,
+                -4332380845156992924,
+                -2255473363551610283,
+                -544431147327423216,
+                7224149396417083062
+            ]
+        );
+        let doubles: Vec<u64> = (0..8).map(|_| r.next_double().to_bits()).collect();
+        assert_eq!(
+            doubles,
+            [
+                4605239802974473025,
+                4602761326225394711,
+                4605482288296655799,
+                4600447266125121430,
+                4594350665149228108,
+                4598960775894946002,
+                4595493571131521416,
+                4597905002180889508
+            ]
+        );
+        let bools: Vec<bool> = (0..8).map(|_| r.next_boolean()).collect();
+        assert_eq!(bools, [true, true, false, false, true, false, true, true]);
         let bounds = [1, 2, 3, 7, 10, 64, 1000, 1 << 30];
-        let got: Vec<String> = bounds.iter().map(|&b| r.next_int_bound(b).to_string()).collect();
-        assert_eq!(got, expect("sr_nextIntBound"));
+        let bounded: Vec<i32> = bounds.iter().map(|&b| r.next_int_bound(b)).collect();
+        assert_eq!(bounded, [0, 1, 2, 4, 0, 6, 238, 748681870]);
         let ranges = [(-1, 2), (-3, 4), (0, 1), (5, 13), (-100, -50), (i32::MIN, i32::MAX), (0, 1 << 30), (-7, 9)];
-        let got: Vec<String> = ranges.iter().map(|&(a, b)| r.next_int_range(a, b).to_string()).collect();
-        assert_eq!(got, expect("sr_nextIntRange"));
+        let ranged: Vec<i32> = ranges.iter().map(|&(a, b)| r.next_int_range(a, b)).collect();
+        assert_eq!(ranged, [-1, 3, 0, 12, -52, 777112832, 895119641, 0]);
+    }
 
-        let mut j = JavaRandom::new(-42);
-        let got: Vec<String> = (0..8).map(|_| j.next_int().to_string()).collect();
-        assert_eq!(got, expect("jr_nextInt"));
-        let got: Vec<String> = bounds.iter().map(|&b| j.next_int_bound(b).to_string()).collect();
-        assert_eq!(got, expect("jr_nextIntBound"));
-        let got: Vec<String> = (0..8).map(|_| j.next_long().to_string()).collect();
-        assert_eq!(got, expect("jr_nextLong"));
-        let got: Vec<String> = (0..8).map(|_| (j.next_double().to_bits() as i64).to_string()).collect();
-        assert_eq!(got, expect("jr_nextDouble"));
-        let mut v: Vec<i32> = (0..20).collect();
-        shuffle(&mut v, &mut JavaRandom::new(7));
-        let got: Vec<String> = v.iter().map(|x| x.to_string()).collect();
-        assert_eq!(got, expect("shuffle"));
+    #[test]
+    fn shuffle_permutes_and_repeats_with_the_seed() {
+        let shuffled = |seed: i64| {
+            let mut v: Vec<i32> = (0..20).collect();
+            SplittableRandom::new(seed).shuffle(&mut v);
+            v
+        };
+        let a = shuffled(7);
+        assert_eq!(a, shuffled(7));
+        assert_ne!(a, (0..20).collect::<Vec<i32>>());
+        let mut sorted = a.clone();
+        sorted.sort();
+        assert_eq!(sorted, (0..20).collect::<Vec<i32>>());
+        // Every element can land anywhere: over many seeds, element 0 reaches every position.
+        let mut seen = [false; 20];
+        for seed in 0..400 {
+            seen[shuffled(seed).iter().position(|&x| x == 0).unwrap()] = true;
+        }
+        assert!(seen.iter().all(|&s| s));
+        let mut empty: [i32; 0] = [];
+        SplittableRandom::new(1).shuffle(&mut empty);
+        let mut one = [5];
+        SplittableRandom::new(1).shuffle(&mut one);
+        assert_eq!(one, [5]);
     }
 }

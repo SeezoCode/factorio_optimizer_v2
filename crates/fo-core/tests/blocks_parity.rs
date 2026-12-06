@@ -1,6 +1,8 @@
 //! Parity of the block pieces with the Kotlin version (tests/golden/blocks.json.gz, written by
 //! tests/golden/src/BlocksDump.java): turned tiles and layouts, compaction, global routing and floorplans, each call
-//! with its arguments and the Kotlin result.
+//! with its arguments and the Kotlin result. Global routes' paths are compared as a map (by link id); a global route
+//! that differs on purpose (equally cheap cells leave the search in the order they were pushed, not in Java's heap
+//! order) passes while it routes as blessed (common::Blessed, tests/golden/blessed/blocks_parity.json).
 
 mod common;
 
@@ -154,7 +156,8 @@ fn plan_diff(k: &Value, p: &FpPlan) -> Option<String> {
         .or_else(|| list_diff("touches", &touches, &p.touches))
 }
 
-fn check(c: &Value, games: &mut HashMap<String, ()>) -> Option<String> {
+/// How the call differs from Kotlin's, and for calls that may be blessed, a digest of our result.
+fn check(c: &Value, games: &mut HashMap<String, ()>, ours: &mut Option<String>) -> Option<String> {
     let a = &c["args"];
     let k = &c["result"];
     let fname = c["fn"].as_str().unwrap();
@@ -202,9 +205,12 @@ fn check(c: &Value, games: &mut HashMap<String, ()>) -> Option<String> {
             let r = global_route(int(&a["w"]), int(&a["h"]), &blocked, &links, int(&a["cell"]), int(&a["rounds"]));
             let overflow: Vec<(Tile, i32)> =
                 k["overflow"].as_array().unwrap().iter().map(|p| (tile(&p["first"]), int(&p["second"]))).collect();
-            let paths: Vec<(i32, Vec<Tile>)> =
+            *ours = Some(common::digest_of(&r));
+            let mut paths: Vec<(i32, Vec<Tile>)> =
                 k["paths"]["$map"].as_array().unwrap().iter().map(|e| (int(&e[0]), tiles(&e[1]))).collect();
-            let ours_paths: Vec<(i32, Vec<Tile>)> = r.paths.iter().map(|(id, p)| (*id, p.clone())).collect();
+            paths.sort_by_key(|p| p.0);
+            let mut ours_paths: Vec<(i32, Vec<Tile>)> = r.paths.iter().map(|(id, p)| (*id, p.clone())).collect();
+            ours_paths.sort_by_key(|p| p.0);
             list_diff("overflow", &overflow, &r.overflow)
                 .or_else(|| same("rounds", (int(&k["rounds"]), int(&k["routed"]) as usize, int(&k["cell"])), (r.rounds, r.routed, r.cell)))
                 .or_else(|| list_diff("unreachable", &ints(&k["unreachable"]), &r.unreachable))
@@ -268,11 +274,17 @@ fn block_pieces_match_kotlin() {
             let mut games = HashMap::new();
             let mut counts: indexmap::IndexMap<String, (usize, usize)> = indexmap::IndexMap::new();
             let mut failures = vec![];
+            let mut blessed = common::Blessed::load("blocks_parity");
             for (i, c) in g.as_array().unwrap().iter().enumerate() {
                 let f = c["fn"].as_str().unwrap().to_string();
+                let mut ours: Option<String> = None;
+                let mut d = check(c, &mut games, &mut ours);
+                if let Some(digest) = ours {
+                    d = blessed.check(&format!("call {} {}", i, f), d, digest);
+                }
                 let e = counts.entry(f).or_default();
                 e.0 += 1;
-                match check(c, &mut games) {
+                match d {
                     None => e.1 += 1,
                     Some(d) => {
                         eprintln!("  call {}: {}", i, d);
@@ -280,8 +292,9 @@ fn block_pieces_match_kotlin() {
                     }
                 }
             }
+            blessed.save();
             for (f, (n, ok)) in &counts {
-                eprintln!("{}: {}/{} identical", f, ok, n);
+                eprintln!("{}: {}/{} identical or blessed", f, ok, n);
             }
             assert!(failures.is_empty(), "{} failures", failures.len());
         })

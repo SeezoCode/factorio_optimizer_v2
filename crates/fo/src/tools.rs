@@ -21,7 +21,7 @@ use fo_core::geom::{Kind, Layout, PlacedEntity, Tile};
 use fo_core::plan::{build_plan, prepare, ProductionPlan};
 use fo_core::search::{port_manifest, run_trial, validation_spec, TrialResult, TrialSetup};
 use fo_core::util::fmt::fixed;
-use fo_core::util::random::JavaRandom;
+use fo_core::util::random::SplittableRandom;
 use fo_core::validate::{validate, ErrorType, ValidationError};
 use fo_run::events::EventLog;
 use fo_run::phases::blocks::{load_block, split_and_plans_in};
@@ -744,11 +744,11 @@ struct FuzzJob {
     job: serde_json::Value,
 }
 
-fn pick<'a, T>(rnd: &mut JavaRandom, v: &'a [T]) -> &'a T {
-    &v[rnd.next_int_bound(v.len() as i32) as usize]
+fn pick<'a, T>(rnd: &mut SplittableRandom, v: &'a [T]) -> &'a T {
+    &v[rnd.index(v.len())]
 }
 
-fn fuzz_job(id: usize, rnd: &mut JavaRandom, data: &RootData) -> FuzzJob {
+fn fuzz_job(id: usize, rnd: &mut SplittableRandom, data: &RootData) -> FuzzJob {
     let kind = *pick(rnd, &["base", "base", "sa", "sa-am-first", "platform"]);
     let mut pool: Vec<&str> = match kind {
         "base" => BASE_TARGETS.to_vec(),
@@ -756,11 +756,8 @@ fn fuzz_job(id: usize, rnd: &mut JavaRandom, data: &RootData) -> FuzzJob {
         _ => SA_TARGETS.iter().chain(BASE_TARGETS).copied().collect(),
     };
     pool.retain(|t| data.items.contains_key(*t) || data.fluids.contains_key(*t));
-    // Fisher-Yates, then the first one or two.
-    for i in (1..pool.len()).rev() {
-        let j = rnd.next_int_bound(i as i32 + 1) as usize;
-        pool.swap(i, j);
-    }
+    // Shuffled, then the first one or two.
+    rnd.shuffle(&mut pool);
     let n = if rnd.next_double() < 0.25 { 2 } else { 1 };
     let targets: Vec<serde_json::Value> = pool
         .iter()
@@ -866,7 +863,7 @@ fn fuzz(a: &FuzzArgs) -> Result<()> {
     let tuning = Tuning::defaults();
     let stop = Instant::now() + Duration::from_secs_f64(a.minutes * 60.0);
     // Jobs are made up front from one random stream, so a run is repeatable; the workers take them in order.
-    let mut rnd = JavaRandom::new(a.seed);
+    let mut rnd = SplittableRandom::new(a.seed);
     let jobs: Vec<FuzzJob> = (1..=5000).map(|id| fuzz_job(id, &mut rnd, &base)).collect();
     let next = AtomicUsize::new(0);
     let threads = a.threads.unwrap_or_else(cores).max(1);

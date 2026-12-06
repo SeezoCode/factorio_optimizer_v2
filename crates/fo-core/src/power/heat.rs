@@ -13,10 +13,9 @@
 use crate::config::RunConfiguration;
 use crate::data::game_constants::{self as gc, game, GameTables};
 use crate::geom::{Dir, Kind, PlacedEntity, Tile};
-use crate::util::jhash::JSet;
-use crate::util::jqueue::JavaPriorityQueue;
 use indexmap::IndexSet;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeatResult {
@@ -180,7 +179,7 @@ impl Tree<'_> {
     }
 
     // Seed runs (the lattice): joined whole once a run reaches one of their tiles.
-    fn add_seed_run(&mut self, t0: Tile, seed_free: &JSet<Tile>) {
+    fn add_seed_run(&mut self, t0: Tile, seed_free: &IndexSet<Tile>) {
         let mut q = VecDeque::from([t0]);
         let mut seen = HashSet::from([t0]);
         while let Some(t) = q.pop_front() {
@@ -291,8 +290,7 @@ pub fn place_heat_pipes(
     // Seed runs (the lattice): joined whole once a run reaches one of their tiles.
     let mut seeds_laid: IndexSet<Tile> = seeds.clone();
     seeds_laid.extend(laid.iter().copied());
-    let seed_free: JSet<Tile> =
-        JSet::to_hash_set(seeds_laid.into_iter().filter(|t| ground.free(*t)).collect::<Vec<_>>());
+    let seed_free: IndexSet<Tile> = seeds_laid.into_iter().filter(|t| ground.free(*t)).collect();
     let joined: Vec<Tile> = seed_free
         .iter()
         .copied()
@@ -324,11 +322,17 @@ pub fn place_heat_pipes(
         // something cold.
         let mut dist: HashMap<Tile, i32> = HashMap::new();
         let mut prev: HashMap<Tile, Option<Tile>> = HashMap::new();
-        let mut pq = JavaPriorityQueue::new(|a: &(i32, Tile), b: &(i32, Tile)| a.0.cmp(&b.0));
+        // Min-heap on (cost, push order): of equally cheap tiles the one pushed first comes out first.
+        let mut pq: BinaryHeap<Reverse<(i32, u32, Tile)>> = BinaryHeap::new();
+        let mut pushed = 0u32;
+        let mut push = |pq: &mut BinaryHeap<Reverse<(i32, u32, Tile)>>, cost: i32, t: Tile| {
+            pq.push(Reverse((cost, pushed, t)));
+            pushed += 1;
+        };
         for &t in &tree.tiles {
             dist.insert(t, 0);
             prev.insert(t, None);
-            pq.add((0, t));
+            push(&mut pq, 0, t);
         }
         // Another port may start a run, at a price, while the network has fewer than maxPorts.
         if (ports.len() as i32) < max_ports {
@@ -339,12 +343,12 @@ pub fn place_heat_pipes(
                 {
                     dist.insert(p, NEW_PORT_COST);
                     prev.insert(p, None);
-                    pq.add((NEW_PORT_COST, p));
+                    push(&mut pq, NEW_PORT_COST, p);
                 }
             }
         }
         let mut hit: Option<Tile> = None;
-        while let Some((dc, c)) = pq.poll() {
+        while let Some(Reverse((dc, _, c))) = pq.pop() {
             if dc > dist.get(&c).copied().unwrap_or(i32::MAX) {
                 continue;
             }
@@ -365,7 +369,7 @@ pub fn place_heat_pipes(
                 if nd < dist.get(&n).copied().unwrap_or(i32::MAX) {
                     dist.insert(n, nd);
                     prev.insert(n, Some(c));
-                    pq.add((nd, n));
+                    push(&mut pq, nd, n);
                 }
             }
         }
@@ -399,7 +403,7 @@ pub fn place_heat_pipes(
         for &t in &path {
             tree.add(t);
         }
-        for &t in path.iter().filter(|t| seed_free.contains(t)) {
+        for &t in path.iter().filter(|t| seed_free.contains(*t)) {
             tree.add_seed_run(t, &seed_free);
         }
     }

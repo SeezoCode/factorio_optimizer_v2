@@ -5,9 +5,9 @@ use crate::data::game_constants::{game, PoleSpec};
 use crate::geom::{Dir, Kind, PlacedEntity, Rect, Tile};
 use crate::util::jmath::hypot;
 use crate::util::jmin;
-use crate::util::jqueue::JavaPriorityQueue;
 use indexmap::IndexMap;
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PowerResult {
@@ -37,7 +37,7 @@ fn fits(spec: &PoleSpec, occupied: &HashSet<Tile>, t: Tile) -> bool {
     (0..spec.size).all(|dy| (0..spec.size).all(|dx| !occupied.contains(&Tile::new(t.x + dx, t.y + dy))))
 }
 
-/// The first element of [items] with the smallest [key] (Kotlin's `minByOrNull` over a Double key).
+/// The first element of [items] with the smallest [key] (doubles compared by `total_cmp`).
 fn min_by_first<T: Copy>(items: impl IntoIterator<Item = T>, key: impl Fn(T) -> f64) -> Option<T> {
     let mut best: Option<(T, f64)> = None;
     for x in items {
@@ -309,13 +309,12 @@ fn place_poles_large(
     }
     let mut gain: Vec<i32> =
         (0..cands.len()).map(|ci| cover_idx[ci].iter().filter(|&&n| !covered[n]).count() as i32).collect();
-    // Max-heap on gain, then candidate order; entries go stale as gains fall and are put back with the new gain.
-    let mut heap = JavaPriorityQueue::new(|a: &i64, b: &i64| {
-        (b >> 32).cmp(&(a >> 32)).then((a & 0xffff_ffff).cmp(&(b & 0xffff_ffff)))
-    });
-    let push = |heap: &mut JavaPriorityQueue<i64, _>, gain: &[i32], ci: usize| {
+    // Max-heap on gain, then the lower candidate index (a total order: which entry comes out first never depends on
+    // the heap). Entries go stale as gains fall and are put back with the new gain.
+    let mut heap: BinaryHeap<(i32, Reverse<usize>)> = BinaryHeap::new();
+    let push = |heap: &mut BinaryHeap<(i32, Reverse<usize>)>, gain: &[i32], ci: usize| {
         if gain[ci] > 0 {
-            heap.add(((gain[ci] as i64) << 32) | ci as i64);
+            heap.push((gain[ci], Reverse(ci)));
         }
     };
     for ci in 0..cands.len() {
@@ -324,16 +323,14 @@ fn place_poles_large(
     while !heap.is_empty() {
         // The best few still valid at the top gain; the one nearest a pole is placed, the others go back.
         let mut top: Vec<usize> = Vec::new();
-        let mut g: i64 = -1;
-        while !heap.is_empty() && top.len() < 64 {
-            let h = *heap.peek().unwrap();
-            let hg = h >> 32;
-            let ci = (h & 0xffff_ffff) as usize;
+        let mut g: i32 = -1;
+        while top.len() < 64 {
+            let Some(&(hg, Reverse(ci))) = heap.peek() else { break };
             if g >= 0 && hg < g {
                 break;
             }
-            heap.poll();
-            if hg != gain[ci] as i64 {
+            heap.pop();
+            if hg != gain[ci] {
                 push(&mut heap, &gain, ci);
                 continue;
             }

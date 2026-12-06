@@ -1,10 +1,9 @@
 //! Port of src/main/kotlin/blocks/GlobalRoute.kt: global routing of a factory's corridor links on a coarse grid.
 
 use crate::geom::{Dir, Rect, Tile};
-use crate::util::jhash::JMap;
-use crate::util::jqueue::JavaPriorityQueue;
 use indexmap::{IndexMap, IndexSet};
-use std::collections::HashMap;
+use std::cmp::{Ordering, Reverse};
+use std::collections::{BTreeMap, BinaryHeap, HashMap};
 
 /// A link for global routing: from a port tile to another port tile, or to the factory's edge on any of [edges].
 #[derive(Clone, Debug)]
@@ -23,8 +22,7 @@ pub struct GlobalRoute {
     pub rounds: i32,
     pub routed: usize,
     pub unreachable: Vec<i32>,
-    /// Each routed link's coarse cells, start to end, and the cell size. (In the Kotlin version's order: a `HashMap`
-    /// by link id.)
+    /// Each routed link's coarse cells, start to end, by link id, and the cell size.
     pub paths: IndexMap<i32, Vec<Tile>>,
     pub cell: i32,
 }
@@ -91,7 +89,7 @@ pub fn global_route(w: i32, h: i32, blocked: &[Rect], links: &[CoarseLink], cell
         Dir::W => c.x == 0,
         Dir::E => c.x == cw - 1,
     };
-    let mut paths: JMap<i32, Vec<(Tile, Dir)>> = JMap::new();
+    let mut paths: BTreeMap<i32, Vec<(Tile, Dir)>> = BTreeMap::new();
     let mut unreachable: Vec<i32> = vec![];
     let mut pres = 0.5;
     let mut round = 0;
@@ -218,11 +216,17 @@ fn route_one(
                 .unwrap_or(0.0),
         }
     };
-    let mut pq = JavaPriorityQueue::new(|a: &(f64, Tile), b: &(f64, Tile)| a.0.total_cmp(&b.0));
+    // Min-heap on (estimate, push order): of cells with equal estimates the one pushed first comes out first.
+    let mut pq: BinaryHeap<Reverse<(Cost, u32, Tile)>> = BinaryHeap::new();
+    let mut pushed = 0u32;
+    let mut push = |pq: &mut BinaryHeap<Reverse<(Cost, u32, Tile)>>, f: f64, c: Tile| {
+        pq.push(Reverse((Cost(f), pushed, c)));
+        pushed += 1;
+    };
     dist.insert(start, 0.0);
-    pq.add((est(start), start));
+    push(&mut pq, est(start), start);
     let mut end: Option<Tile> = None;
-    while let Some((f, c)) = pq.poll() {
+    while let Some(Reverse((Cost(f), _, c))) = pq.pop() {
         let Some(&g) = dist.get(&c) else { continue };
         if f > g + est(c) + 1e-9 {
             continue;
@@ -243,7 +247,7 @@ fn route_one(
             if ng < *dist.get(&n).unwrap_or(&f64::MAX) {
                 dist.insert(n, ng);
                 prev.insert(n, (c, d));
-                pq.add((ng + est(n), n));
+                push(&mut pq, ng + est(n), n);
             }
         }
     }
@@ -256,4 +260,25 @@ fn route_one(
         c = p.0;
     }
     Some(path)
+}
+
+/// A path cost as a heap key: ordered by `f64::total_cmp`.
+#[derive(Clone, Copy, Debug)]
+struct Cost(f64);
+
+impl PartialEq for Cost {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o) == Ordering::Equal
+    }
+}
+impl Eq for Cost {}
+impl PartialOrd for Cost {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for Cost {
+    fn cmp(&self, o: &Self) -> Ordering {
+        self.0.total_cmp(&o.0)
+    }
 }

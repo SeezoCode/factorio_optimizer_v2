@@ -1,8 +1,8 @@
 //! Port of src/main/kotlin/search/Trial.kt: one trial at a box size. Place (stage 2), route with up to N feedback
 //! rounds (stage 3), port ends, controls, harness, beacons, drains, heat and power (stage 4), validate.
 //!
-//! Every stage reports what it made to an observer ([TrialEvent]): the parity tests compare those with the Kotlin
-//! version's trace (tests/golden/trials), and a run's live view shows them.
+//! Every stage reports what it made to an observer ([TrialEvent]): the golden tests compare those with the recorded
+//! traces (tests/golden/trials), and a run's live view shows them.
 
 use crate::config::{RunConfiguration, Tuning};
 use crate::data::{game, game_name, RootData};
@@ -22,8 +22,7 @@ use crate::route::ring_ports::{ring_ports, RingedPorts};
 use crate::route::spoilage::{place_drains, DrainResult};
 use crate::route::surplus_control::{add_surplus_control, SurplusControl};
 use crate::route::{route, RouteProblem, RouteResult};
-use crate::util::jhash::JMap;
-use crate::util::random::{shuffle, JavaRandom, SplittableRandom};
+use crate::util::random::SplittableRandom;
 use crate::util::{jmax, kotlin_list, ksum};
 use crate::validate::{
     recipe_info_from, validate, ErrorType, HeatSpec, MachineSpec, OutputSpec, SourceSpec, ValidationError, ValidationSpec,
@@ -205,7 +204,8 @@ impl TrialResult {
     }
 }
 
-/// What a trial's stages made, in order (the Kotlin version's TrialTrace).
+/// What a trial's stages made, in order.
+#[derive(Debug)]
 pub enum TrialEvent<'e> {
     /// The box, seed, static obstacles, beacon spots, and whether the pole and beacon lattices are on.
     Model { w: i32, h: i32, seed: i64, statics: &'e [Tile], spots: &'e [Tile], lattice: bool, beacon_lattice: bool },
@@ -248,7 +248,7 @@ pub struct TrialSetup<'a> {
     pub lattice: bool,
     /// Keep beacon spots free before placement (beacons.mode lattice, or set cover falling back).
     pub beacon_lattice: bool,
-    /// The router's endgame without a work budget (its rounds alone bound it), as the parity goldens were taken.
+    /// The router's endgame without a work budget (its rounds alone bound it); the golden tests run trials so.
     pub untimed_endgame: bool,
 }
 
@@ -333,7 +333,7 @@ pub fn run_trial(s: &TrialSetup, observe: &mut dyn FnMut(TrialEvent<'_>)) -> Tri
     let pole_size = g.pole(&config.power.pole).size;
     // Aquilo heat lattice: rows of heat pipe laid first; machines and belts keep off them (belts pass under).
     let heat_rows = heat_lattice_tiles(config, w, h);
-    let mut statics: IndexSet<Tile> = static_obstacles(config, plan, w, h).iter().copied().collect();
+    let mut statics: IndexSet<Tile> = static_obstacles(config, plan, w, h);
     for t in &lattice_tiles {
         for dy in 0..pole_size {
             for dx in 0..pole_size {
@@ -517,7 +517,7 @@ pub fn run_trial(s: &TrialSetup, observe: &mut dyn FnMut(TrialEvent<'_>)) -> Tri
 
     // Routing with feedback to the placer.
     let mut routed: Option<RouteResult> = None;
-    let mut history: JMap<Tile, f64> = JMap::new();
+    let mut history: IndexMap<Tile, f64> = IndexMap::new();
     // The round that came closest, kept so a near miss is not lost to the next re-anneal.
     let mut best_placement: Option<Placement> = None;
     let mut best_score = i32::MAX;
@@ -571,7 +571,7 @@ pub fn run_trial(s: &TrialSetup, observe: &mut dyn FnMut(TrialEvent<'_>)) -> Tri
             break;
         }
         for (t, v) in r.history.iter() {
-            history.merge_add(*t, *v);
+            *history.entry(*t).or_insert(0.0) += *v;
         }
         an.model.set_history(&history, pt.beta2);
         let stats = an.anneal(&AnnealOpts {
@@ -1111,8 +1111,7 @@ pub fn nudge_near(an: &mut Annealer, conflicts: &[Tile]) -> Option<usize> {
         let m = near.remove(i);
         let mut moves: Vec<(crate::geom::Dir, i32)> =
             crate::geom::Dir::ALL.iter().flat_map(|d| [1, 2].map(|k| (*d, k))).collect();
-        let mut jr = JavaRandom::new(an.rnd.next_long());
-        shuffle(&mut moves, &mut jr);
+        an.rnd.shuffle(&mut moves);
         for (d, k) in moves {
             let model = &mut an.model;
             let nx = [model.px[m] + d.dx() * k];

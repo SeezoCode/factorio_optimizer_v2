@@ -1,7 +1,9 @@
 //! Parity of the router with the Kotlin version: every routing run in tests/golden/trials (written by
 //! tests/golden/src/TrialDump.java) is run again on the same placement, obstacles and tuning, and its result must be
-//! the same: entities, iterations, overuse, congestion history (exact `f32` values, in Java's order), sources and
-//! outputs, conflicts, direct insertion, chain statistics and the log, line by line.
+//! the same: entities, iterations, overuse, congestion history (exact `f32` values, as a map), sources and
+//! outputs, conflicts, direct insertion, chain statistics and the log, line by line. A run that differs on purpose
+//! (fixed sink and set orders, the endgame's shuffles) passes while it routes as blessed (common::Blessed,
+//! tests/golden/blessed/route_parity.json).
 //!
 //! The runs are the trial's feedback rounds ("round N", on the placement of the anneal before it), its spread retries
 //! ("spread N", endgame seed 100 + N) and its near misses ("near miss N", the endgame given more rounds, seed N). The
@@ -32,7 +34,7 @@ struct Tally {
     failures: Vec<String>,
 }
 
-fn run_file(path: &std::path::Path, tally: &mut Tally) {
+fn run_file(path: &std::path::Path, tally: &mut Tally, blessed: &mut common::Blessed) {
     let g = {
         let f = std::fs::File::open(path).unwrap();
         let mut s = String::new();
@@ -115,7 +117,8 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
             let ours = route(&problem);
             let secs = t0.elapsed().as_secs_f64();
             tally.runs += 1;
-            match result_diff(&ev[1], &ours) {
+            let case = format!("{} {}", label, what);
+            match blessed.check(&case, result_diff(&ev[1], &ours), common::digest_of(&untimed_route(&ours))) {
                 None => {
                     tally.ok += 1;
                     eprintln!("  {} {}: ok ({} iterations, {:.2}s)", label, what, ours.iterations, secs);
@@ -146,11 +149,13 @@ fn routing_matches_kotlin() {
                 .collect();
             files.sort();
             let mut tally = Tally::default();
+            let mut blessed = common::Blessed::load("route_parity");
             for f in &files {
                 eprintln!("{}", f.file_name().unwrap().to_string_lossy());
-                run_file(f, &mut tally);
+                run_file(f, &mut tally, &mut blessed);
             }
-            eprintln!("{}/{} routing runs identical, {} skipped", tally.ok, tally.runs, tally.skipped);
+            blessed.save();
+            eprintln!("{}/{} routing runs identical or blessed, {} skipped", tally.ok, tally.runs, tally.skipped);
             for f in &tally.failures {
                 eprintln!("FAIL {}", f);
             }

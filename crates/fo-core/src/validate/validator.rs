@@ -1,13 +1,13 @@
 //! The validator; port of src/main/kotlin/validate/Validator.kt. Re-derives belts, items, rates, power and fluids from
 //! the entity list alone, so a router bug cannot hide itself. Net ids on entities are used only in messages.
 //!
-//! Where the Kotlin version iterated a Java hash map and the order mattered (the order edges go into a max flow, and
-//! so which of several maximum flows it finds; the order of errors and of items in messages), this iterates in Java's
-//! order ([crate::util::jhash]); elsewhere it uses plain maps. Its maps in insertion order (Kotlin's `mutableMapOf`,
-//! `groupBy`, `associateWith`, `toSet`) are IndexMaps and IndexSets here.
+//! Where an iteration order decides a result (the order edges go into a max flow, and so which of several maximum
+//! flows it finds; the order of errors and of items in messages), it is fixed: maps keyed by entity index iterate in
+//! index order (`BTreeMap`, `BTreeSet`), the others in the order their keys came (`IndexMap`, `IndexSet`) or sorted.
+//! Lookup-only maps are `HashMap`s.
 //!
-//! The rate walk follows belts recursively up to 4000 deep, as the Kotlin version did: run it on a thread with a
-//! large stack (a few MB) for big layouts.
+//! The rate walk follows belts recursively up to 4000 deep: run it on a thread with a large stack (a few MB) for big
+//! layouts.
 
 use super::max_flow::MaxFlow;
 use super::spec::*;
@@ -18,11 +18,10 @@ use crate::place::{connections_of, ConnTile};
 use crate::plan::in_beacon_range;
 use crate::power::heat::{edge_neighbours, needs_heat};
 use crate::util::fmt::fixed;
-use crate::util::jhash::{JMap, JSet};
 use crate::util::{jmax, jmin, kotlin_list, ksum};
 use indexmap::{IndexMap, IndexSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -81,11 +80,11 @@ pub fn belt_accepts(f: &PlacedEntity, d: Dir) -> bool {
 /// The belt graph: successors and feeders of each belt-family entity, and the items on each and on each lane (0 left,
 /// 1 right of its heading).
 struct Belts {
-    next: JMap<usize, Vec<usize>>,
-    prev: JMap<usize, Vec<usize>>,
-    items: JMap<usize, IndexSet<String>>,
-    lane_items: JMap<usize, [IndexSet<String>; 2]>,
-    injected_lane: JMap<usize, [IndexSet<String>; 2]>,
+    next: BTreeMap<usize, Vec<usize>>,
+    prev: BTreeMap<usize, Vec<usize>>,
+    items: BTreeMap<usize, IndexSet<String>>,
+    lane_items: BTreeMap<usize, [IndexSet<String>; 2]>,
+    injected_lane: BTreeMap<usize, [IndexSet<String>; 2]>,
 }
 
 impl Belts {
@@ -422,8 +421,8 @@ impl<'s, 'a> Validator<'s, 'a> {
 
     fn belt_graph(&self, ug_pairs: &HashMap<usize, usize>) -> Belts {
         let ents = self.ents;
-        let mut next: JMap<usize, Vec<usize>> = JMap::new();
-        let mut prev: JMap<usize, Vec<usize>> = JMap::new();
+        let mut next: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        let mut prev: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for (i, e) in ents.iter().enumerate() {
             if !e.kind.belt_family() {
                 continue;
@@ -449,16 +448,16 @@ impl<'s, 'a> Validator<'s, 'a> {
                     .collect(),
             };
             for succ in succs {
-                next.get_or_insert_with(i, Vec::new).push(succ);
-                prev.get_or_insert_with(succ, Vec::new).push(i);
+                next.entry(i).or_default().push(succ);
+                prev.entry(succ).or_default().push(i);
             }
         }
-        Belts { next, prev, items: JMap::new(), lane_items: JMap::new(), injected_lane: JMap::new() }
+        Belts { next, prev, items: BTreeMap::new(), lane_items: BTreeMap::new(), injected_lane: BTreeMap::new() }
     }
 
     /// Puts [item] onto entity [i]: on [lane] (0 left, 1 right), or both lanes for -1.
     fn inject(b: &mut Belts, i: usize, item: &str, lane: i32) {
-        let l = b.injected_lane.get_or_insert_with(i, two);
+        let l = b.injected_lane.entry(i).or_insert_with(two);
         if lane != 1 {
             l[0].insert(item.to_string());
         }
@@ -515,7 +514,7 @@ impl<'s, 'a> Validator<'s, 'a> {
         let injected: Vec<(usize, [IndexSet<String>; 2])> =
             b.injected_lane.iter().map(|(i, l)| (*i, l.clone())).collect();
         for (i, l) in injected {
-            let t = b.lane_items.get_or_insert_with(i, two);
+            let t = b.lane_items.entry(i).or_insert_with(two);
             t[0].extend(l[0].iter().cloned());
             t[1].extend(l[1].iter().cloned());
             queue.push_back(i);
@@ -525,7 +524,7 @@ impl<'s, 'a> Validator<'s, 'a> {
             let nexts = b.next_of(i).to_vec();
             for n in nexts {
                 let (to_l, to_r) = self.lane_into(&ents[i], &ents[n], &b.prev);
-                let t = b.lane_items.get_or_insert_with(n, two);
+                let t = b.lane_items.entry(n).or_insert_with(two);
                 let a = to_l >= 0 && add_all(&mut t[to_l as usize], &src[0]);
                 let c = to_r >= 0 && add_all(&mut t[to_r as usize], &src[1]);
                 if a || c {
@@ -592,11 +591,11 @@ impl<'s, 'a> Validator<'s, 'a> {
 
     /// Connected belt chains: entity index -> a representative of its chain.
     fn components(&self, b: &Belts) -> HashMap<usize, usize> {
-        let mut parent: JMap<usize, usize> = JMap::new();
-        fn find(parent: &mut JMap<usize, usize>, x: usize) -> usize {
+        let mut parent: HashMap<usize, usize> = HashMap::new();
+        fn find(parent: &mut HashMap<usize, usize>, x: usize) -> usize {
             let mut a = x;
             loop {
-                let p = *parent.get_or_insert_with(a, || a);
+                let p = *parent.entry(a).or_insert(a);
                 if p == a {
                     return a;
                 }
@@ -884,14 +883,14 @@ impl<'s, 'a> Validator<'s, 'a> {
     fn check_deadlocks(&self, b: &Belts) {
         #[derive(Default)]
         struct Use {
-            puts: JSet<usize>,
-            takes: JSet<usize>,
+            puts: BTreeSet<usize>,
+            takes: BTreeSet<usize>,
             outside: bool,
             outlet: bool,
         }
         let ents = self.ents;
         let comp = self.components(b);
-        let mut uses: JMap<Key, Use> = JMap::new();
+        let mut uses: BTreeMap<Key, Use> = BTreeMap::new();
         let mut ported: HashSet<usize> = HashSet::new();
         let inserters: Vec<usize> = (0..ents.len()).filter(|i| ents[*i].kind == Kind::Inserter).collect();
         // Items inserter [ins] takes off belt [p] (its filter, else what is on the belt and [into] uses, if given).
@@ -917,14 +916,14 @@ impl<'s, 'a> Validator<'s, 'a> {
                     None => {
                         if let Some(on) = b.items.get(&d) {
                             for it in on {
-                                uses.get_or_insert_with((c, it.clone()), Use::default).outside = true;
+                                uses.entry((c, it.clone())).or_default().outside = true;
                             }
                         }
                     }
                     Some(item) if ents[p].kind == Kind::Machine => {
-                        uses.get_or_insert_with((c, item), Use::default).puts.insert(p);
+                        uses.entry((c, item)).or_default().puts.insert(p);
                     }
-                    Some(item) => uses.get_or_insert_with((c, item), Use::default).outside = true,
+                    Some(item) => uses.entry((c, item)).or_default().outside = true,
                 }
             }
             if ents[p].kind.belt_family() {
@@ -933,13 +932,13 @@ impl<'s, 'a> Validator<'s, 'a> {
                     Kind::Machine => {
                         if let Some(mi) = self.info(d) {
                             for it in off_belt(ins, p, Some(mi)) {
-                                uses.get_or_insert_with((c, it), Use::default).takes.insert(d);
+                                uses.entry((c, it)).or_default().takes.insert(d);
                             }
                         }
                     }
                     _ => {
                         for it in off_belt(ins, p, None) {
-                            uses.get_or_insert_with((c, it), Use::default).outlet = true;
+                            uses.entry((c, it)).or_default().outlet = true;
                         }
                     }
                 }
@@ -947,12 +946,12 @@ impl<'s, 'a> Validator<'s, 'a> {
         }
         for s in self.spec.sources.iter().filter(|s| !s.fluid) {
             if let Some(i) = self.index_at(s.tile).filter(|i| ents[*i].kind.belt_family()) {
-                uses.get_or_insert_with((comp[&i], s.item.clone()), Use::default).outside = true;
+                uses.entry((comp[&i], s.item.clone())).or_default().outside = true;
             }
         }
         for o in self.spec.outputs.iter().filter(|o| !o.fluid) {
             if let Some(i) = self.index_at(o.tile).filter(|i| ents[*i].kind.belt_family()) {
-                uses.get_or_insert_with((comp[&i], o.item.clone()), Use::default).outlet = true;
+                uses.entry((comp[&i], o.item.clone())).or_default().outlet = true;
             }
         }
         // Loaders (a test copy's ports) feed or empty the chains beside them.
@@ -974,7 +973,7 @@ impl<'s, 'a> Validator<'s, 'a> {
             if ported.contains(c) || u.takes.is_empty() || u.outlet {
                 continue;
             }
-            if u.puts.contains_all(&u.takes) && (u.puts.len() >= 2 || u.outside) {
+            if u.puts.is_superset(&u.takes) && (u.puts.len() >= 2 || u.outside) {
                 let m = &ents[*u.takes.iter().next().unwrap()];
                 self.err(
                     ErrorType::Deadlock,
@@ -1219,10 +1218,11 @@ impl<'s, 'a> Validator<'s, 'a> {
         }
 
         // Producer outputs onto belts, after direct insertion.
-        let mut belt_rate: JMap<usize, f64> = JMap::new(); // inserter -> items/s dropped onto its belt
+        let mut belt_rate: BTreeMap<usize, f64> = BTreeMap::new(); // inserter -> items/s dropped onto its belt
         let mut belt_out: HashMap<Key, f64> = HashMap::new();
         let mut belt_full: HashMap<Key, f64> = HashMap::new();
-        let mut to_belt_map: JMap<Key, Vec<usize>> = JMap::new();
+        // (Producers in machine order, then their recipe's order of outputs: the max flows add their edges so.)
+        let mut to_belt_map: IndexMap<Key, Vec<usize>> = IndexMap::new();
         for &m in &machines {
             let Some(mi) = self.info(m) else { continue };
             for (item, &rate) in mi.outputs().iter() {
@@ -1291,13 +1291,13 @@ impl<'s, 'a> Validator<'s, 'a> {
                 draws_at.entry(self.pick_idx(ins).unwrap()).or_default().push((j, ins));
             }
         }
-        let mut outputs_at: JMap<usize, Vec<usize>> = JMap::new(); // belt -> output specs
+        let mut outputs_at: BTreeMap<usize, Vec<usize>> = BTreeMap::new(); // belt -> output specs
         for (oi, o) in self.spec.outputs.iter().enumerate() {
             if o.fluid {
                 continue;
             }
             if let Some(bb) = self.index_at(o.tile).filter(|i| ents[*i].kind.belt_family()) {
-                outputs_at.get_or_insert_with(bb, Vec::new).push(oi);
+                outputs_at.entry(bb).or_default().push(oi);
             }
         }
         let output_list: Vec<(usize, usize)> =
@@ -1321,7 +1321,7 @@ impl<'s, 'a> Validator<'s, 'a> {
             outputs: &out_list,
             draw_full: &draw_full,
         };
-        let split_short = self.allocate_producers(&ctx, &mut JMap::copy_of(&belt_rate), true);
+        let split_short = self.allocate_producers(&ctx, &mut belt_rate.clone(), true);
         let short = self.allocate_producers(&ctx, &mut belt_rate, false);
         // The max flow decides whether a chain is short of an item (a splitter sends items wherever they are drawn);
         // the walk below decides who starves when it is (upstream machines draw first).
@@ -1341,17 +1341,17 @@ impl<'s, 'a> Validator<'s, 'a> {
         // A machine putting one item onto separate belts, and a belt chain of that item comes up more than the split
         // tolerance short of what its consumers and output ports take, once split producers divide their output as
         // the game does (see allocate_producers).
-        let mut chain_want: JMap<(String, Option<usize>), f64> = JMap::new();
-        let mut chain_miss: JMap<(String, Option<usize>), f64> = JMap::new();
+        let mut chain_want: IndexMap<(String, Option<usize>), f64> = IndexMap::new();
+        let mut chain_miss: IndexMap<(String, Option<usize>), f64> = IndexMap::new();
         for (j, d) in draw_list.iter().enumerate() {
             let c = d.2.first().and_then(|ins| self.pick_idx(*ins)).and_then(|p| comp.get(&p).copied());
-            chain_want.merge_add((d.0.clone(), c), d.1);
-            chain_miss.merge_add((d.0.clone(), c), split_short[j]);
+            *chain_want.entry((d.0.clone(), c)).or_insert(0.0) += d.1;
+            *chain_miss.entry((d.0.clone(), c)).or_insert(0.0) += split_short[j];
         }
         for (j, o) in out_list.iter().enumerate() {
             let c = comp.get(&o.2).copied();
-            chain_want.merge_add((o.0.clone(), c), o.1);
-            chain_miss.merge_add((o.0.clone(), c), split_short[draws.len() + j]);
+            *chain_want.entry((o.0.clone(), c)).or_insert(0.0) += o.1;
+            *chain_miss.entry((o.0.clone(), c)).or_insert(0.0) += split_short[draws.len() + j];
         }
         let mut worst: HashMap<String, (f64, f64)> = HashMap::new(); // item -> (largest share a chain misses, missing in all)
         for (key, miss) in chain_miss.iter() {
@@ -1420,24 +1420,23 @@ impl<'s, 'a> Validator<'s, 'a> {
             }
         }
         // Expected draw per belt and item (a machine's share spread over its pickups), for splitting at splitters.
-        let mut est: HashMap<usize, JMap<String, f64>> = HashMap::new();
+        let mut est: HashMap<usize, IndexMap<String, f64>> = HashMap::new();
         for d in &draws {
             for &ins in &d.pickups {
-                est.entry(self.pick_idx(ins).unwrap())
-                    .or_default()
-                    .merge_add(d.item.clone(), d.quota / d.pickups.len() as f64);
+                let at = est.entry(self.pick_idx(ins).unwrap()).or_default();
+                *at.entry(d.item.clone()).or_insert(0.0) += d.quota / d.pickups.len() as f64;
             }
         }
         for (bb, os) in outputs_at.iter() {
             for oi in os {
                 let o = &self.spec.outputs[*oi];
-                est.entry(*bb).or_default().merge_add(o.item.clone(), o.rate);
+                *est.entry(*bb).or_default().entry(o.item.clone()).or_insert(0.0) += o.rate;
             }
         }
         let mut walk = Walk { est: &est, below: HashMap::new(), below_item: HashMap::new() };
         let succs = &b.next;
         let mut indeg: HashMap<usize, i32> = HashMap::new();
-        for (_, ns) in succs.iter() {
+        for ns in succs.values() {
             for n in ns {
                 *indeg.entry(*n).or_insert(0) += 1;
             }
@@ -1712,13 +1711,13 @@ impl<'s, 'a> Validator<'s, 'a> {
 
     /// Lane (0 left, 1 right of the belt's heading) inserter [ins] drops onto belt entity [b]: the far one, on a curve
     /// the far side of the bend (see [gc::drop_lane]).
-    fn drop_lane(&self, ins: usize, b: usize, prev: &JMap<usize, Vec<usize>>) -> i32 {
+    fn drop_lane(&self, ins: usize, b: usize, prev: &BTreeMap<usize, Vec<usize>>) -> i32 {
         let belt = &self.ents[b];
         gc::drop_lane(self.ents[ins].dir.opposite(), self.curve_into(b, prev).unwrap_or(belt.dir), belt.dir)
     }
 
     /// The heading items enter belt [b] with when it is a curve (fed from one side only), else none.
-    fn curve_into(&self, b: usize, prev: &JMap<usize, Vec<usize>>) -> Option<Dir> {
+    fn curve_into(&self, b: usize, prev: &BTreeMap<usize, Vec<usize>>) -> Option<Dir> {
         let f = &self.ents[b];
         if f.kind != Kind::Belt {
             return None;
@@ -1734,7 +1733,7 @@ impl<'s, 'a> Validator<'s, 'a> {
     /// a curve, an underground or a splitter; both onto the near lane for a sideload. Fed from the side, an
     /// underground end takes only the lane on its open half ([gc::ug_side_feed_passes]); the other lane is blocked and
     /// backs up.
-    fn lane_into(&self, e: &PlacedEntity, f: &PlacedEntity, prev: &JMap<usize, Vec<usize>>) -> (i32, i32) {
+    fn lane_into(&self, e: &PlacedEntity, f: &PlacedEntity, prev: &BTreeMap<usize, Vec<usize>>) -> (i32, i32) {
         if e.kind == Kind::UgIn || f.kind == Kind::Splitter || e.dir == f.dir {
             return (0, 1);
         }
@@ -1803,7 +1802,7 @@ impl<'s, 'a> Validator<'s, 'a> {
     fn split_producers(
         &self,
         comp: &HashMap<usize, usize>,
-        to_belt: &JMap<Key, Vec<usize>>,
+        to_belt: &IndexMap<Key, Vec<usize>>,
     ) -> Vec<(Key, IndexSet<usize>)> {
         to_belt
             .iter()
@@ -1826,7 +1825,7 @@ impl<'s, 'a> Validator<'s, 'a> {
     /// draw of the item along that chain -> sink (capped by the draw); output ports take directly. Fixed supplies
     /// (ports, harness chests) join as sources at their rate. Each producer inserter's belt rate is the flow through
     /// it; what the flow cannot meet shows up as starvation. Returns what each draw (then each output) misses.
-    fn allocate_producers(&self, x: &Alloc, belt_rate: &mut JMap<usize, f64>, split_shares: bool) -> Vec<f64> {
+    fn allocate_producers(&self, x: &Alloc, belt_rate: &mut BTreeMap<usize, f64>, split_shares: bool) -> Vec<f64> {
         let ents = self.ents;
         let b = x.belts;
         let caps = x.caps;
@@ -1863,7 +1862,7 @@ impl<'s, 'a> Validator<'s, 'a> {
         }
 
         // One max flow with each producer inserter capped by [ins_cap]; what each draw (then each output) misses.
-        let solve = |ins_cap: &dyn Fn(&Key, usize) -> f64, belt_rate: &mut JMap<usize, f64>| -> Vec<f64> {
+        let solve = |ins_cap: &dyn Fn(&Key, usize) -> f64, belt_rate: &mut BTreeMap<usize, f64>| -> Vec<f64> {
             // Consumer inserter nodes, one per (inserter, item), each capped by the inserter's rate.
             let mut pick_nodes: IndexSet<(usize, String)> = IndexSet::new();
             for (item, _, list) in x.draws {
@@ -2010,7 +2009,7 @@ impl<'s, 'a> Validator<'s, 'a> {
         &self,
         x: &Alloc,
         producers: &[Key],
-        belt_rate: &JMap<usize, f64>,
+        belt_rate: &BTreeMap<usize, f64>,
     ) -> (HashMap<usize, f64>, HashSet<usize>) {
         let ents = self.ents;
         let b = x.belts;
@@ -2393,7 +2392,7 @@ impl<'s, 'a> Validator<'s, 'a> {
     /// through; such a machine needs an inserter onto a belt or into a chest that takes its spoilage out.
     fn check_spoilage(&self, b: &Belts) {
         let ents = self.ents;
-        let mut prone: JMap<usize, IndexSet<String>> = JMap::new(); // machine -> what spoils into what there
+        let mut prone: BTreeMap<usize, IndexSet<String>> = BTreeMap::new(); // machine -> what spoils into what there
         for (i, m) in ents.iter().enumerate() {
             if m.kind != Kind::Machine {
                 continue;
@@ -2410,10 +2409,10 @@ impl<'s, 'a> Validator<'s, 'a> {
                 prone.insert(i, rs);
             }
         }
-        let mut carry: JMap<usize, JSet<String>> = JMap::new(); // belt -> spoil results it may carry
+        let mut carry: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new(); // belt -> spoil results it may carry
         for (bb, items) in b.items.iter() {
             for it in items.iter().filter_map(|x| gc::spoil_result(x)) {
-                carry.get_or_insert_with(*bb, JSet::new).insert(it.to_string());
+                carry.entry(*bb).or_default().insert(it.to_string());
             }
         }
         for (m, rs) in prone.iter() {
@@ -2438,7 +2437,7 @@ impl<'s, 'a> Validator<'s, 'a> {
             }
             for k in outlets {
                 if let Some(d) = self.drop_idx(k).filter(|d| ents[*d].kind.belt_family()) {
-                    let c = carry.get_or_insert_with(d, JSet::new);
+                    let c = carry.entry(d).or_default();
                     for r in rs {
                         c.insert(r.clone());
                     }
@@ -2450,7 +2449,7 @@ impl<'s, 'a> Validator<'s, 'a> {
         while let Some(bb) = queue.pop_front() {
             let from: Vec<String> = carry.get(&bb).map(|s| s.iter().cloned().collect()).unwrap_or_default();
             for &n in b.next_of(bb) {
-                let c = carry.get_or_insert_with(n, JSet::new);
+                let c = carry.entry(n).or_default();
                 let mut changed = false;
                 for r in &from {
                     if c.insert(r.clone()) {
@@ -2738,15 +2737,15 @@ impl<'s, 'a> Validator<'s, 'a> {
             }
         }
         // What each network holds.
-        let mut supplies: JMap<usize, IndexSet<String>> = JMap::new();
-        let mut drains: JMap<usize, IndexSet<String>> = JMap::new();
+        let mut supplies: BTreeMap<usize, IndexSet<String>> = BTreeMap::new();
+        let mut drains: BTreeMap<usize, IndexSet<String>> = BTreeMap::new();
         for &i in &pipes {
             let e = &ents[i];
             if e.kind == Kind::InfinityPipe {
                 if let Some(f) = &e.fluid {
                     let r = find(&mut parent, i);
                     let to = if e.drain { &mut drains } else { &mut supplies };
-                    to.get_or_insert_with(r, IndexSet::new).insert(f.clone());
+                    to.entry(r).or_default().insert(f.clone());
                 }
             }
         }
@@ -2755,7 +2754,7 @@ impl<'s, 'a> Validator<'s, 'a> {
                 None => self.err(ErrorType::FluidMissing, s.tile, format!("fluid port of {} has no pipe", s.item)),
                 Some(i) => {
                     let r = find(&mut parent, i);
-                    supplies.get_or_insert_with(r, IndexSet::new).insert(s.item.clone());
+                    supplies.entry(r).or_default().insert(s.item.clone());
                 }
             }
         }
@@ -2768,7 +2767,7 @@ impl<'s, 'a> Validator<'s, 'a> {
                 Some(i) => {
                     if !o.local {
                         let r = find(&mut parent, i);
-                        drains.get_or_insert_with(r, IndexSet::new).insert(o.item.clone());
+                        drains.entry(r).or_default().insert(o.item.clone());
                     }
                 }
             }
@@ -2793,9 +2792,9 @@ impl<'s, 'a> Validator<'s, 'a> {
                 continue;
             }
             if c.flow == Flow::Output {
-                supplies.get_or_insert_with(r, IndexSet::new).insert(f.clone());
+                supplies.entry(r).or_default().insert(f.clone());
             } else {
-                drains.get_or_insert_with(r, IndexSet::new).insert(f.clone());
+                drains.entry(r).or_default().insert(f.clone());
             }
         }
         for (k, (m, c)) in conn_list.iter().enumerate() {
@@ -2812,7 +2811,7 @@ impl<'s, 'a> Validator<'s, 'a> {
             if add.is_empty() {
                 add.push(f.clone());
             }
-            let d = drains.get_or_insert_with(r, IndexSet::new);
+            let d = drains.entry(r).or_default();
             for a in add {
                 d.insert(a);
             }
@@ -2954,7 +2953,7 @@ struct Alloc<'b> {
     comp: &'b HashMap<usize, usize>,
     belt_out: &'b HashMap<Key, f64>,
     belt_full: &'b HashMap<Key, f64>,
-    to_belt: &'b JMap<Key, Vec<usize>>,
+    to_belt: &'b IndexMap<Key, Vec<usize>>,
     caps: &'b [f64],
     /// Machine draws: (item, items/s, consumer inserters that may serve it).
     draws: &'b [DrawRow],
@@ -2966,7 +2965,7 @@ struct Alloc<'b> {
 
 /// Demand below each belt, for splitting at splitters (memoized; a belt being worked on counts its own).
 struct Walk<'e> {
-    est: &'e HashMap<usize, JMap<String, f64>>,
+    est: &'e HashMap<usize, IndexMap<String, f64>>,
     below: HashMap<usize, f64>,
     below_item: HashMap<(usize, String), f64>,
 }

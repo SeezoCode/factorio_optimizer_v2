@@ -61,12 +61,11 @@ use crate::route::port_ends::with_port_ends;
 use crate::route::spoilage::spoil_prone;
 use crate::search::trial::{score, validation_spec, TrialResult};
 use crate::util::fmt::fixed;
-use crate::util::jhash::{JMap, JSet};
 use crate::util::{jmax, jmin, ksum};
 use crate::validate::{validate, OutputSpec, SourceSpec};
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use std::hash::Hash;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
@@ -125,7 +124,7 @@ enum Style {
 }
 
 impl Style {
-    /// Kotlin's `Style.entries`.
+    /// Every style, in the order they are tried.
     const ENTRIES: [Style; 4] = [Style::Narrow, Style::Split, Style::Wide, Style::Cast];
 
     fn label(self) -> &'static str {
@@ -2064,9 +2063,9 @@ impl Column<'_> {
         let Some(fl) = self.d.fluid.as_deref() else { return Some((vec![], vec![])) };
         let fnet = self.net_of.get(fl).copied();
         let mut taken: HashSet<Tile> = HashSet::new();
-        // Plain pipes of the network: anything pipe-like beside them joins it. (A Java HashSet: the next search
-        // starts from them in its order.)
-        let mut plain: JSet<Tile> = JSet::new();
+        // Plain pipes of the network: anything pipe-like beside them joins it. In the order laid (the next search
+        // starts from them so).
+        let mut plain: IndexSet<Tile> = IndexSet::new();
         let mut spans_p: [HashSet<Tile>; 2] = [HashSet::new(), HashSet::new()];
         let mut lines: [HashSet<Tile>; 2] = [self.ug_line[0].clone(), self.ug_line[1].clone()];
         let halves: HashSet<Tile> = self.splits.iter().map(|s| s.half).collect();
@@ -2134,7 +2133,7 @@ impl Column<'_> {
         let book = |path: &[PipeStep],
                         out: &mut Vec<PlacedEntity>,
                         taken: &mut HashSet<Tile>,
-                        plain: &mut JSet<Tile>,
+                        plain: &mut IndexSet<Tile>,
                         lines: &mut [HashSet<Tile>; 2],
                         spans_p: &mut [HashSet<Tile>; 2]| {
             for st in path {
@@ -2449,9 +2448,8 @@ fn try_column(
     let net_for = |items: &[String]| if items.len() == 1 { net_of.get(&items[0]).copied() } else { None };
     let mut machines: Vec<PlacedMachine> = vec![];
     let mut pole_slots: Vec<Tile> = vec![];
-    // Per pipe column (by x): the rows of used and of unused fluid connections on it. (A Java HashMap: iterated in its
-    // order.)
-    let mut pipe_rows: JMap<i32, (Vec<i32>, Vec<i32>)> = JMap::new();
+    // Per pipe column (by x, west to east): the rows of used and of unused fluid connections on it.
+    let mut pipe_rows: BTreeMap<i32, (Vec<i32>, Vec<i32>)> = BTreeMap::new();
     // Every fluid connection tile of the machines: no header pipe may stand there.
     let mut conn_tiles: HashSet<Tile> = HashSet::new();
     for k in 0..units {
@@ -2479,7 +2477,7 @@ fn try_column(
                     );
                     machines.push(PlacedMachine { id, x: gs.mx, y: y0, rot, mirror });
                     if let (Some(px), Some(or)) = (gs.pipe_x, &gs.orient) {
-                        let rows = pipe_rows.get_or_insert_with(px, || (vec![], vec![]));
+                        let rows = pipe_rows.entry(px).or_insert_with(|| (vec![], vec![]));
                         rows.0.extend(or.used.iter().map(|u| y0 + u));
                         rows.1.extend(or.unused.iter().map(|u| y0 + u));
                         conn_tiles.extend(connections(g, mi, gs.mx, y0, rot.ordinal() as i32, mirror).iter().map(|c| c.tile));

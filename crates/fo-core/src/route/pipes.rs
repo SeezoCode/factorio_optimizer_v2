@@ -13,9 +13,8 @@ use crate::geom::{Dir, Kind, PlacedEntity, Tile};
 use crate::place::port_candidates;
 use crate::plan::Role;
 use crate::route::path_finder::PathFinder;
-use crate::util::jhash::JMap;
 use crate::validate::{OutputSpec, SourceSpec};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 /// A fluid net: terminal tile groups (reaching any tile of a group connects it) and optional port tiles.
@@ -78,8 +77,8 @@ pub(crate) struct PipeRouter {
     entry_in: Vec<i32>,
     /// States the current leg may not use (they made an earlier attempt cross itself).
     banned: HashSet<i32>,
-    /// Connection tiles a fluid net could not reach in its last try (for the conflicts and renders).
-    unreached: JMap<i32, Vec<Tile>>,
+    /// Connection tiles each fluid net could not reach in its last try, by net (for the conflicts and renders).
+    unreached: BTreeMap<i32, Vec<Tile>>,
 }
 
 #[inline]
@@ -198,7 +197,7 @@ impl PipeRouter {
                     }
                 }
             }
-            // (Kotlin took each group's first tile and failed on an empty group; an empty one is left out here.)
+            // (Each group by its first tile; an empty group is left out.)
             let pts: Vec<Tile> = groups
                 .iter()
                 .filter_map(|g| g.first())
@@ -246,7 +245,7 @@ impl PipeRouter {
             max_j: PIPE_TO_GROUND_GAP + 1,
             entry_in: vec![-1; nu],
             banned: HashSet::new(),
-            unreached: JMap::new(),
+            unreached: BTreeMap::new(),
         }
     }
 

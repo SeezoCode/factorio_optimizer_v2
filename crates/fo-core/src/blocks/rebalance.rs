@@ -13,8 +13,8 @@
 
 use crate::plan::solver::{Options, Program, Status};
 use crate::plan::{ProductionPlan, Role};
-use crate::util::jhash::JMap;
 use indexmap::IndexMap;
+use std::collections::BTreeMap;
 
 /// [rebalance_with] without bounds; [plan] itself (cloned) when there is one block or nothing changes.
 pub fn rebalance(plan: &ProductionPlan, blocks: &[Vec<usize>], max_utilization: f64) -> ProductionPlan {
@@ -103,8 +103,8 @@ pub fn rebalance_with(
         }
     }
     for net in &plan.nets {
-        // Net rate per craft of each machine on this item (Java's HashMap order: the program's column order).
-        let mut per_craft: JMap<i32, f64> = JMap::new();
+        // Net rate per craft of each machine on this item, by machine (the order of the program's columns).
+        let mut per_craft: BTreeMap<i32, f64> = BTreeMap::new();
         for t in plan.net_terminals(net) {
             let Some(m) = t.machine else { continue };
             let sign = match t.role {

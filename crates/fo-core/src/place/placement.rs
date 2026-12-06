@@ -4,8 +4,7 @@ use crate::config::{ConfigSource, RunConfiguration};
 use crate::data::game_constants::{self as gc, Flow, GameTables};
 use crate::geom::{Dir, Rect, Tile};
 use crate::plan::{MachineInstance, ProductionPlan};
-use crate::util::jhash::JSet;
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use serde::{Deserialize, Serialize};
 
 /// A fluid connection of a placed machine: the pipe tile just outside it, the side it is on, whether it takes or gives
@@ -107,10 +106,10 @@ impl Placement {
     }
 }
 
-/// Tiles the placer and router keep free: forbidden tiles, reserved rectangles and fixed port tiles inside the box
-/// (in the order a Java `HashSet` iterates them).
-pub fn static_obstacles(config: &RunConfiguration, plan: &ProductionPlan, w: i32, h: i32) -> JSet<Tile> {
-    let mut out = JSet::new();
+/// Tiles the placer and router keep free: forbidden tiles, reserved rectangles and fixed port tiles inside the box,
+/// each once, in that order.
+pub fn static_obstacles(config: &RunConfiguration, plan: &ProductionPlan, w: i32, h: i32) -> IndexSet<Tile> {
+    let mut out = IndexSet::new();
     let inside = |t: &Tile| (0..w).contains(&t.x) && (0..h).contains(&t.y);
     for r in &config.forbidden_tiles {
         for t in Rect::new(r.x, r.y, r.w, r.h).tiles() {

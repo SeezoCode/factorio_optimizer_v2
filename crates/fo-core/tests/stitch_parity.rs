@@ -12,6 +12,10 @@
 //! - for cases marked so, the whole assemble_factory (one thread; no deadline reached).
 //!
 //! The router's endgame runs untimed, as the goldens were taken.
+//!
+//! A try stops at its first difference; the later tries, the finished factories and the assembly still run. A case
+//! that differs on purpose (its router breaks a tie differently from Kotlin's) passes while everything it ran comes out
+//! as blessed (common::Blessed, tests/golden/blessed/stitch_parity.json).
 
 mod common;
 use common::kotlin::{entity, int, list_diff, num, output, source, tile, tiles};
@@ -169,6 +173,50 @@ fn attempt_diff(k: &Value, arr: &Arrangement, r: &StitchAttempt) -> Option<Strin
 enum Event {
     Say(String),
     Attempt(Box<Arrangement>, Box<StitchAttempt>),
+}
+
+/// [s] as compared with Kotlin's, for a digest: the block layouts are the inputs and left out, the tile notes sorted.
+fn add_stitched(dg: &mut common::Digest, s: &Stitched) {
+    let mut notes: Vec<(&Tile, &Vec<String>)> = s.tile_notes.iter().collect();
+    notes.sort_by_key(|(t, _)| (t.y, t.x));
+    dg.add_debug(&(
+        s.w,
+        s.h,
+        &s.entities,
+        &s.machines,
+        &s.sources,
+        &s.outputs,
+        &s.block_rects,
+        &s.reserved_rects,
+        &s.rot,
+        notes,
+    ));
+}
+
+/// [events] for a digest: lines without their times, stitches as compared with Kotlin's.
+fn add_events(dg: &mut common::Digest, events: &[Event]) {
+    for e in events {
+        match e {
+            Event::Say(line) => dg.add(&untimed(line)),
+            Event::Attempt(a, r) => {
+                dg.add_debug(&(a, &r.why, &r.trouble, &r.edges, &r.bad_pairs));
+                match &r.stitched {
+                    Some(st) => add_stitched(dg, st),
+                    None => dg.add("not routed"),
+                }
+            }
+        }
+    }
+}
+
+/// [f] as compared with Kotlin's, for a digest.
+fn add_factory(dg: &mut common::Digest, f: &Factory) {
+    let l = &f.layout;
+    let tiles: Vec<(&str, i32, i32)> = l.tiles.iter().map(|t| (t.name.as_str(), t.x, t.y)).collect();
+    let errors: Vec<String> =
+        f.errors.iter().map(|e| format!("{} {:?} {}", e.type_.name(), e.tile, e.message)).collect();
+    dg.add_debug(&(l.w, l.h, &l.label, &l.entities, &l.wires, &l.circuit_wires, tiles, errors, f.score));
+    dg.add_debug(&(&f.sources, &f.outputs, &f.notes, &f.block_rects, &f.block_rot, &f.heat_ports));
 }
 
 /// The first difference between Kotlin's events and ours.
@@ -349,9 +397,10 @@ fn floorplan_input_diff(k: &Value, blocks: &[fo_core::blocks::FpBlock], nets: &[
     })
 }
 
-fn run_case(c: &Value) -> Vec<String> {
+fn run_case(c: &Value, blessed: &mut common::Blessed) -> Vec<String> {
     let name = c["name"].as_str().unwrap();
     let mut diffs: Vec<String> = vec![];
+    let mut dg = common::Digest::default();
     let base = load_root_data(c["data"].as_str().unwrap()).expect("game data");
     let config0 = RunConfiguration::parse(c["job"].as_str().unwrap()).expect("job");
     let (data, config) = prepare(&base, &config0);
@@ -403,7 +452,7 @@ fn run_case(c: &Value) -> Vec<String> {
     let far = Instant::now() + Duration::from_secs(10 * 365 * 86400);
     let tries = cfg.floorplan_tries.max(1) as usize;
     let mut stitched_all: Vec<Stitched> = vec![];
-    'tries: for (t, kt) in c["tries"].as_array().unwrap().iter().enumerate() {
+    for (t, kt) in c["tries"].as_array().unwrap().iter().enumerate() {
         let params = FpParams {
             aspect: config.box_.aspect,
             aspect_weight: cfg.aspect_weight,
@@ -429,30 +478,38 @@ fn run_case(c: &Value) -> Vec<String> {
                 }
                 "squeeze" => {
                     let n = s.squeeze(far, &mut |_: &Stitching| {});
+                    dg.add_debug(&n);
                     same("lines squeezed", int(&step["result"]), n)
                 }
                 "reshuffle" => {
                     let kept = s.reshuffle(step["seed"].as_i64().unwrap(), num(&step["wire"]));
+                    dg.add_debug(&kept);
                     same("reshuffle kept", step["result"].as_bool().unwrap(), kept)
                 }
                 other => panic!("step {other}"),
             };
             let ours = take();
+            dg.add(kind);
+            add_events(&mut dg, &ours);
+            dg.add_debug(&(&s.fp.state, s.fp.w, s.fp.h, &s.fp.boxes, s.fp.violations, &s.pads, s.ok.len()));
             if let Some(d) = d.or_else(|| events_diff(&step["events"], &ours)).or_else(|| standing_diff(&step["after"], &s)) {
                 diffs.push(format!("{name} try {} {kind}: {d}", t + 1));
-                break 'tries;
+                // Kotlin's later steps followed its own stitching, not this one.
+                break;
             }
         }
         stitched_all.extend(s.ok.iter().map(|(st, _)| st.clone()));
-    }
-    if !diffs.is_empty() {
-        return diffs;
     }
 
     let quiet = |_: &str| {};
     for kf in c["finished"].as_array().unwrap() {
         let i = kf["stitched"].as_u64().unwrap() as usize;
-        let f = fo_core::blocks::finish_factory(&data, &config, &plan, &stitched_all[i], &quiet);
+        let Some(st) = stitched_all.get(i) else {
+            diffs.push(format!("{name} finished stitch {i}: ours routed only {} stitches", stitched_all.len()));
+            continue;
+        };
+        let f = fo_core::blocks::finish_factory(&data, &config, &plan, st, &quiet);
+        add_factory(&mut dg, &f);
         if let Some(d) = factory_diff(&kf["factory"], &f) {
             diffs.push(format!("{name} finished stitch {i}: {d}"));
         }
@@ -463,6 +520,14 @@ fn run_case(c: &Value) -> Vec<String> {
         take();
         let r = assemble_factory(&ctx, &variants, split.geometry.state.as_ref(), "factory", far, &|_, _| {}, None);
         let ours = take();
+        add_events(&mut dg, &ours);
+        match &r {
+            Some((f, st)) => {
+                add_factory(&mut dg, f);
+                dg.add_debug(st);
+            }
+            None => dg.add("nothing assembled"),
+        }
         let d = events_diff(&ka["events"], &ours).or_else(|| match (ka["factory"].is_null(), &r) {
             (true, None) => None,
             (true, Some(_)) => Some("Kotlin assembled nothing, ours did".into()),
@@ -475,7 +540,13 @@ fn run_case(c: &Value) -> Vec<String> {
             diffs.push(format!("{name} assembled: {d}"));
         }
     }
-    diffs
+    match blessed.check(name, diffs.first().cloned(), dg.hex()) {
+        None => vec![],
+        Some(d) => {
+            diffs[0] = d;
+            diffs
+        }
+    }
 }
 
 #[test]
@@ -490,9 +561,10 @@ fn stitching_matches_kotlin() {
         Err(_) => common::golden("stitch.json.gz"),
     };
     let mut bad = vec![];
+    let mut blessed = common::Blessed::load("stitch_parity");
     for c in golden.as_array().unwrap() {
         let t0 = Instant::now();
-        let diffs = run_case(c);
+        let diffs = run_case(c, &mut blessed);
         eprintln!(
             "  {}: {} ({:.1}s, Kotlin {:.1}s)",
             c["name"].as_str().unwrap(),
@@ -505,5 +577,6 @@ fn stitching_matches_kotlin() {
         }
         bad.extend(diffs);
     }
+    blessed.save();
     assert!(bad.is_empty(), "{} difference(s)", bad.len());
 }

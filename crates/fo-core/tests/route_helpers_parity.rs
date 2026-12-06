@@ -16,7 +16,8 @@
 //!   ValidatorTest's loop gates).
 //!
 //! Everything is compared exactly: entities field by field and in order, sources and outputs, circuit wires, notes
-//! and missing ends word for word, the tiles a set holds in Java's hash order.
+//! and missing ends word for word; the tiles a set holds, the exit room and the circuit wires add_loop_gates adds as
+//! sets.
 //!
 //! FO_ROUTE_HELPERS_FILTER=<text> runs only the trial files / golden groups whose name contains it.
 
@@ -248,6 +249,28 @@ fn diff<T: PartialEq + std::fmt::Debug>(what: &str, ours: &T, theirs: &T) -> Opt
     }
 }
 
+/// [diff] of add_loop_gates' circuit wires: the [given] ones first, as they were, then the ones it added, as a set
+/// (they go in the order of the loops gated, by machine and net, where Kotlin's went in Java's hash order).
+fn diff_gate_wires<W: Ord + Clone + std::fmt::Debug>(ours: &[W], theirs: &[W], given: usize) -> Option<String> {
+    let split = |ws: &[W]| {
+        let n = given.min(ws.len());
+        let mut added = ws[n..].to_vec();
+        added.sort();
+        (ws[..n].to_vec(), added)
+    };
+    diff("circuit wires", &split(ours), &split(theirs))
+}
+
+/// [diff] of two tile sets, whose order is not part of the result: both sorted row by row first.
+fn diff_tile_sets<'a>(what: &str, ours: impl Iterator<Item = &'a Tile>, theirs: &[Tile]) -> Option<String> {
+    let sorted = |ts: Vec<Tile>| {
+        let mut ts = ts;
+        ts.sort_by_key(|t| (t.y, t.x));
+        ts
+    };
+    diff(what, &sorted(ours.copied().collect()), &sorted(theirs.to_vec()))
+}
+
 /// Calls that agree and are compared, per function, and what differed.
 #[derive(Default)]
 struct Tally {
@@ -381,7 +404,6 @@ fn run_trial_file(path: &std::path::Path, tally: &mut Tally) {
                         m.w,
                         m.h,
                     );
-                    let our_outside: Vec<Tile> = ours.outside.iter().copied().collect();
                     tally.record(
                         "withPortEnds",
                         &at,
@@ -389,7 +411,7 @@ fn run_trial_file(path: &std::path::Path, tally: &mut Tally) {
                             diff_entities(&ours.entities, &trial_entities(&v["entities"])),
                             diff("sources", &ours.sources, &sources(&v["sources"])),
                             diff("outputs", &ours.outputs, &outputs(&v["outputs"])),
-                            diff("outside", &our_outside, &tiles(&v["outside"])),
+                            diff_tile_sets("outside", ours.outside.iter(), &tiles(&v["outside"])),
                             diff("missing", &ours.missing, &names(&v["missing"])),
                         ],
                     );
@@ -430,7 +452,11 @@ fn run_trial_file(path: &std::path::Path, tally: &mut Tally) {
                         &at,
                         vec![
                             diff_entities(&g.entities, &trial_entities(&theirs["entities"])),
-                            diff("circuit wires", &g.circuit_wires, &trial_wires(&theirs["circuitWires"])),
+                            diff_gate_wires(
+                                &g.circuit_wires,
+                                &trial_wires(&theirs["circuitWires"]),
+                                trial_wires(&ctl1["circuitWires"]).len(),
+                            ),
                             diff("notes", &notes, &names(&theirs["notes"])),
                         ],
                     );
@@ -708,7 +734,6 @@ fn run_group(g: &Value, tally: &mut Tally) {
                     int(&a["w"]),
                     int(&a["h"]),
                 );
-                let our_outside: Vec<Tile> = ours.outside.iter().copied().collect();
                 // A fluid with a `chest` or `provider` end (old splits): the Kotlin version gave it an inserter and
                 // a chest; it gets a void, or a note, now (docs/RUST_PORT.md, Kotlin bugs fixed). Judged by
                 // behaviour: those outputs ended so, everything else as Kotlin's.
@@ -729,7 +754,7 @@ fn run_group(g: &Value, tally: &mut Tally) {
                         diff_entities(&ours.entities, &list_of(&r["entities"], &lists)),
                         diff("sources", &ours.sources, &sources(&r["sources"])),
                         diff("outputs", &ours.outputs, &outputs(&r["outputs"])),
-                        diff("outside", &our_outside, &tiles(&r["outside"])),
+                        diff_tile_sets("outside", ours.outside.iter(), &tiles(&r["outside"])),
                         diff("missing", &ours.missing, &names(&r["missing"])),
                     ],
                 );
@@ -759,9 +784,13 @@ fn run_group(g: &Value, tally: &mut Tally) {
                     exit_room(&sources(&a["sources"]), &outputs(&a["outputs"]), &p, int(&a["w"]), int(&a["h"]), |t| {
                         occ.get(&t).copied()
                     });
-                let ours: Vec<(Tile, String, bool)> = room.iter().map(|(t, x)| (*t, x.item.clone(), x.line)).collect();
-                let theirs: Vec<(Tile, String, bool)> =
+                // A map: compared row by row.
+                let mut ours: Vec<(Tile, String, bool)> =
+                    room.iter().map(|(t, x)| (*t, x.item.clone(), x.line)).collect();
+                let mut theirs: Vec<(Tile, String, bool)> =
                     r.as_array().unwrap().iter().map(|x| (tile(&x[0]), text(&x[1]).to_string(), flag(&x[2]))).collect();
+                ours.sort_by_key(|e| (e.0.y, e.0.x));
+                theirs.sort_by_key(|e| (e.0.y, e.0.x));
                 tally.record(f, &at, vec![diff("room", &ours, &theirs)]);
             }
             "outwardOf" => {
@@ -813,7 +842,7 @@ fn run_group(g: &Value, tally: &mut Tally) {
                     &at,
                     vec![
                         diff_entities(&ours.entities, &list_of(&r["entities"], &lists)),
-                        diff("circuit wires", &ours.circuit_wires, &wires(&r["circuitWires"])),
+                        diff_gate_wires(&ours.circuit_wires, &wires(&r["circuitWires"]), wires(&a["wires"]).len()),
                         diff("notes", &ours.notes, &names(&r["notes"])),
                     ],
                 );
