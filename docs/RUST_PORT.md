@@ -140,7 +140,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | diagnostic tools | src/test/kotlin DiagTest, RecheckTest, BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest | crates/fo/src/tools.rs: `fo diag` (single trials of a job, a run's plan, a saved plan or one block of a factory run; why routing fails; each trial's layout in the run's diag/ for the UI instead of a PNG), `fo recheck` (saved block layouts validated again, also as the factory sees them, with cracking control), `fo sweep`, `fo fuzz` (random jobs; the same seed makes the same jobs, though not Kotlin's). TemplateDiagTest (why a run's blocks got no template): to do. LpFileTest: plan-sim's lp-solve |
 | plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
 | game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels) | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). Not ported: the analysis scripts beside verify.py |
-| flow model from layout, sim phase | tools/flow-sim | crates/flow-sim (the simulator, moved; `run::run_model` with a progress callback and a stop flag) and its `model` module: the simulator's input built from a layout, a blueprint or a run folder without the game (`model_from_layout`, `model_from_blueprint`, `model_from_run`; `flow-sim model`), game values from the data and a probe of the game's prototypes (resources/protos_*.json.gz, tools/flow-sim/probe). On 4 runs (base, base with beacons, two Pyanodon up to 2295 entities) the built model equals the game's export field by field and the simulator's report is the same (tests/model.rs, fixtures small, gzip); the 13 distinct layouts of a local solves/ folder (Pyanodon, 288 to 58 264 entities) build in under 2 s, pass the plausibility checks and run, and on the two level-0 runs the game checked the model's entities, sources, sinks and primes equal the game's export and the simulator passes them as the game did, within a few packs an hour of the game's count; a good factory passes, the same factory with its inserters into one recipe removed fails. Not built from a layout yet: the check's flow-control parts (circuit, relief exits, voids, pull, belt hold, gates, robot links), warned about. The sim phase (fo-run phases/sim.rs): the emitted test copy under a help level's params (fo_check::build_params, `--level`, `--check-flags`; L0 when none), built and run through the level's warm-up and measured window, live status (game hour, speed, packs by hour), stop; sim/report.json, sim/verdict.json, sim/model.json.gz. The check phase (phases/check.rs): fo_check::check with its lines as the phase's log, stop saves a checkpoint, started again it goes on from it unless fresh; check/verdict.json beside the game's report. The page shows both verdicts (a bar per port against its plan, packs by hour, recipes short). Test: crates/fo-run/tests/sim_check_run.rs on a run of jobs/t3.json (red and green science, 0.5/s each, planned, searched and emitted): the flow model passes it at L0 (both packs 100% of plan over 10 minutes' warm-up and an hour measured, 0.3 s), a stop ends a 1000-hour run early with a report of the part that ran, an unknown level fails with the levels named, and the game passes it at L0 (100% and 101%, 14 s) |
+| flow model from layout, sim phase | tools/flow-sim | crates/flow-sim (the simulator, moved; `run::run_model` with a progress callback and a stop flag) and its `model` module: the simulator's input built from a layout, a blueprint or a run folder without the game (`model_from_layout`, `model_from_blueprint`, `model_from_run`; `flow-sim model`), game values from the data and a probe of the game's prototypes (resources/protos_*.json.gz, tools/flow-sim/probe). On 4 runs (base, base with beacons, two Pyanodon up to 2295 entities) the built model equals the game's export field by field and the simulator's report is the same (tests/model.rs, fixtures small, gzip); the 13 distinct layouts of a local solves/ folder (Pyanodon, 288 to 58 264 entities) build in under 2 s, pass the plausibility checks and run, and on the two level-0 runs the game checked the model's entities, sources, sinks and primes equal the game's export and the simulator passes them as the game did, within a few packs an hour of the game's count; a good factory passes, the same factory with its inserters into one recipe removed fails. The flow-control parts of the built levels are built as the check builds them (`model::control`, `voids.rs`): L1c's flow combinators, L1 and L1s's relief, pull and self-exit deciders, relief exits and reserve gates, real voids and helper poles; on t3 at L1c and L1, Py automation at L1c and L1 and Py science 1 at L1 (up to 2540 entities) the model equals the game's export with the game's unit numbers and the report is the same, and the reserve gates equal the game's export 1,481 ticks into a run. Not built: belt_hold (no level asks for it), params.flow's script rules and params.bots's robots (the simulator does not run them from params, and the designs have no robots), warned about. The sim phase (fo-run phases/sim.rs): the emitted test copy under a help level's params (fo_check::build_params, `--level`, `--check-flags`; L0 when none), built and run through the level's warm-up and measured window, live status (game hour, speed, packs by hour), stop; sim/report.json, sim/verdict.json, sim/model.json.gz. The check phase (phases/check.rs): fo_check::check with its lines as the phase's log, stop saves a checkpoint, started again it goes on from it unless fresh; check/verdict.json beside the game's report. The page shows both verdicts (a bar per port against its plan, packs by hour, recipes short). Test: crates/fo-run/tests/sim_check_run.rs on a run of jobs/t3.json (red and green science, 0.5/s each, planned, searched and emitted): the flow model passes it at L0 (both packs 100% of plan over 10 minutes' warm-up and an hour measured, 0.3 s) and at L1c (a flow combinator per machine, its program run without an error, both packs 100%, 1.4 s), a stop ends a 1000-hour run early with a report of the part that ran, an unknown level fails with the levels named, and the game passes it at L0 (100% and 101%, 14 s) |
 | remove Kotlin + Python | | |
 
 ## Known differences from the Kotlin version
@@ -303,16 +303,60 @@ checked for what it should do instead).
   `tools/flow-sim/dump_protos.py` write `crates/flow-sim/resources/protos_{vanilla,py}.json.gz` (Factorio 2.1.24;
   run it again when the game or the mods change).
 - The simulator's results depend on the order of the model's entities. The game's export lists them in its spatial
-  index's order (chunks column by column, an order inside a chunk that is not reproduced); the built model lists them
-  in the blueprint's order. Reports then differ by luck (vanilla_red_green, 3 h, seed 7: 3808/3599/3601 packs an hour
-  built, 3807/3600/3599 from the game's export); with the entities in the game's order they are identical.
+  index's order, which the model now reproduces (measured, game.rs `order_key`: 32-tile cells by column, then 2-tile
+  cells by column, newest first in a cell); a search of the surface by the check (poles, belts at a spot) comes back
+  in the same order, and Lua's `pairs` walks a table with integer keys 1 to 1024 first, in order, then the rest as
+  they were set (game.rs `LuaMap`). With the entities in another order reports differ by luck (vanilla_red_green,
+  3 h, seed 7: 3808/3599/3601 packs an hour against 3807/3600/3599).
 - Not taken from the layout: `tick` and `t0` (the game tick the check starts at: `Options::tick`, default 60), unit
-  numbers (`Options::first_unit`; the simulator does not depend on them). Compared loosely against the export: pipe
-  bounding boxes (in 2.x a pipe's box follows its connections; the loader reads the boxes of machines only),
-  `active`, and statuses other than crafting machines' (the loader does not read them).
-- Not built from a layout yet: the check's flow-control parts (circuit cells, relief exits, real voids, relief and
-  pull builds, belt hold, flow gates, robot links). A model with params asking for them is built without them and
-  `Built::warnings` says so.
+  numbers (`Options::first_unit`: the unit number the game gives the blueprint's first ghost, which the game picks:
+  1, 11, 12, 20 and 23 in the calibration runs). Every entity the check places takes the next number, and so does
+  each one it tries and takes back (a decider or cell that is not powered or out of reach, a sinkhole facing the
+  wrong way), so from the game's first unit every number is the game's. Level-0 runs do not depend on them; a flow
+  combinator runs its program in the tick slot its unit number gives it (unit mod the period), so a run at L1c gives
+  the game's report only from the game's first unit, and another report (as good, but not the same) otherwise.
+  Compared loosely against the export: pipe bounding boxes (in 2.x a pipe's box follows its connections; the loader
+  reads the boxes of machines only), `active`, and statuses other than crafting machines' (the loader does not read
+  them).
+- Built from a layout as the check builds them (`model::control`, `model::voids`), each part where the game
+  places it (ring searches around the machine in the check's order, power and circuit-wire reach as measured), in the
+  check's order and walking its tables in the game's order:
+  - params.circuit (L1c): the poles' red and green wires along their copper ones, a flow combinator beside each
+    machine adopted as the flow-combinator mod adopts it (its two hidden output combinators at the cell's position,
+    red then green), its wires to the machine, its inserters and the poles, the channel signals and each cell's
+    program settings (plan, counts, reads, shares), the port belts' gates;
+  - params.relief_built and pull_built (L1, L1s): demand deciders per ingredient, pull deciders per machine whose
+    products others use, the port belts' enable conditions;
+  - params.self_exit_built: the exit inserter of an item a machine gives back works while the machine holds two
+    crafts' worth (the machine reads its contents onto a green wire);
+  - params.relief_exits: a fast inserter out of the machine into a chest (the infinity chest it is placed as, then a
+    steel chest in its place) and a decider per product; a machine with no room goes without, as in the game;
+  - params.real_voids: a fluid output port ends in a pipe, Py's overflow valve and a gas vent or sinkhole where it
+    finds room, the sinkhole turned until its fluid box joins the valve; the simulator voids what reaches it;
+  - helper poles: where no pole reaches a port's belt, medium poles toward the nearest pole, 7 tiles a hop, each where
+    `find_non_colliding_position` puts it (its search order measured: the centre, then rings of the precision's
+    step, corners (-d,-d), (-d,+d), (+d,-d) first, the sides from low to high, (+d,+d) last), joining the poles in
+    reach and powering their area from then on;
+  - params.reserve_built's gates: the check sets them ten seconds into its run (after its export), from the layout
+    alone without params.flow, so the model has them from the start (`Options::reserve_gates`, off for the
+    calibration against the export at the build). Checked against the game's export 1,481 ticks into a run of Py
+    automation with params.reserve_items (11 gates and their sensors).
+- Not built: params.belt_hold (its sensors and deciders; no level asks for it), and the script rules of params.flow
+  (levels 3 and 4) and the robots of params.bots: the simulator does not run them from params, and the factories
+  have no robots. A model with params asking for them is built without them and `Built::warnings` says so (the sim
+  phase logs each as "model: ...").
+- Measured in the game for these parts (Factorio 2.1, tools/flow-sim probes): a decider's comparators read back as
+  "≥", "≤" and "≠"; every condition reads back with compare_type "or"; an output's constant 1 is not read back; a
+  rocket silo's control behaviour has none of read_working, read_recipe_finished, read_contents or
+  include_in_crafting (setting one is an error); a belt whose wire connector the check asks for (with or_create) has
+  a control behaviour from then on, reading in pulses, wired or not; Py's overflow valve's fluid box joins the
+  segment on its two-way side.
+- Found in the check (tools/factorio-verify/control.lua, unchanged): at L1c a rocket silo's cell is placed and wired
+  to the poles but gets no program (the cell code sets the machine's circuit_read_contents outside a pcall, which a
+  silo's control behaviour lacks, and the error ends that machine's part; the silo then runs uncontrolled). The
+  model does the same, so the simulator predicts the check; a fix belongs in the check (skip what a silo cannot
+  read), and no layout at hand has a silo at L1c to test it on. A port belt the check's helper poles cannot reach
+  stays unwired (one on Py automation, in the game as in the model).
 - Found in the old exporter (tools/factorio-verify/control.lua, unchanged): the export's recipes have no `category`
   in Factorio 2.1 (it reads `RecipePrototype.category`, replaced by `categories`; the loader does not use it, the
   built model leaves it out); `params.export_model` carries the local path the export was written to (left out of
@@ -422,3 +466,16 @@ checked for what it should do instead).
   dropped, the exact balance replaced them with 445 more recipes. Whole now means within 1e-9 (the program's
   objective 1321 -> 2097, its recipes' whole machines 4376 -> 2088; Kotlin's plan 2267), and each candidate (the
   rounds' best, the program's solution with and without its slivers) is balanced exactly and the cheapest kept.
+- 2026-12-06 03:10 UTC: the flow model builds the check's flow-control parts of the built levels from a layout
+  (crates/flow-sim `model::control`, `model::voids`): L1c's flow combinators, the relief, pull and self-exit deciders,
+  relief exits, reserve gates (from the start, `Options::reserve_gates`), real voids and helper poles, with the
+  game's entity order, wire reach, power areas and find_non_colliding_position measured in the game. New fixtures
+  (tests/model.rs): t3 at L1c (207 entities) and L1 (199), Py automation at L1c (334) and L1 (324), Py science 1 at
+  L1 (2540): the model equals the game's export field by field, in the same order, with the game's unit numbers,
+  and the simulator's report is the same; Py automation's reserve gates equal a live export of the game. The sim
+  phase passes t3 at L1c (a cell per machine, no cell errors, both packs at 100%). One flow-sim bug found by it: the
+  kept-on rule read the last hours from t0, so with a warm-up that is not whole hours (10 minutes) the last hour
+  held 10 minutes of crafts against an hour's plan and a factory at its plan failed; it now reads the measured
+  window's own whole hours. The sim phase also posts a last status where the run ends (a run shorter than a second
+  left the Live panel at "starting"). `fo-check --dump-params --dump-blueprint FILE` writes the blueprint the check
+  would send.
