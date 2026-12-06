@@ -762,7 +762,16 @@ pub fn solve_rates<'a>(
     if choices.len() > 1000 || best.x.iter().any(|&v| v > EPS && v < MIN_CRAFTS) {
         let mut balanced: Vec<(&str, f64, Exact)> = Vec::new();
         let mut failed: Option<Status> = None;
+        let trace = std::env::var("FO_PLAN_TRACE").is_ok();
         for (name, from) in std::iter::once((best_name, &best)).chain(others.iter().map(|(n, s)| (*n, s))) {
+            if trace {
+                eprintln!(
+                    "planner: {name}: {} recipes above 0, {} above {EPS:e}, whole-machine cost {}",
+                    from.x.iter().filter(|&&v| v > 0.0).count(),
+                    from.x.iter().filter(|&&v| v > EPS).count(),
+                    fixed(true_cost(from), 1)
+                );
+            }
             match balance_exactly(&prog, &x, &choices, &area, from, &snapshot) {
                 Ok(e) => balanced.push((name, true_cost(&e.sol), e)),
                 Err(st) => {
