@@ -8,8 +8,11 @@
 //! binary); each verdict is also kept by level (sim/levels/<level>.json, sim/history.jsonl: see [crate::verdicts]).
 //! Commands: stop (the report then covers the part that ran).
 //!
-//! The model does not yet build the flow-control parts of levels 1 to 5 (circuit combinators, relief exits, real
-//! voids, gates, robot links): a level that asks for them runs without them, and the phase says so.
+//! The model builds the parts of the built levels as the check builds them (L1c's flow combinators; L1 and L1s's
+//! pull, exit and relief deciders and reserve gates; real voids and helper poles); what it does not build (the
+//! script rules and virtual robots of levels 2 to 5, belt_hold) is left out, and the phase says so ("model: params.X
+//! is not built from the layout"), as it says where the check's own build leaves a machine's flow combinator out
+//! (no room for it, a rocket silo's left without a program).
 
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
@@ -69,7 +72,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         fixed(t_build.elapsed().as_secs_f64(), 1)
     ));
     for w in &built.warnings {
-        ctx.say(&format!("not in the model: {w}"));
+        ctx.say(&format!("model: {w}"));
     }
     let dir = ctx.run.dir(Phase::Sim);
     write_gz(&dir.join("model.json.gz"), &built.model)?;
@@ -126,6 +129,18 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         report = Some(r);
         done.store(true, Ordering::Relaxed);
     });
+    // The last status, where the run ended: a run shorter than the status interval (a second) would otherwise leave
+    // the Live panel at "starting".
+    if let Some(r) = &report {
+        let span = warmup + measure;
+        *latest.lock().unwrap() = Some(Progress {
+            game_hour: r.game_seconds / 3600.0,
+            by_hour: r.by_hour.clone(),
+            speed: r.game_seconds / r.seconds.max(1e-9),
+            done: if span > 0.0 { (r.game_seconds / span).min(1.0) } else { 1.0 },
+        });
+        ctx.log.emit("status", json!({ "status": status() }));
+    }
     let report = report.expect("the run ended");
     std::fs::write(dir.join("report.json"), serde_json::to_string_pretty(&report.to_json())?)?;
     // The verdict in brief, for the page: level, pass, each port, the packs by hour, the recipes furthest short.

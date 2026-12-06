@@ -1,0 +1,87 @@
+{
+ "belt_stack_size": 1,
+ "bootstrap": true,
+ "carrier_kit": "warmup",
+ "demand_of": {
+  "automation-science-pack": {
+   "copper-plate": 0.16666666666666666,
+   "iron-gear-wheel": 0.16666666666666666
+  },
+  "copper-cable": {
+   "copper-plate": 0.75
+  },
+  "electronic-circuit": {
+   "copper-cable": 1.5,
+   "iron-plate": 0.5
+  },
+  "inserter": {
+   "electronic-circuit": 0.5,
+   "iron-gear-wheel": 0.5,
+   "iron-plate": 0.5
+  },
+  "iron-gear-wheel": {
+   "iron-plate": 2.5
+  },
+  "logistic-science-pack": {
+   "inserter": 0.16666666666666666,
+   "transport-belt": 0.16666666666666666
+  },
+  "transport-belt": {
+   "iron-gear-wheel": 0.25,
+   "iron-plate": 0.25
+  }
+ },
+ "exit_catalyst": true,
+ "inserter_capacity": 0,
+ "loop_first": {
+  "inside": {},
+  "outside": {},
+  "window": 1800
+ },
+ "measure_s": 79200.0,
+ "prime_all": true,
+ "pull_built": true,
+ "real_voids": true,
+ "relief": true,
+ "relief_exits": true,
+ "reserve": 4,
+ "reserve_built": 4,
+ "reserve_self": true,
+ "seed_stop": 7200.0,
+ "self_exit_built": true,
+ "sink_rates": {
+  "automation-science-pack": 0.5,
+  "logistic-science-pack": 0.5
+ },
+ "source_rates": [
+  [
+   -0.5,
+   16.5,
+   "copper-plate",
+   1.25
+  ],
+  [
+   -0.5,
+   10.5,
+   "iron-plate",
+   3.75
+  ]
+ ],
+ "speed": 1000,
+ "target_at": [
+  [
+   -0.5,
+   6.5
+  ],
+  [
+   17.5,
+   2.5
+  ]
+ ],
+ "targets": [
+  "automation-science-pack",
+  "logistic-science-pack"
+ ],
+ "void_except": {},
+ "warmup_s": 7200.0
+}

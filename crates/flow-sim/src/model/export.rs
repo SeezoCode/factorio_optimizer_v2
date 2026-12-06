@@ -31,7 +31,7 @@ fn num(v: f64) -> Value {
 }
 
 /// The machine's speed and productivity: its own, its modules' and the beacons' reaching it.
-fn effects(b: &Builder, i: usize) -> (f64, f64, f64) {
+pub(super) fn effects(b: &Builder, i: usize) -> (f64, f64, f64) {
     let e = &b.s.ents[i];
     let p = &b.protos.entities[&e.name];
     let mut speed = p.base_effect.get("speed").copied().unwrap_or(0.0);
@@ -69,6 +69,15 @@ fn effects(b: &Builder, i: usize) -> (f64, f64, f64) {
     (speed.max(-0.8), prod, cons.max(-0.8))
 }
 
+/// A connector by one name: a combinator's inputs are the game's circuit connectors 1 and 2.
+fn canonical(c: &'static str) -> &'static str {
+    match c {
+        "combinator_input_red" => "circuit_red",
+        "combinator_input_green" => "circuit_green",
+        _ => c,
+    }
+}
+
 /// The circuit networks: each entity's wired connectors with their network's number (connectors joined by wires
 /// are one network, numbered from 1 in the order the entities were built).
 fn circuit_networks(b: &Builder) -> BTreeMap<usize, BTreeMap<&'static str, u64>> {
@@ -95,8 +104,8 @@ fn circuit_networks(b: &Builder) -> BTreeMap<usize, BTreeMap<&'static str, u64>>
             continue;
         }
         for (c, (j, d)) in &e.wires {
-            let a = node(&mut nodes, &mut parent, (i, c));
-            let o = node(&mut nodes, &mut parent, (*j, d));
+            let a = node(&mut nodes, &mut parent, (i, canonical(c)));
+            let o = node(&mut nodes, &mut parent, (*j, canonical(d)));
             let (ra, ro) = (find(&mut parent, a), find(&mut parent, o));
             if ra != ro {
                 parent[ra.max(ro)] = ra.min(ro);
@@ -109,7 +118,16 @@ fn circuit_networks(b: &Builder) -> BTreeMap<usize, BTreeMap<&'static str, u64>>
         let r = find(&mut parent, n);
         let next = ids.len() as u64 + 1;
         let id = *ids.entry(r).or_insert(next);
-        out.entry(i).or_default().insert(c, id);
+        // (The game's connector ids 1 and 2 are both an entity's circuit connector and a combinator's input: the
+        // export asks by both names and gets the network for each.)
+        let names: &[&'static str] = match c {
+            "circuit_red" | "combinator_input_red" => &["circuit_red", "combinator_input_red"],
+            "circuit_green" | "combinator_input_green" => &["circuit_green", "combinator_input_green"],
+            _ => std::slice::from_ref(&c),
+        };
+        for &name in names {
+            out.entry(i).or_default().insert(name, id);
+        }
     }
     out
 }
@@ -197,7 +215,8 @@ pub fn export(b: &mut Builder) -> Value {
     out.insert("carrier_base".into(), lua_list(base.into_iter().map(Value::String).collect()));
 
     // Entities.
-    let by_id = b.s.by_id();
+    // (In the game's order: find_entities_filtered lists them by its spatial index, and the simulator steps them so.)
+    let order = b.game_order(|_| true);
     let nets = circuit_networks(b);
     let mut seg_filter: BTreeMap<usize, String> = BTreeMap::new();
     for (sid, members) in b.segs.members.iter().enumerate() {
@@ -207,7 +226,7 @@ pub fn export(b: &mut Builder) -> Value {
     }
     let mut ents = vec![];
     let links = b.links.clone();
-    for &i in by_id.values() {
+    for &i in &order {
         let e = b.s.ents[i].clone();
         let p = &b.protos.entities[&e.name];
         let t = e.kind.as_str();

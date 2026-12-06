@@ -10,19 +10,26 @@
 //! - [compare]: the differences between two model documents (the calibration against the game's export).
 //!
 //! Built: the check's level-0 setup (loop starters, warm start, sources and sinks at the loaders' chests, fluid
-//! drains, local sinks, overflow/target/mixed marks, plain pipe ends under the relief rules). Not built: the parts
-//! the check adds from real entities for flow control (params.circuit's combinators, relief_exits, real_voids,
-//! relief_built, pull_built, belt_hold, flow gates, robot links); a model asked for with them says so in
-//! [Built::warnings] and runs without them.
+//! drains, local sinks, overflow/target/mixed marks, plain pipe ends under the relief rules, real_voids' valves and
+//! sinkholes), and the flow-control parts the check sets from real entities ([control]): params.circuit's flow
+//! combinators (a cell beside each machine running the flow program, wired to the machine, its inserters and the
+//! poles), the deciders and enable conditions of relief_built, pull_built, self_exit_built and relief_exits, the
+//! helper poles the check sets where no pole reaches a port's belt, and reserve_built's gates (which the check sets
+//! ten seconds into its run: [Options::reserve_gates]). Not built ([NOT_BUILT]): belt_hold (no level asks for it),
+//! and the script rules of params.flow and the robots of params.bots, which the simulator does not run from params
+//! either; a model asked for with them says so in [Built::warnings] and runs without them.
 
 pub mod belts;
 pub mod check;
 pub mod compare;
+pub mod control;
 pub mod export;
 pub mod fluids;
+pub mod game;
 pub mod geom;
 pub mod protos;
 pub mod surface;
+mod voids;
 
 use anyhow::{anyhow, bail, Context, Result};
 use fo_core::data::data_model::RootData;
@@ -34,18 +41,23 @@ use std::path::Path;
 pub use check::NOT_BUILT;
 pub use protos::Protos;
 
-/// What the game does not take from the layout: the clock at the build and the first free unit number.
+/// What the game does not take from the layout (the clock at the build and the first free unit number), and whether
+/// the model has the parts the check sets once its run is under way.
 #[derive(Clone, Debug)]
 pub struct Options {
     /// The game tick the check builds at (the export's tick and t0).
     pub tick: u64,
     /// The unit number the blueprint's first ghost gets.
     pub first_unit: u64,
+    /// params.reserve_built's gates, which the check sets from the tenth second of its run on: on (the default), the
+    /// model has them from the start, as a run of it should; off, the model is the factory as the check's export
+    /// right after the build has it (the calibration against the game).
+    pub reserve_gates: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { tick: 60, first_unit: 10 }
+        Options { tick: 60, first_unit: 10, reserve_gates: true }
     }
 }
 
@@ -143,7 +155,8 @@ pub fn model_from_run(dir: &Path, data_text: &str, params: &Value, opts: &Option
     model_from_blueprint(&Value::String(text.trim().to_string()), &data, &protos, params, opts)
 }
 
-/// `flow-sim model (--blueprint FILE | --run DIR) --data FILE --params FILE [--tick N] [--first-unit N] [-o OUT]`;
+/// `flow-sim model (--blueprint FILE | --run DIR) --data FILE --params FILE [--tick N] [--first-unit N]
+/// [--reserve-gates false] [-o OUT]`;
 /// `flow-sim model compare A B`.
 pub fn cli(args: &[String]) -> Result<()> {
     if args.first().map(|s| s.as_str()) == Some("compare") {
@@ -177,6 +190,9 @@ pub fn cli(args: &[String]) -> Result<()> {
     }
     if let Some(t) = get.get("first-unit") {
         opts.first_unit = t.parse()?;
+    }
+    if let Some(t) = get.get("reserve-gates") {
+        opts.reserve_gates = t.parse()?;
     }
     let built = if let Some(d) = get.get("run") {
         model_from_run(Path::new(d), &data_text, &params, &opts)?

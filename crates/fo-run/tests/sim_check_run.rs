@@ -75,6 +75,46 @@ fn the_flow_model_passes_a_valid_factory_at_level_0() {
     assert!(events.lines().any(|l| l.contains("\"status\"") && l.contains("game time")), "no status events");
 }
 
+/// Level L1c in the flow model: the check's flow combinators built from the layout (a cell beside each machine
+/// running the flow program, wired to the machine, its inserters and the poles), and the factory passes under them.
+#[test]
+fn the_flow_model_passes_a_valid_factory_at_level_1c() {
+    let run = emitted_run();
+    let _g = SIM.lock().unwrap_or_else(|e| e.into_inner());
+    let o = phase(
+        &run,
+        Phase::Sim,
+        PhaseOptions {
+            level: Some("L1c".into()),
+            check_flags: flags("--warmup 600 --measure 3600"),
+            ..Default::default()
+        },
+    );
+    let log = log_of(&run, Phase::Sim);
+    assert_eq!(o.state, "done", "{}\n{log}", o.summary);
+    assert!(o.summary.starts_with("L1c: PASS"), "{}\n{log}", o.summary);
+    assert!(!log.contains("is not built from the layout"), "{log}");
+    let report: Value =
+        serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["pass"], true);
+    for item in ["automation-science-pack", "logistic-science-pack"] {
+        let pct = report["ports"][item]["pct"].as_f64().unwrap();
+        assert!(pct >= 95.0, "{item} at {pct}% of its plan\n{log}");
+    }
+    // A cell per machine, each running its program without an error.
+    let mut text = String::new();
+    let f = std::fs::File::open(run.dir(Phase::Sim).join("model.json.gz")).unwrap();
+    std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(f), &mut text).unwrap();
+    let model: Value = serde_json::from_str(&text).unwrap();
+    let ents = model["entities"].as_array().unwrap();
+    let machines = ents.iter().filter(|e| e["type"] == "assembling-machine").count();
+    let cells = ents.iter().filter(|e| e["name"] == "flow-combinator").count();
+    assert!(machines > 0 && cells == machines, "{cells} cells for {machines} machines");
+    assert!(ents.iter().filter(|e| e["type"] == "assembling-machine").all(|e| e["cell"].is_u64()));
+    assert_eq!(report["cells"]["count"].as_u64(), Some(cells as u64), "{}", report["cells"]);
+    assert_eq!(report["cells"]["errors"].as_u64(), Some(0), "{}", report["cells"]);
+}
+
 #[test]
 fn a_stop_ends_the_flow_model_early_with_a_report() {
     let run = emitted_run();
