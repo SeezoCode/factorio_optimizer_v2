@@ -4,11 +4,13 @@
 
 pub mod block_search;
 pub mod blocks;
+pub mod check;
 pub mod emit;
 pub mod merge;
 pub mod plan;
 pub mod reshape;
 pub mod search;
+pub mod sim;
 pub mod split;
 pub mod stitch;
 pub mod templates;
@@ -35,8 +37,13 @@ pub struct PhaseOptions {
     pub until_stopped: bool,
     /// Threads (the job's search.threads when none).
     pub threads: Option<i32>,
-    /// Start afresh: no saved block layouts or search best to continue from.
+    /// Start afresh: no saved block layouts or search best to continue from (a check: no checkpoint).
     pub fresh: bool,
+    /// The sim and check phases: the help level (fo_check::Level: L5, L4, L3s, L2s, L3, L2, L1, L1c, L1s, L0; L0
+    /// when none).
+    pub level: Option<String>,
+    /// The sim and check phases: the game check's flags on top of the level's (verify.py's, e.g. --measure-s 3600).
+    pub check_flags: Vec<String>,
 }
 
 /// How a phase ended.
@@ -204,7 +211,8 @@ pub fn run_phase(run: &RunDir, phase: Phase, opts: PhaseOptions) -> Result<Outco
         Phase::Merge => merge::run(&ctx),
         Phase::Search => search::run(&ctx),
         Phase::Emit => emit::run(&ctx),
-        Phase::Sim | Phase::Check => Err(anyhow!("the {phase} phase is not there yet")),
+        Phase::Sim => sim::run(&ctx),
+        Phase::Check => check::run(&ctx),
     }));
     let outcome = match result {
         Ok(Ok(o)) => o,

@@ -177,6 +177,73 @@ async function loadDetail() {
   renderCmdTargets();
   renderLayoutPick();
   statusDirty();
+  renderVerdicts(name, d);
+}
+
+// --- verdicts: the sim's (sim/verdict.json) and the game check's (check/verdict.json) --------------------------------
+
+async function fileJson(name, path) {
+  try { return await api(`/api/runs/${enc(name)}/file?path=${enc(path)}`); } catch (e) { return null; }
+}
+
+// A port's bar: what it got against its plan (the mark at 100%, the bar drawn up to 120%).
+function verdictBar(label, pct, tol) {
+  const w = Math.max(0, Math.min(120, pct)) / 1.2;
+  const shortCls = pct < 100 - tol ? " short" : "";
+  return `<div class="bar"><span title="${esc(label)}">${esc(label)}</span>`
+    + `<span class="track"><span class="fill${shortCls}" style="width:${w.toFixed(1)}%"></span>`
+    + `<span class="mark" style="left:${(100 / 1.2).toFixed(1)}%"></span></span>`
+    + `<span>${pct.toFixed(0)}%</span></div>`;
+}
+
+// Packs by game hour as a small line.
+function sparkline(values) {
+  if (!values || values.length < 2) return "";
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${34 - (v / max) * 32}`).join(" ");
+  return `<svg viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="${pts}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+let verdictSeq = 0;
+async function renderVerdicts(name, d) {
+  const seq = ++verdictSeq;
+  const has = (p) => d.phases.some((x) => x.phase === p && (x.state === "done" || x.state === "stopped"));
+  const [sim, chk] = await Promise.all([
+    has("sim") ? fileJson(name, "sim/verdict.json") : null,
+    has("check") ? fileJson(name, "check/verdict.json") : null,
+  ]);
+  if (seq !== verdictSeq || S.run !== name) return;
+  let html = "";
+  if (sim) {
+    html += `<div class="v"><div class="v-head"><strong>Flow model</strong><span>${esc(sim.level)} (${esc(sim.label)})</span>`
+      + `<span class="${sim.pass ? "pass" : "fail"}">${sim.pass ? "PASS" : "FAIL"}</span>`
+      + (sim.stopped ? `<span class="muted">stopped early</span>` : "")
+      + `<span class="muted">${(sim.game_seconds / 3600).toFixed(1)} game h in ${fmtS(sim.seconds)}</span></div>`;
+    for (const [item, p] of Object.entries(sim.ports || {})) html += verdictBar(item, p.pct, 5);
+    if (sim.by_hour && sim.by_hour.length > 1) html += `<div class="muted">packs by game hour</div>${sparkline(sim.by_hour)}`;
+    if (sim.short && sim.short.length) {
+      html += `<div class="muted">recipes short of plan (${sim.short.length} of ${sim.recipes})</div><ul>`
+        + sim.short.slice(0, 8).map((x) => `<li>${esc(x.recipe)}: ${x.pct.toFixed(0)}%, ${x.machines} machine${x.machines === 1 ? "" : "s"}, mostly ${esc(x.usual)}</li>`).join("")
+        + `</ul>`;
+    }
+    if (sim.warnings && sim.warnings.length) html += `<div class="muted">not in the model: ${esc(sim.warnings.join("; "))}</div>`;
+    html += `</div>`;
+  }
+  if (chk) {
+    html += `<div class="v"><div class="v-head"><strong>Game check</strong><span>${esc(chk.level || "")} (${esc(chk.label || "")})</span>`
+      + `<span class="${chk.passed ? "pass" : "fail"}">${chk.passed ? "PASS" : "FAIL"}</span></div>`;
+    for (const t of chk.output_totals || []) html += verdictBar(t.item, t.planned > 0 ? (100 * t.got) / t.planned : 0, 5);
+    if (chk.fails && chk.fails.length) html += `<ul>${chk.fails.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`;
+    const extra = [];
+    if (chk.idle && chk.idle.length) extra.push(`${chk.idle.length} idle machine${chk.idle.length === 1 ? "" : "s"}${chk.idle_fail ? "" : " (spares)"}`);
+    if (chk.inserters_stuck) extra.push(`${chk.inserters_stuck} inserters stuck`);
+    if (chk.belts_stuck) extra.push(`${chk.belts_stuck} belts stuck`);
+    if (chk.notes && chk.notes.length) extra.push(`${chk.notes.length} note${chk.notes.length === 1 ? "" : "s"}`);
+    if (extra.length) html += `<div class="muted">${esc(extra.join(", "))}</div>`;
+    html += `</div>`;
+  }
+  $("#verdictPanel").hidden = !html;
+  $("#verdicts").innerHTML = html;
 }
 
 function runningPhases() {
@@ -251,7 +318,10 @@ function openPhaseOpts(phase) {
   $("#optLimit").closest("label").hidden = !limited;
   $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search" || phase === "merge");
   $("#optThreads").closest("label").hidden = !limited;
-  $("#optFresh").closest("label").hidden = !limited;
+  const checked = phase === "sim" || phase === "check";
+  $("#optFresh").closest("label").hidden = !limited && phase !== "check";
+  $("#optLevel").closest("label").hidden = !checked;
+  $("#optFlags").closest("label").hidden = !checked;
   $("#optLimit").value = "";
   $("#optUntil").checked = false;
   $("#optThreads").value = "";
@@ -260,6 +330,8 @@ function openPhaseOpts(phase) {
     stitch: "Stitches the blocks' layouts as they are now.",
     merge: "Continues from the merges kept before, unless started fresh or the stitch has a new best.",
     reshape: "Refines what it reshaped before, unless started fresh.",
+    sim: "Runs the emitted test copy in the flow model at this level: the game check's verdict in minutes.",
+    check: "Runs the emitted test copy in a headless Factorio; goes on from its checkpoint unless started fresh.",
   };
   msg($("#optMsg"), notes[phase] || "");
   $("#phaseOpts").hidden = false;
@@ -275,6 +347,11 @@ $("#optGo").addEventListener("click", async () => {
     const th = parseInt($("#optThreads").value, 10);
     if (th > 0) body.threads = th;
     body.fresh = $("#optFresh").checked;
+  }
+  if (optPhase === "sim" || optPhase === "check") {
+    body.level = $("#optLevel").value;
+    body.check_flags = $("#optFlags").value.trim();
+    if (optPhase === "check") body.fresh = $("#optFresh").checked;
   }
   try {
     const r = await post(`/api/runs/${enc(S.run)}/start`, body);

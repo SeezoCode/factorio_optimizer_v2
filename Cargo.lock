@@ -445,6 +445,9 @@ name = "fo-run"
 version = "3.0.0"
 dependencies = [
  "anyhow",
+ "flate2",
+ "flow-sim",
+ "fo-check",
  "fo-core",
  "indexmap",
  "serde",

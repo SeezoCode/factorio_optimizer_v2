@@ -7,6 +7,9 @@ license.workspace = true
 
 [dependencies]
 fo-core = { path = "../fo-core" }
+fo-check = { path = "../fo-check" }
+flow-sim = { path = "../flow-sim" }
+flate2.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

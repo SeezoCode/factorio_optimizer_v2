@@ -113,3 +113,19 @@ canvas#view.drag { cursor: grabbing; }
 .grid th, .grid td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .grid th { color: var(--muted); font-weight: normal; }
 .grid td:nth-child(-n+9) { white-space: nowrap; }
+
+/* Verdicts: the sim's and the check's, a bar per port against its plan. */
+.verdicts { padding: 0 8px 8px; font-size: 12px; }
+.verdicts .v { margin: 6px 0 10px; }
+.verdicts .v-head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.verdicts .pass { color: var(--ok); font-weight: bold; }
+.verdicts .fail { color: var(--bad); font-weight: bold; }
+.verdicts .bar { display: grid; grid-template-columns: minmax(0, 1fr) 120px 44px; gap: 6px; align-items: center; margin: 2px 0; }
+.verdicts .bar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verdicts .track { height: 8px; background: var(--panel2); border-radius: 4px; position: relative; overflow: hidden; }
+.verdicts .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); }
+.verdicts .fill.short { background: var(--bad); }
+.verdicts .mark { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+.verdicts ul { margin: 4px 0; padding-left: 16px; }
+.verdicts svg { display: block; width: 100%; height: 36px; }
+.verdicts svg polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; }

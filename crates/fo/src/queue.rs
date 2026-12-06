@@ -26,6 +26,11 @@ pub struct Item {
     pub until_stopped: bool,
     pub threads: i32,
     pub fresh: bool,
+    /// sim and check: the help level and the check's flags.
+    #[serde(default)]
+    pub level: Option<String>,
+    #[serde(default)]
+    pub check_flags: Vec<String>,
     /// queued, running, done, stopped, failed, cancelled, killed.
     pub state: String,
     pub pid: Option<u32>,
@@ -71,8 +76,9 @@ fn hard_limit(run: &RunDir, phase: Phase, opts: &PhaseOptions) -> f64 {
         Phase::Merge => opts.limit_s.unwrap_or(budget * blocks.as_ref().map_or(0.3, |b| b.merge_share)) + 1500.0,
         Phase::Search => opts.limit_s.unwrap_or(budget) + 300.0,
         Phase::Emit => 600.0,
-        Phase::Sim => 1800.0,
-        Phase::Check => 3600.0,
+        // (A Py science's flow model runs its 24 game hours in minutes; the game takes hours.)
+        Phase::Sim => opts.limit_s.unwrap_or(3600.0) + 300.0,
+        Phase::Check => opts.limit_s.unwrap_or(12.0 * 3600.0) + 600.0,
     };
     base.max(60.0)
 }
@@ -116,6 +122,8 @@ impl Queue {
             until_stopped: opts.until_stopped,
             threads: if matches!(phase, Phase::Plan | Phase::Emit) { 1 } else { threads },
             fresh: opts.fresh,
+            level: opts.level.clone(),
+            check_flags: opts.check_flags.clone(),
             state: "queued".into(),
             pid: None,
             queued: now_s(),
@@ -270,6 +278,12 @@ fn spawn(runs: &Path, it: &Item) -> Result<Child> {
     }
     if it.fresh {
         c.arg("--fresh");
+    }
+    if let Some(l) = &it.level {
+        c.arg("--level").arg(l);
+    }
+    if !it.check_flags.is_empty() {
+        c.arg(format!("--check-flags={}", it.check_flags.join(" ")));
     }
     Ok(c.stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log).spawn()?)
 }

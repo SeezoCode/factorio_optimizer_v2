@@ -3,7 +3,7 @@
 //! ```text
 //! fo new <job.json> [--name N] [--runs DIR] [--tuning T]     a run folder for a job
 //! fo run <job.json | run folder> [--until PHASE] [...]       its phases in order (stitch only when --until says so)
-//! fo phase <run> <phase> [--limit S] [--until-stopped] [--threads N] [--fresh]
+//! fo phase <run> <phase> [--limit S] [--until-stopped] [--threads N] [--fresh] [--level L] [--check-flags F]
 //! fo status <run>                                            every phase and where it stands
 //! fo cmd <run> <phase|*> <text...>                           a command to the running phase, and its answer
 //! fo log <run> [--follow] [--all]                            the run's progress lines
@@ -44,9 +44,15 @@ struct PhaseFlags {
     /// Threads (default: the job's search.threads).
     #[arg(long)]
     threads: Option<i32>,
-    /// Start afresh, without the saved layouts.
+    /// Start afresh, without the saved layouts (a check: without its checkpoint).
     #[arg(long)]
     fresh: bool,
+    /// sim and check: the help level (L5, L4, L3s, L2s, L3, L2, L1, L1c, L1s, L0; default L0).
+    #[arg(long)]
+    level: Option<String>,
+    /// sim and check: the game check's flags on top of the level's, in one argument ("--measure-s 3600").
+    #[arg(long, allow_hyphen_values = true)]
+    check_flags: Option<String>,
 }
 
 impl PhaseFlags {
@@ -56,8 +62,15 @@ impl PhaseFlags {
             until_stopped: self.until_stopped,
             threads: self.threads,
             fresh: self.fresh,
+            level: self.level.clone(),
+            check_flags: self.check_flags.as_deref().map(split_flags).unwrap_or_default(),
         }
     }
+}
+
+/// Flags given in one argument, split at whitespace.
+fn split_flags(s: &str) -> Vec<String> {
+    s.split_whitespace().map(str::to_string).collect()
 }
 
 #[derive(Subcommand)]

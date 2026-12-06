@@ -440,6 +440,10 @@ struct StartReq {
     threads: Option<i32>,
     #[serde(default)]
     fresh: bool,
+    /// sim and check: the help level and the check's flags (one string, split at whitespace).
+    level: Option<String>,
+    #[serde(default)]
+    check_flags: String,
 }
 
 async fn api_start(
@@ -450,7 +454,14 @@ async fn api_start(
     run_of(&app, &name)?;
     let phase =
         Phase::parse(&b.phase).ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, format!("no phase {}", b.phase)))?;
-    let opts = PhaseOptions { limit_s: b.limit_s, until_stopped: b.until_stopped, threads: b.threads, fresh: b.fresh };
+    let opts = PhaseOptions {
+        limit_s: b.limit_s,
+        until_stopped: b.until_stopped,
+        threads: b.threads,
+        fresh: b.fresh,
+        level: b.level.filter(|l| !l.trim().is_empty()),
+        check_flags: b.check_flags.split_whitespace().map(str::to_string).collect(),
+    };
     let id = app.queue.lock().unwrap().add(&name, phase, opts)?;
     Ok(Json(json!({ "queued": id })))
 }
