@@ -131,7 +131,7 @@ canvas#view.drag { cursor: grabbing; }
 .verdicts svg polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 
 /* Results: sciences by help level. */
-.results { flex: 1; overflow: auto; padding: 8px 12px; }
+.results { flex: 1; min-width: 0; overflow: auto; padding: 8px 12px; }
 .results .panel-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
 .results-grid td, .results-grid th { white-space: nowrap; vertical-align: top; }
 .results-grid tr.sci { cursor: pointer; }
