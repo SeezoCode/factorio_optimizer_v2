@@ -415,6 +415,7 @@ version = "3.0.0"
 dependencies = [
  "anyhow",
  "flate2",
+ "fo-check",
  "fo-core",
  "indexmap",
  "mlua",

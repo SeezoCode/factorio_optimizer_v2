@@ -401,13 +401,21 @@ impl Builder<'_> {
     }
 
     /// A pole set by script joins the poles within its copper wire's reach (as one a player places does), and so
-    /// their electric network: it powers its supply area from then on.
+    /// their electric network: it powers its supply area from then on. As the game connects a pole: the nearest
+    /// first, and none already wired to one it took (no triangles; measured on the game's blueprint of a built copy,
+    /// a helper pole beside a pole and the substation that pole was wired to took that pole alone).
     fn helper_pole(&mut self, rb: &mut Rb, np: usize) {
-        for q in self.poles_in_order() {
-            if q != np && self.can_wire_reach(np, q) {
-                self.s.ents[np].copper.push(q);
-                self.s.ents[q].copper.push(np);
+        let at = self.s.ents[np].pos;
+        let dist = |p: (f64, f64)| (p.0 - at.0).powi(2) + (p.1 - at.1).powi(2);
+        let mut near: Vec<usize> =
+            self.poles_in_order().into_iter().filter(|&q| q != np && self.can_wire_reach(np, q)).collect();
+        near.sort_by(|&a, &b| dist(self.s.ents[a].pos).total_cmp(&dist(self.s.ents[b].pos)));
+        for q in near {
+            if self.s.ents[np].copper.iter().any(|&t| self.s.ents[t].copper.contains(&q)) {
+                continue;
             }
+            self.s.ents[np].copper.push(q);
+            self.s.ents[q].copper.push(np);
         }
         rb.poles = self.poles_in_order();
         rb.areas = self.powered_areas();

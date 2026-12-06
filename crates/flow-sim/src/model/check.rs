@@ -88,6 +88,11 @@ pub struct Builder<'a> {
     pub hubs: Vec<usize>,
     /// The fluid ports made plain pipe ends under the relief rules, with their fluid (run.rgates).
     pub rgates: Vec<(usize, String)>,
+    /// The blueprint entity each surface entity was built from (surface index -> its index in the blueprint's
+    /// entity list); the entities the check placed itself have none.
+    pub from_bp: BTreeMap<usize, usize>,
+    /// What the check adds only to run its test: the energy interfaces and the poles beside them (power()).
+    pub harness: Vec<usize>,
 }
 
 fn round(v: f64, step: f64) -> f64 {
@@ -193,6 +198,8 @@ impl<'a> Builder<'a> {
             rec: Default::default(),
             hubs: vec![],
             rgates: vec![],
+            from_bp: BTreeMap::new(),
+            harness: vec![],
         }
     }
 
@@ -300,7 +307,7 @@ impl<'a> Builder<'a> {
         let mut gy = f64::MAX;
         let mut by_number: BTreeMap<u64, usize> = BTreeMap::new();
         let mut proxies: Vec<(usize, Value)> = vec![];
-        for e in &ents {
+        for (k, e) in ents.iter().enumerate() {
             let name = text(e, "name").unwrap_or("");
             let Some(p) = self.protos.entities.get(name) else {
                 self.warnings.push(format!("no prototype for {}", name));
@@ -313,6 +320,7 @@ impl<'a> Builder<'a> {
             let dir = num(e, "direction").unwrap_or(0.0) as u8;
             let mirror = e.get("mirror").and_then(|x| x.as_bool()).unwrap_or(false);
             let i = self.s.add(p, at, dir, mirror);
+            self.from_bp.insert(i, k);
             if let Some(n) = num(e, "entity_number") {
                 by_number.insert(n as u64, i);
             }
@@ -463,9 +471,9 @@ impl<'a> Builder<'a> {
         let mut y = y0;
         for members in nets {
             let eei = self.create("electric-energy-interface", (x0, y), 0)?;
-            let _ = eei;
             let hub = self.create("medium-electric-pole", (x0 + 1.5, y - 0.5), 0)?;
             self.hubs.push(hub);
+            self.harness.extend([eei, hub]);
             if let Some(&first) = members.first() {
                 self.s.ents[hub].copper.push(first);
                 self.s.ents[first].copper.push(hub);

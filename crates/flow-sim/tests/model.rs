@@ -189,6 +189,14 @@ fn calibration_py_science_1_built() {
     calibrate("py_science_1_L1", 1.0);
 }
 
+/// Level L1c on Py science 1 (solves/py1_L1c, the check's params for it from fo-check's build_params; 2,470
+/// entities): 65 cells, relief exits and real voids, and helper poles, two of which stand on a pipe (the check's
+/// find_non_colliding_position finds the spot free before create_entity puts the pole on the tile's centre).
+#[test]
+fn calibration_py_science_1_circuit() {
+    calibrate("py_science_1_L1c", 1.0);
+}
+
 /// params.reserve_built's gates, which the check sets ten seconds into its run (after its export at the build): on
 /// the same Py layout with params.reserve_items (a gate past the last user of every item on each belt network), the
 /// belts' circuit settings and wires as the game's export 1,481 ticks into the run has them (live_belts.json.gz, its

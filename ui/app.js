@@ -209,9 +209,10 @@ let verdictSeq = 0;
 async function renderVerdicts(name, d) {
   const seq = ++verdictSeq;
   const has = (p) => d.phases.some((x) => x.phase === p && (x.state === "done" || x.state === "stopped"));
-  const [sim, chk] = await Promise.all([
+  const [sim, chk, lv] = await Promise.all([
     has("sim") ? fileJson(name, "sim/verdict.json") : null,
     has("check") ? fileJson(name, "check/verdict.json") : null,
+    has("emit") ? fileJson(name, "emit/levels/levels.json") : null,
   ]);
   if (seq !== verdictSeq || S.run !== name) return;
   let html = "";
@@ -243,9 +244,33 @@ async function renderVerdicts(name, d) {
     if (extra.length) html += `<div class="muted">${esc(extra.join(", "))}</div>`;
     html += `</div>`;
   }
+  // The help levels' blueprints (emit/levels): the factory with the level's parts, and the test copy as the check
+  // leaves it.
+  if (lv && lv.levels && lv.levels.length) {
+    const btn = (f, text, title) => f ? `<button data-lvcopy="${esc("emit/levels/" + f)}" title="${esc(title)}">${esc(text)}</button>` : "";
+    html += `<div class="v"><div class="v-head"><strong>Level blueprints</strong><span class="muted">copy a blueprint string</span></div>`
+      + lv.levels.map((l) => {
+        const parts = Object.entries((l.test && l.test.parts) || {}).map(([n, c]) => `${c} ${n}`).join(", ") || "no parts";
+        return `<div>${btn(l.factory && l.factory.file, `${l.level} ${l.label}`, `the factory with ${l.level}'s parts: ${parts}`)} `
+          + `${btn(l.test && l.test.file, "test copy", `the test copy as the check leaves it at ${l.level}`)} <span class="muted">${esc(parts)}</span></div>`;
+      }).join("") + `</div>`;
+  }
   $("#verdictPanel").hidden = !html;
   $("#verdicts").innerHTML = html;
 }
+
+$("#verdicts").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-lvcopy]");
+  if (!b || !S.run) return;
+  try {
+    const t = await api(`/api/runs/${enc(S.run)}/file?path=${enc(b.dataset.lvcopy)}`);
+    await navigator.clipboard.writeText(typeof t === "string" ? t.trim() : JSON.stringify(t));
+    b.title = `copied ${b.dataset.lvcopy}`;
+    b.classList.add("copied");
+  } catch (e) {
+    b.title = e.message;
+  }
+});
 
 function runningPhases() {
   return S.detail ? S.detail.phases.filter((p) => p.state === "running").map((p) => p.phase) : [];
