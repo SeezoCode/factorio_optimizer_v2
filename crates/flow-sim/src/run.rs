@@ -356,7 +356,9 @@ impl Sim {
             cells.trace = cells
                 .rt
                 .iter()
-                .find(|c| w.combinators[c.comb].conn.in_red == red && red.is_some() && c.program.as_deref() == Some("flow"))
+                .find(|c| {
+                    w.combinators[c.comb].conn.in_red == red && red.is_some() && c.program.as_deref() == Some("flow")
+                })
                 .map(|c| c.comb);
             notes.push((true, format!("tracing machine {} cell {:?}", mi, cells.trace)));
         }
@@ -372,7 +374,9 @@ impl Sim {
             .iter()
             .map(|m| {
                 cells.rt.iter().position(|c| {
-                    m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow")
+                    m.conn.red.is_some()
+                        && w.combinators[c.comb].conn.in_red == m.conn.red
+                        && c.program.as_deref() == Some("flow")
                 })
             })
             .collect();
@@ -502,8 +506,12 @@ impl Sim {
                         .machines
                         .iter()
                         .enumerate()
-                        .filter(|(_, m)| m.boxes.iter().any(|b| b.links.iter().any(|l| matches!(l, FLink::Segment(x) if *x == si))))
-                        .map(|(i, m)| format!("M{}:{:?}", i, m.boxes.iter().map(|b| b.amount as i64).collect::<Vec<_>>()))
+                        .filter(|(_, m)| {
+                            m.boxes.iter().any(|b| b.links.iter().any(|l| matches!(l, FLink::Segment(x) if *x == si)))
+                        })
+                        .map(|(i, m)| {
+                            format!("M{}:{:?}", i, m.boxes.iter().map(|b| b.amount as i64).collect::<Vec<_>>())
+                        })
                         .collect();
                     eprintln!("t{} seg {} {:.0} {:?}", w.tick - w.tick0, tid, w.segments[si].amount, mach);
                 }
@@ -521,7 +529,10 @@ impl Sim {
                 m.crafting,
                 m.progress,
                 m.finished,
-                m.boxes.iter().map(|b| (b.amount as i64, b.fluid.map(|f| w.sig.bare(f).to_string()))).collect::<Vec<_>>()
+                m.boxes
+                    .iter()
+                    .map(|b| (b.amount as i64, b.fluid.map(|f| w.sig.bare(f).to_string())))
+                    .collect::<Vec<_>>()
             );
         }
         let h = ((w.tick.saturating_sub(t0)) / 216000) as usize;
@@ -591,7 +602,8 @@ impl Sim {
             }
             None => None,
         };
-        let named = |v: &Inv| -> BTreeMap<String, i64> { v.iter().map(|(&k, &n)| (w.sig.bare(k).to_string(), n)).collect() };
+        let named =
+            |v: &Inv| -> BTreeMap<String, i64> { v.iter().map(|(&k, &n)| (w.sig.bare(k).to_string(), n)).collect() };
         let mut taken = Inv::default();
         for k in w.sinks.iter() {
             for (&a, &b) in k.taken.iter() {
@@ -646,8 +658,10 @@ impl Sim {
                 }
             }
             let tot: f64 = st.iter().sum::<f64>().max(1e-9);
-            let statuses: BTreeMap<String, f64> =
-                (0..8).filter(|&k| st[k] > 0.0).map(|k| (STATUSES[k].name().to_string(), (1000.0 * st[k] / tot).round() / 10.0)).collect();
+            let statuses: BTreeMap<String, f64> = (0..8)
+                .filter(|&k| st[k] > 0.0)
+                .map(|k| (STATUSES[k].name().to_string(), (1000.0 * st[k] / tot).round() / 10.0))
+                .collect();
             rv.push(RecipeRate {
                 recipe: n.clone(),
                 machines: cnt,
@@ -671,7 +685,9 @@ impl Sim {
             if hrs.len() >= span {
                 let got: u64 = hrs[hrs.len() - span..].iter().sum();
                 let want: f64 =
-                    w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>() * span as f64 * 3600.0;
+                    w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>()
+                        * span as f64
+                        * 3600.0;
                 if want >= 2.0 && (got as f64) < 0.8 * want {
                     verdict = false;
                     println!(
@@ -700,7 +716,12 @@ impl Sim {
             carrier_base: w.carrier_base.iter().map(|&k| w.sig.bare(k).to_string()).collect(),
             ports,
             recipes: rv,
-            cells: CellStats { count: self.cells.rt.len(), runs: self.cells.runs, errors: errs, first_error: first_err },
+            cells: CellStats {
+                count: self.cells.rt.len(),
+                runs: self.cells.runs,
+                errors: errs,
+                first_error: first_err,
+            },
             seconds: secs,
             game_seconds: (end - w.tick0) as f64 / 60.0,
             measured_seconds: measured_s,
@@ -717,7 +738,14 @@ fn fmt_g(x: f64) -> String {
 
 /// Runs a model from its first tick to the end and reports: the sim phase's entry point. [progress] is called about
 /// every [every] wall seconds; [stop] ends the run early (the report then covers the part that ran).
-pub fn run_model(model: &Value, programs: &str, o: &Options, every: f64, stop: &AtomicBool, progress: &mut dyn FnMut(&Progress)) -> Report {
+pub fn run_model(
+    model: &Value,
+    programs: &str,
+    o: &Options,
+    every: f64,
+    stop: &AtomicBool,
+    progress: &mut dyn FnMut(&Progress),
+) -> Report {
     let mut sim = Sim::new(model, programs, o);
     sim.run_to_end(every, stop, progress);
     sim.finish();

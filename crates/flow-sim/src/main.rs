@@ -2,7 +2,8 @@
 //! one built from the optimizer's layout: `flow-sim model`).
 //!
 //!     flow-sim <model.json[.gz]> [--hours H] [--dt TICKS] [--programs DIR] [--report FILE] [--quiet]
-//!     flow-sim model <run folder | blueprint file> --params FILE [--data FILE] [--out FILE]
+//!     flow-sim model (--blueprint FILE | --run DIR) --params FILE [--data FILE] [--tick N] [--first-unit N] [-o OUT]
+//!     flow-sim model compare A.json B.json
 //!
 //! The game's model is written by tools/factorio-verify (verify.py --export-model / --export-only, or live with
 //! tools/flow-sim/export_live.py). A run goes from the export's tick to the end of the check's measured window (or for
@@ -21,7 +22,8 @@ fn main() {
     }
     if args.len() < 2 {
         eprintln!("usage: flow-sim <model.json> [--hours H] [--dt TICKS] [--programs DIR] [--report FILE] [--quiet]");
-        eprintln!("       flow-sim model <run folder | blueprint file> --params FILE [--data FILE] [--out FILE]");
+        eprintln!("       flow-sim model (--blueprint FILE | --run DIR) --params FILE [--data FILE] [--tick N] [--first-unit N] [-o OUT]");
+        eprintln!("       flow-sim model compare A.json B.json");
         std::process::exit(2);
     }
     let path = args[1].clone();
@@ -159,7 +161,12 @@ fn main() {
         sim.step();
         if !quiet && last_report.elapsed().as_secs_f64() > 10.0 {
             last_report = Instant::now();
-            eprintln!("  game hour {:.2}: pack crafts by hour {:?} ({:.1}x real time)", sim.game_hour(), sim.by_hour, sim.speed());
+            eprintln!(
+                "  game hour {:.2}: pack crafts by hour {:?} ({:.1}x real time)",
+                sim.game_hour(),
+                sim.by_hour,
+                sim.speed()
+            );
         }
     }
     sim.finish();
@@ -231,8 +238,13 @@ fn extras(args: &[String], sim: &mut Sim) {
             for (pi, p) in w.belts.paths.iter().enumerate() {
                 let n = p.items.iter().filter(|x| x.0 == sig).count() as i64;
                 if n > 0 {
-                    let ents: Vec<u64> =
-                        w.belts.ents.iter().filter(|b| b.lanes.iter().any(|l| l.map(|x| x.0 == pi).unwrap_or(false))).map(|b| b.id).collect();
+                    let ents: Vec<u64> = w
+                        .belts
+                        .ents
+                        .iter()
+                        .filter(|b| b.lanes.iter().any(|l| l.map(|x| x.0 == pi).unwrap_or(false)))
+                        .map(|b| b.id)
+                        .collect();
                     let others = p.items.len() as i64 - n;
                     rows.push((
                         n,
@@ -255,7 +267,7 @@ fn extras(args: &[String], sim: &mut Sim) {
                 }
             }
             let hands: i64 = w.inserters.iter().filter_map(|x| x.hand).filter(|h| h.0 == sig).map(|h| h.1).sum();
-            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            rows.sort_by_key(|a| std::cmp::Reverse(a.0));
             let total: i64 = rows.iter().map(|r| r.0).sum::<i64>() + hands;
             println!("where {}: {} in all ({} in hands)", name, total, hands);
             for (n, r) in rows.iter().take(30) {
@@ -274,7 +286,12 @@ fn extras(args: &[String], sim: &mut Sim) {
             let n: u32 = c.why.values().sum::<u32>().max(1);
             let mut v: Vec<(&String, &u32)> = c.why.iter().collect();
             v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-            let txt = v.iter().take(4).map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64)).collect::<Vec<_>>().join(", ");
+            let txt = v
+                .iter()
+                .take(4)
+                .map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64))
+                .collect::<Vec<_>>()
+                .join(", ");
             for (mi, m) in w.machines.iter().enumerate() {
                 if m.conn.red == Some(red) {
                     why_of.insert(mi, txt.clone());
@@ -291,7 +308,8 @@ fn extras(args: &[String], sim: &mut Sim) {
                 let plan_c = m.plan_crafts.unwrap_or(0.0);
                 let run_c = m.finished as f64 / run_s;
                 let tot: f64 = m.status_ticks.iter().sum::<f64>().max(1e-9);
-                let best = (0..8).max_by(|a, b| m.status_ticks[*a].partial_cmp(&m.status_ticks[*b]).unwrap()).unwrap_or(0);
+                let best =
+                    (0..8).max_by(|a, b| m.status_ticks[*a].partial_cmp(&m.status_ticks[*b]).unwrap()).unwrap_or(0);
                 let st = format!(
                     "{} {:.0}%; cell: {}",
                     STATUSES[best].name(),
@@ -299,7 +317,8 @@ fn extras(args: &[String], sim: &mut Sim) {
                     why_of.get(&mi).map(|x| x.as_str()).unwrap_or("none")
                 );
                 for p in rec.products.iter().filter(|p| p.sig == si || p.sig == sf) {
-                    let amt = (if p.amount > 0.0 { p.amount } else { (p.amount_min + p.amount_max) / 2.0 }) * p.probability;
+                    let amt =
+                        (if p.amount > 0.0 { p.amount } else { (p.amount_min + p.amount_max) / 2.0 }) * p.probability;
                     let k = amt * (1.0 + m.prod * (1.0 - p.ignored_by_productivity.min(1.0)));
                     mk_plan += plan_c * k;
                     mk_run += run_c * k;
@@ -342,7 +361,7 @@ fn extras(args: &[String], sim: &mut Sim) {
                 us_run,
                 us_plan
             );
-            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            rows.sort_by_key(|a| std::cmp::Reverse(a.0));
             for (_, r) in rows {
                 println!("  {}", r);
             }
@@ -353,11 +372,28 @@ fn extras(args: &[String], sim: &mut Sim) {
         let id: u64 = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(0);
         if let Some(bi) = w.belts.ents.iter().position(|b| b.id == id) {
             let b = &w.belts.ents[bi];
-            println!("belt #{} {} at {:?} dir {} lanes {:?} enable {:?} stopped {}", id, b.kind, b.pos, b.dir, b.lanes, b.enable.is_some(), b.stopped);
+            println!(
+                "belt #{} {} at {:?} dir {} lanes {:?} enable {:?} stopped {}",
+                id,
+                b.kind,
+                b.pos,
+                b.dir,
+                b.lanes,
+                b.enable.is_some(),
+                b.stopped
+            );
             for l in b.lanes.iter().flatten() {
                 let p = &w.belts.paths[l.0];
                 let its: Vec<String> = p.items.iter().map(|(s, q)| format!("{}@{:.2}", w.sig.bare(*s), q)).collect();
-                println!("  path P{} len {:.2} exit {:?} moving {} gate {:?}: {}", l.0, p.len, p.exit, p.moving, p.gate, its.join(" "));
+                println!(
+                    "  path P{} len {:.2} exit {:?} moving {} gate {:?}: {}",
+                    l.0,
+                    p.len,
+                    p.exit,
+                    p.moving,
+                    p.gate,
+                    its.join(" ")
+                );
             }
         }
     }
@@ -369,12 +405,26 @@ fn extras(args: &[String], sim: &mut Sim) {
             let bx: Vec<String> = m
                 .boxes
                 .iter()
-                .map(|b| format!("{:?}:{}={:.0}/{:.0}", b.kind, b.fluid.map(|f| w.sig.bare(f).to_string()).unwrap_or("-".into()), b.amount, b.cap))
+                .map(|b| {
+                    format!(
+                        "{:?}:{}={:.0}/{:.0}",
+                        b.kind,
+                        b.fluid.map(|f| w.sig.bare(f).to_string()).unwrap_or("-".into()),
+                        b.amount,
+                        b.cap
+                    )
+                })
                 .collect();
             let fuel = m
                 .burner
                 .as_ref()
-                .map(|b| format!(" fuel {:?} rem {:.0}", b.fuel.iter().map(|(k, v)| format!("{}={}", w.sig.bare(*k), v)).collect::<Vec<_>>(), b.remaining))
+                .map(|b| {
+                    format!(
+                        " fuel {:?} rem {:.0}",
+                        b.fuel.iter().map(|(k, v)| format!("{}={}", w.sig.bare(*k), v)).collect::<Vec<_>>(),
+                        b.remaining
+                    )
+                })
                 .unwrap_or_default();
             println!(
                 "M{} {} [{}] {:?} off_cb={} crafts {} prog {:.2} in {:?} out {:?} boxes {:?}{}",

@@ -1,0 +1,9 @@
+{
+  "name": "flow-sim-probe",
+  "version": "0.1.0",
+  "title": "Flow simulator prototype probe",
+  "author": "factorio_optimizer",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.0"],
+  "description": "Writes the prototypes the flow simulator's model builder needs to script-output/flow-sim-protos.json (command /flow_sim_protos, driven by tools/flow-sim/dump_protos.py)."
+}

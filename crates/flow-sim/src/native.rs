@@ -55,7 +55,8 @@ fn list(v: Option<&Value>) -> Vec<&Value> {
     match v {
         Some(Value::Array(a)) => a.iter().collect(),
         Some(Value::Object(o)) => {
-            let mut kv: Vec<(i64, &Value)> = o.iter().filter_map(|(k, x)| k.parse::<i64>().ok().map(|i| (i, x))).collect();
+            let mut kv: Vec<(i64, &Value)> =
+                o.iter().filter_map(|(k, x)| k.parse::<i64>().ok().map(|i| (i, x))).collect();
             kv.sort_by_key(|x| x.0);
             kv.into_iter().map(|x| x.1).collect()
         }
@@ -520,7 +521,15 @@ impl Flow {
 
     /// One run: `rv` and `gv` the values of the red and green reads (own output taken out), `crafts` the counted
     /// finished pulses. Fills `red` and `green` with (slot, value) of the nonzero outputs, rounded.
-    pub fn run(&mut self, tick: f64, rv: &[f64], gv: &[f64], crafts: f64, red: &mut Vec<(u32, i64)>, green: &mut Vec<(u32, i64)>) {
+    pub fn run(
+        &mut self,
+        tick: f64,
+        rv: &[f64],
+        gv: &[f64],
+        crafts: f64,
+        red: &mut Vec<(u32, i64)>,
+        green: &mut Vec<(u32, i64)>,
+    ) {
         for &i in self.rtouch.iter() {
             self.rout[i as usize] = 0.0;
         }
@@ -549,7 +558,7 @@ impl Flow {
             }
         }
         let cp = self.crafts.unwrap_or(0.0);
-        let has_cp = self.crafts.map_or(false, |c| c > 0.0);
+        let has_cp = self.crafts.is_some_and(|c| c > 0.0);
         let mut behind = false;
         if has_cp {
             let mut bwin = 600.0;
@@ -672,7 +681,11 @@ impl Flow {
             }
         }
         // On the bus
-        let loop_made = if self.ings.iter().any(|g| g.loop_in) { Some(ms(&self.mem.hist, tick, crafts, self.loop_window)) } else { None };
+        let loop_made = if self.ings.iter().any(|g| g.loop_in) {
+            Some(ms(&self.mem.hist, tick, crafts, self.loop_window))
+        } else {
+            None
+        };
         for j in 0..ni {
             let (agg, given, loop_out, loop_in, fluid, take, amt, fuel, rd) = {
                 let g = &self.ings[j];
@@ -694,14 +707,14 @@ impl Flow {
             }
             let held_g = rget(rd);
             let need = if fuel { 1.0 } else { amt.unwrap_or(f64::NAN) };
-            let keep_low = self.loop_keep_first && self.loop_keep.map_or(false, |lk| lk > 0.0 && held_g < lk * need);
+            let keep_low = self.loop_keep_first && self.loop_keep.is_some_and(|lk| lk > 0.0 && held_g < lk * need);
             // (loop_keep_short: a loop's own user holding less than its keep marks the loop short, whatever its plan:
             // py2's fish-egg breeder ran at 123% of its plan with 8-11 fish, never below plan, so the fish loop never
             // read short and its outside users (renderers 164-183% of plan) drained it at hour 8.)
-            let keep_short = self.loop_keep_short && self.loop_keep.map_or(false, |lk| lk > 0.0 && held_g < lk * need);
-            if loop_in && keep_short && take.map_or(false, |t| t > 0.0) {
+            let keep_short = self.loop_keep_short && self.loop_keep.is_some_and(|lk| lk > 0.0 && held_g < lk * need);
+            if loop_in && keep_short && take.is_some_and(|t| t > 0.0) {
                 self.put(agg, 1.0);
-            } else if loop_in && (short[j] || keep_low) && take.map_or(false, |t| t > 0.0) {
+            } else if loop_in && (short[j] || keep_low) && take.is_some_and(|t| t > 0.0) {
                 let (made, span) = loop_made.unwrap();
                 if made * amt.unwrap_or(f64::NAN) < take.unwrap() * span {
                     self.put(agg, 1.0);
@@ -721,7 +734,13 @@ impl Flow {
         }
         // Pull
         let mut wanted = self.target || self.free;
-        let mut why: Option<Why> = if self.target { Some(Why::Target) } else if self.free { Some(Why::Free) } else { None };
+        let mut why: Option<Why> = if self.target {
+            Some(Why::Target)
+        } else if self.free {
+            Some(Why::Free)
+        } else {
+            None
+        };
         let (mut for_behind, mut for_behind_main, mut main_asked) = (false, false, false);
         for (qi, q) in self.prods.iter().enumerate() {
             for o in q.outs.iter() {
@@ -806,7 +825,7 @@ impl Flow {
         if for_behind {
             self.mem.fb = Some(tick);
         }
-        if wanted && !self.target && self.rate_cap.map_or(false, |r| r > 0.0) && has_cp {
+        if wanted && !self.target && self.rate_cap.is_some_and(|r| r > 0.0) && has_cp {
             let rc = self.rate_cap.unwrap();
             let (mut win, mut slack) = (600.0, self.slack);
             let cn = self.cap_n.unwrap_or(3.0);
@@ -830,13 +849,22 @@ impl Flow {
             let over_main = fcm > 0.0 && fmade > cp * fspan * fcm + slack;
             let fill = self.fill
                 && ((for_behind_main && !over_main)
-                    || (for_behind && !for_behind_main && !(self.fill_cap.map_or(false, |f| f > 0.0) && made > cp * span * self.fill_cap.unwrap() + slack)));
+                    || (for_behind
+                        && !for_behind_main
+                        && !(self.fill_cap.is_some_and(|f| f > 0.0)
+                            && made > cp * span * self.fill_cap.unwrap() + slack)));
             if made > cp * span * rc + slack && !fill {
                 wanted = false;
                 why = Some(Why::Cap);
             }
         }
-        if wanted && !self.target && !main_asked && self.byproduct_cap.map_or(false, |b| b > 0.0) && has_cp && matches!(why, Some(Why::Wait(_))) {
+        if wanted
+            && !self.target
+            && !main_asked
+            && self.byproduct_cap.is_some_and(|b| b > 0.0)
+            && has_cp
+            && matches!(why, Some(Why::Wait(_)))
+        {
             let (mut win, mut slack) = (600.0, self.slack);
             if cp * 600.0 < 3.0 {
                 win = (3.0 / cp).min(14400.0);
@@ -848,21 +876,24 @@ impl Flow {
                 why = Some(Why::ByCap);
             }
         }
-        if wanted && !self.target && self.loop_out_cap.map_or(false, |b| b > 0.0) && has_cp {
-            if self.ings.iter().any(|g| g.loop_out && (!self.loop_out_short || field(bus(g.agg), 0) > 0.0)) {
-                let (mut win, mut slack) = (600.0, self.slack);
-                if cp * 600.0 < 3.0 {
-                    win = (3.0 / cp).min(14400.0);
-                    slack = 1.0;
-                }
-                let (made, span) = ms(&self.mem.hist, tick, crafts, win);
-                if made > cp * span * self.loop_out_cap.unwrap() + slack {
-                    wanted = false;
-                    why = Some(Why::LoopOutCap);
-                }
+        if wanted
+            && !self.target
+            && self.loop_out_cap.is_some_and(|b| b > 0.0)
+            && has_cp
+            && self.ings.iter().any(|g| g.loop_out && (!self.loop_out_short || field(bus(g.agg), 0) > 0.0))
+        {
+            let (mut win, mut slack) = (600.0, self.slack);
+            if cp * 600.0 < 3.0 {
+                win = (3.0 / cp).min(14400.0);
+                slack = 1.0;
+            }
+            let (made, span) = ms(&self.mem.hist, tick, crafts, win);
+            if made > cp * span * self.loop_out_cap.unwrap() + slack {
+                wanted = false;
+                why = Some(Why::LoopOutCap);
             }
         }
-        if self.target && self.target_cap.map_or(false, |t| t > 0.0) && has_cp {
+        if self.target && self.target_cap.is_some_and(|t| t > 0.0) && has_cp {
             let (made, span) = ms(&self.mem.hist, tick, crafts, 3600.0);
             if span >= 600.0 && made > cp * span * self.target_cap.unwrap() + self.target_cap_slack {
                 wanted = false;
@@ -902,7 +933,11 @@ impl Flow {
                     held_back = true;
                 }
             }
-            if !held_back && self.loop_out_one && g.loop_out && rget(g.rd) >= (if g.fuel { 1.0 } else { g.amt.unwrap_or(f64::NAN) }) {
+            if !held_back
+                && self.loop_out_one
+                && g.loop_out
+                && rget(g.rd) >= (if g.fuel { 1.0 } else { g.amt.unwrap_or(f64::NAN) })
+            {
                 held_back = true;
             }
             if held_back {
@@ -930,7 +965,8 @@ impl Flow {
         let mut sh_index: Vec<(usize, usize)> = vec![];
         for qi in 0..self.prods.len() {
             let q = &self.prods[qi];
-            let grp: Vec<usize> = (0..q.outs.len()).filter(|&i| q.outs[i].share.is_some() && q.outs[i].cnt.is_some()).collect();
+            let grp: Vec<usize> =
+                (0..q.outs.len()).filter(|&i| q.outs[i].share.is_some() && q.outs[i].cnt.is_some()).collect();
             // (params.share_hands: what it hands straight to machines beside it is a member too; see flow.lua)
             let hs = self.share_hands && q.hshare.map(|x| x > 0.0).unwrap_or(false);
             if grp.len() >= 2 || (hs && !grp.is_empty()) {
@@ -1062,12 +1098,13 @@ impl Flow {
             self.gset(port, 1.0);
         }
         // Relief exits keep what a user waits for
-        let stuck = self.mem.full_since.map_or(false, |f| tick - f > self.relief_keep_s * 60.0);
+        let stuck = self.mem.full_since.is_some_and(|f| tick - f > self.relief_keep_s * 60.0);
         if self.relief_keep && !stuck {
             let mut adds: Vec<u32> = vec![];
             for q in self.prods.iter() {
                 if q.item && !q.listen {
-                    let asked = q.outs.iter().any(|o| o.ch.is_some() && field(bus(o.ch), 0) > 0.0) || q.hands.iter().any(|c| field(bus(Some(*c)), 0) > 0.0);
+                    let asked = q.outs.iter().any(|o| o.ch.is_some() && field(bus(o.ch), 0) > 0.0)
+                        || q.hands.iter().any(|c| field(bus(Some(*c)), 0) > 0.0);
                     if asked {
                         adds.push(q.rout);
                     }

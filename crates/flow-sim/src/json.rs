@@ -39,7 +39,9 @@ pub fn read_file(path: &std::path::Path) -> anyhow::Result<Value> {
     let mut text = String::new();
     let f = std::fs::File::open(path).with_context(|| format!("read {}", path.display()))?;
     if path.extension().map(|e| e == "gz").unwrap_or(false) {
-        flate2::read::GzDecoder::new(f).read_to_string(&mut text).with_context(|| format!("gunzip {}", path.display()))?;
+        flate2::read::GzDecoder::new(f)
+            .read_to_string(&mut text)
+            .with_context(|| format!("gunzip {}", path.display()))?;
     } else {
         std::io::BufReader::new(f).read_to_string(&mut text)?;
     }

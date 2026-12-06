@@ -4,13 +4,16 @@
 //! `flow_sim_export`): every entity of the factory as built, the recipes, items and fluids it uses, and the check's
 //! own records (sources, sinks, loop starters, relief exits, its params). It comes either from the game
 //! (verify.py --export-model / --export-only) or from the optimizer's own layout ([model::model_from_blueprint]),
-//! which needs no game; the game's export stays as the calibration of the second (tests/calibration.rs).
+//! which needs no game; the game's export stays as the calibration of the second (tests/model.rs).
 //!
 //! - [load]: the World from a model document.
 //! - [run]: a run of the model (the step loop, its progress, a stop flag) and its report.
 //! - [model]: the model document from a blueprint, the game data and the check's params.
 //! - [world], [sim], [step], [belts], [cells], [native]: the model's state and one step of it.
 //! - [diag]: diagnostics of a run (`--diagnose`, `--chain`).
+
+// The step code works on parallel arrays by index (belts, lanes, machines, cells), and its tables are tuples.
+#![allow(clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments)]
 
 pub mod belts;
 pub mod cells;

@@ -139,7 +139,11 @@ fn json_to_lua(lua: &Lua, v: &Value) -> mlua::Result<LV> {
 }
 
 fn colour_net(c: &Conn, red: bool) -> Option<usize> {
-    if red { c.in_red } else { c.in_green }
+    if red {
+        c.in_red
+    } else {
+        c.in_green
+    }
 }
 
 impl Cells {
@@ -263,7 +267,18 @@ impl Cells {
                 }
             }
         }
-        Cells { key_sig: vec![None], trace: None, trace_sig: None, trace_until: 216000, lua, programs, rt, runs: 0, keep_strings: false, native_cells }
+        Cells {
+            key_sig: vec![None],
+            trace: None,
+            trace_sig: None,
+            trace_until: 216000,
+            lua,
+            programs,
+            rt,
+            runs: 0,
+            keep_strings: false,
+            native_cells,
+        }
     }
 
     /// Native cells' why counts into rt[..].why (as the Lua program's mem.why strings), for reports.
@@ -337,9 +352,25 @@ impl Cells {
         }
         if tracing {
             let (rr, gg) = c.reads.as_ref().unwrap();
-            let rin: Vec<String> = rr.iter().zip(c.nv_red.iter()).filter(|(_, v)| **v != 0.0).map(|((k, _), v)| format!("{}={}", k, v)).collect();
-            let gin: Vec<String> = gg.iter().zip(c.nv_green.iter()).filter(|(_, v)| **v != 0.0).map(|((k, _), v)| format!("{}={}", k, v)).collect();
-            eprintln!("cell t{} <- red [{}] green [{}] count [{}]", tick - w.tick0, rin.join(" "), gin.join(" "), crafts);
+            let rin: Vec<String> = rr
+                .iter()
+                .zip(c.nv_red.iter())
+                .filter(|(_, v)| **v != 0.0)
+                .map(|((k, _), v)| format!("{}={}", k, v))
+                .collect();
+            let gin: Vec<String> = gg
+                .iter()
+                .zip(c.nv_green.iter())
+                .filter(|(_, v)| **v != 0.0)
+                .map(|((k, _), v)| format!("{}={}", k, v))
+                .collect();
+            eprintln!(
+                "cell t{} <- red [{}] green [{}] count [{}]",
+                tick - w.tick0,
+                rin.join(" "),
+                gin.join(" "),
+                crafts
+            );
             eprintln!("cell t{} -> red {:?} green {:?}", tick - w.tick0, c.last_red, c.last_green);
         }
         w.combinators[comb].out_red = outr;
@@ -453,7 +484,7 @@ impl Cells {
                 vals.push(*c.acc.get(k).unwrap_or(&0.0));
             }
             let ff: Function = self.lua.globals().get("fs_fill")?;
-            ff.call::<()>((ci + 1, mlua::Variadic::from_iter(vals.into_iter())))?;
+            ff.call::<()>((ci + 1, mlua::Variadic::from_iter(vals)))?;
         } else {
             // (a cell with no reads list reads every signal on its input wires, its own last output taken out where
             // in and out are one network: the mod before 2026-11-29 afternoon)
@@ -466,7 +497,12 @@ impl Cells {
                 let n_out = if red { conn.out_red } else { conn.out_green };
                 let last = if red { &c.last_red } else { &c.last_green };
                 if let Some(n) = n_in {
-                    let mut vals: HashMap<String, i64> = w.nets[n].held.iter().filter(|(_, &v)| v != 0).map(|(&sg, &v)| (w.sig.name(sg).to_string(), v)).collect();
+                    let mut vals: HashMap<String, i64> = w.nets[n]
+                        .held
+                        .iter()
+                        .filter(|(_, &v)| v != 0)
+                        .map(|(&sg, &v)| (w.sig.name(sg).to_string(), v))
+                        .collect();
                     if n_out == Some(n) {
                         for (k, v) in last.iter() {
                             *vals.entry(k.clone()).or_insert(0) -= v;
@@ -487,7 +523,12 @@ impl Cells {
         }
         if self.trace == Some(comb) && tick < w.tick0 + self.trace_until {
             let dump = |t: &Table| -> String {
-                t.clone().pairs::<String, f64>().filter_map(|x| x.ok()).map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join(" ")
+                t.clone()
+                    .pairs::<String, f64>()
+                    .filter_map(|x| x.ok())
+                    .map(|(k, v)| format!("{}={}", k, v))
+                    .collect::<Vec<_>>()
+                    .join(" ")
             };
             eprintln!("cell t{} <- red [{}] green [{}] count [{}]", tick - w.tick0, dump(&tr), dump(&tg), dump(&tc));
         }
@@ -500,7 +541,6 @@ impl Cells {
                 *self.rt[ci].why.entry(why).or_insert(0) += 1;
             }
         }
-        let c = &self.rt[ci];
         // the outputs
         let mut rmap = HashMap::default();
         let mut gmap = HashMap::default();
@@ -539,7 +579,10 @@ impl Cells {
             eprintln!("cell t{} -> red {:?} green {:?}", tick - w.tick0, rmap, gmap);
         }
         if let Some(ts) = &self.trace_sig {
-            if tick < w.tick0 + self.trace_until.min(3000).max(if self.trace_until != 216000 { self.trace_until } else { 3000 }) {
+            if tick
+                < w.tick0
+                    + self.trace_until.min(3000).max(if self.trace_until != 216000 { self.trace_until } else { 3000 })
+            {
                 if let Some(v) = gmap.get(ts).or(rmap.get(ts)) {
                     eprintln!("sig t{} {}={} from combinator #{}", tick - w.tick0, ts, v, w.combinators[comb].id);
                 }
@@ -579,7 +622,8 @@ impl Cells {
         let conn = w.combinators[comb].conn;
         if self.rt[ci].share.is_none() {
             let p: Table = self.lua.registry_value(&self.rt[ci].params)?;
-            let holds: Vec<String> = p.get::<Table>("holds")?.sequence_values::<String>().filter_map(|x| x.ok()).collect();
+            let holds: Vec<String> =
+                p.get::<Table>("holds")?.sequence_values::<String>().filter_map(|x| x.ok()).collect();
             let item: String = p.get("item")?;
             let count_out: String = p.get("count_out")?;
             let hs: Vec<(String, Sig)> = holds.iter().map(|h| (h.clone(), w.sig.id(h))).collect();
@@ -600,8 +644,17 @@ impl Cells {
             }
         }
         let n = (*self.rt[ci].acc.get(&key).unwrap_or(&0.0) + 0.5).floor() as i64;
-        if std::env::var("FLOW_SIM_DEBUG_COMB").ok().and_then(|x| x.parse::<u64>().ok()) == Some(w.combinators[comb].id) {
-            eprintln!("share #{} t{} count {} holds in {:?} green net {:?} pulse {:?}", w.combinators[comb].id, tick - w.tick0, n, outg, conn.in_green, conn.in_green.map(|g| w.nets[g].pulse.clone()));
+        if std::env::var("FLOW_SIM_DEBUG_COMB").ok().and_then(|x| x.parse::<u64>().ok()) == Some(w.combinators[comb].id)
+        {
+            eprintln!(
+                "share #{} t{} count {} holds in {:?} green net {:?} pulse {:?}",
+                w.combinators[comb].id,
+                tick - w.tick0,
+                n,
+                outg,
+                conn.in_green,
+                conn.in_green.map(|g| w.nets[g].pulse.clone())
+            );
         }
         let mut outr = HashMap::default();
         let mut rmap = HashMap::default();

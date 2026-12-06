@@ -23,7 +23,8 @@ pub fn arr(v: Option<&Value>) -> Vec<Value> {
         Some(Value::Array(a)) => a.clone(),
         Some(Value::Object(o)) => {
             // (a sparse array comes out as an object keyed "1", "2", ...)
-            let mut kv: Vec<(usize, Value)> = o.iter().filter_map(|(k, x)| k.parse::<usize>().ok().map(|i| (i, x.clone()))).collect();
+            let mut kv: Vec<(usize, Value)> =
+                o.iter().filter_map(|(k, x)| k.parse::<usize>().ok().map(|i| (i, x.clone()))).collect();
             kv.sort_by_key(|p| p.0);
             kv.into_iter().map(|p| p.1).collect()
         }
@@ -32,11 +33,11 @@ pub fn arr(v: Option<&Value>) -> Vec<Value> {
 }
 fn pos(v: &Value) -> (f64, f64) {
     let a = arr(v.get("pos"));
-    (a.get(0).and_then(|x| x.as_f64()).unwrap_or(0.0), a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0))
+    (a.first().and_then(|x| x.as_f64()).unwrap_or(0.0), a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0))
 }
 fn pair(v: Option<&Value>) -> (f64, f64) {
     let a = arr(v);
-    (a.get(0).and_then(|x| x.as_f64()).unwrap_or(0.0), a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0))
+    (a.first().and_then(|x| x.as_f64()).unwrap_or(0.0), a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0))
 }
 
 fn sig_key(v: &Value) -> Option<String> {
@@ -123,7 +124,13 @@ pub fn load_value(m: &Value) -> World {
             for i in arr(r.get("ingredients")) {
                 let fluid = s(&i, "type") == "fluid";
                 let id = if fluid { sg.fluid(s(&i, "name")) } else { sg.item(s(&i, "name")) };
-                ings.push(Ingredient { sig: id, fluid, amount: f(&i, "amount"), min_temp: fo(&i, "min_temp"), max_temp: fo(&i, "max_temp") });
+                ings.push(Ingredient {
+                    sig: id,
+                    fluid,
+                    amount: f(&i, "amount"),
+                    min_temp: fo(&i, "min_temp"),
+                    max_temp: fo(&i, "max_temp"),
+                });
             }
             let mut prods = vec![];
             for p in arr(r.get("products")) {
@@ -142,7 +149,12 @@ pub fn load_value(m: &Value) -> World {
                 });
             }
             recipe_ix.insert(n.clone(), w.recipes.len());
-            w.recipes.push(Recipe { name: n.clone(), energy: f(r, "energy").max(1e-6), ingredients: ings, products: prods });
+            w.recipes.push(Recipe {
+                name: n.clone(),
+                energy: f(r, "energy").max(1e-6),
+                ingredients: ings,
+                products: prods,
+            });
         }
     }
 
@@ -224,12 +236,24 @@ pub fn load_value(m: &Value) -> World {
                         _ => BoxKind::None,
                     };
                     let (fl, am, tp) = match bx.get("fluid") {
-                        Some(x) if x.is_object() => (Some(sg.fluid(s(x, "name"))), f(x, "amount"), fo(x, "temperature").unwrap_or(15.0)),
+                        Some(x) if x.is_object() => {
+                            (Some(sg.fluid(s(x, "name"))), f(x, "amount"), fo(x, "temperature").unwrap_or(15.0))
+                        }
                         _ => (None, 0.0, 15.0),
                     };
                     let filter = bx.get("filter").and_then(|x| x.as_str()).map(|n| sg.fluid(n));
                     boxes.push((
-                        FBox { kind, cap: f(&bx, "capacity"), filter, fluid: fl, amount: am, temp: tp, links: vec![], member: None, synced: am },
+                        FBox {
+                            kind,
+                            cap: f(&bx, "capacity"),
+                            filter,
+                            fluid: fl,
+                            amount: am,
+                            temp: tp,
+                            links: vec![],
+                            member: None,
+                            synced: am,
+                        },
                         arr(bx.get("links")),
                         bx.get("segment").and_then(|x| x.as_i64()),
                     ));
@@ -242,7 +266,11 @@ pub fn load_value(m: &Value) -> World {
                     effectivity: fo(bu, "effectivity").unwrap_or(1.0),
                     usage: fo(e, "energy_usage").unwrap_or(0.0) * (1.0 + f(e, "consumption")).max(0.2),
                     slots: 1,
-                    cats: bu.get("categories").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|c| c.as_str().map(|x| x.to_string())).collect()).unwrap_or_default(),
+                    cats: bu
+                        .get("categories")
+                        .and_then(|x| x.as_array())
+                        .map(|a| a.iter().filter_map(|c| c.as_str().map(|x| x.to_string())).collect())
+                        .unwrap_or_default(),
                 });
                 let mut in_craft = vec![];
                 let progress = f(e, "progress");
@@ -285,8 +313,16 @@ pub fn load_value(m: &Value) -> World {
                     conn,
                     read_contents: b(&c, "read_contents"),
                     include_in_crafting: b(&c, "in_crafting"),
-                    working_sig: if b(&c, "read_working") { c.get("working_signal").and_then(|x| sig_key(x)).map(|k| sg.id(&k)) } else { None },
-                    finished_sig: if b(&c, "read_finished") { c.get("finished_signal").and_then(|x| sig_key(x)).map(|k| sg.id(&k)) } else { None },
+                    working_sig: if b(&c, "read_working") {
+                        c.get("working_signal").and_then(sig_key).map(|k| sg.id(&k))
+                    } else {
+                        None
+                    },
+                    finished_sig: if b(&c, "read_finished") {
+                        c.get("finished_signal").and_then(sig_key).map(|k| sg.id(&k))
+                    } else {
+                        None
+                    },
                     // (the game's status at the export: right after the build nothing works yet, "no power" for most;
                     // a machine read as working at its cell's first run is no machine short of anything, and the
                     // cell, finding no reason to run it, switched it off for good: logistic's chains of primed
@@ -318,7 +354,8 @@ pub fn load_value(m: &Value) -> World {
             "inserter" => {
                 let c = ctl.cloned().unwrap_or(Value::Null);
                 let rot = fo(e, "rotation").unwrap_or(0.02).max(1e-4);
-                let filters: Vec<Sig> = arr(e.get("filters")).iter().filter_map(|x| x.as_str()).map(|n| sg.item(n)).collect();
+                let filters: Vec<Sig> =
+                    arr(e.get("filters")).iter().filter_map(|x| x.as_str()).map(|n| sg.item(n)).collect();
                 let hand = e.get("hand").and_then(|h| {
                     let n = h.get("name")?.as_str()?;
                     Some((sg.item(n), f(h, "count") as i64))
@@ -369,7 +406,11 @@ pub fn load_value(m: &Value) -> World {
                     enable: if b(&c, "enable") { cond(sg, c.get("condition")) } else { None },
                     conn,
                     stopped: false,
-                    read: if b(&c, "read_contents") { c.get("read_mode").and_then(|x| x.as_u64()).map(|x| x as u32) } else { None },
+                    read: if b(&c, "read_contents") {
+                        c.get("read_mode").and_then(|x| x.as_u64()).map(|x| x as u32)
+                    } else {
+                        None
+                    },
                     line: 0,
                     disabled_by_script: b(e, "disabled_by_script"),
                     net: 0,
@@ -387,7 +428,13 @@ pub fn load_value(m: &Value) -> World {
                     }
                 };
                 let filter = sp.get("filter").and_then(|x| x.as_str()).map(|n| sg.item(n));
-                w.belts.splitters.push(Splitter { id, outs: [[None; 2]; 2], toggle: [0, 0], out_priority: side("output"), filter });
+                w.belts.splitters.push(Splitter {
+                    id,
+                    outs: [[None; 2]; 2],
+                    toggle: [0, 0],
+                    out_priority: side("output"),
+                    filter,
+                });
             }
             "loader" | "loader-1x1" => {
                 loader_of.insert(id, w.belts.loaders.len());
@@ -423,7 +470,7 @@ pub fn load_value(m: &Value) -> World {
                 } else if t == "constant-combinator" {
                     let mut v = vec![];
                     for x in arr(c.get("signals")) {
-                        if let Some(k) = x.get("signal").and_then(|y| sig_key(y)) {
+                        if let Some(k) = x.get("signal").and_then(sig_key) {
                             v.push((sg.id(&k), f(&x, "count") as i64));
                         }
                     }
@@ -458,7 +505,13 @@ pub fn load_value(m: &Value) -> World {
                             Some(n) if n.is_object() => (b(n, "red"), b(n, "green")),
                             _ => (true, true),
                         };
-                        outs.push(DOut { sig: sigref(sg, o.get("signal")), copy: b(&o, "copy"), constant: fo(&o, "constant").unwrap_or(1.0) as i64, red: r, green: g });
+                        outs.push(DOut {
+                            sig: sigref(sg, o.get("signal")),
+                            copy: b(&o, "copy"),
+                            constant: fo(&o, "constant").unwrap_or(1.0) as i64,
+                            red: r,
+                            green: g,
+                        });
                     }
                     CombKind::Decider { conds, outputs: outs }
                 } else {
@@ -475,17 +528,28 @@ pub fn load_value(m: &Value) -> World {
                         last: e.get("flow_out").cloned().unwrap_or(Value::Null),
                     });
                 }
-                w.combinators.push(Combinator { id, kind, conn, out_red: HashMap::default(), out_green: HashMap::default(), pos: pos(e) });
+                w.combinators.push(Combinator {
+                    id,
+                    kind,
+                    conn,
+                    out_red: HashMap::default(),
+                    out_green: HashMap::default(),
+                    pos: pos(e),
+                });
             }
             "valve" => {
                 // (its box is in its input segment; it links on to what it overflows into)
                 let bx = arr(e.get("boxes"));
-                if let Some(b0) = bx.get(0) {
+                if let Some(b0) = bx.first() {
                     let own = b0.get("segment").and_then(|x| x.as_i64());
                     let mut to: Option<(u64, usize, Option<i64>)> = None;
                     for l in arr(b0.get("links")) {
                         if s(&l, "flow") == "output" {
-                            to = Some((l.get("entity").and_then(|x| x.as_u64()).unwrap_or(0), f(&l, "box").max(1.0) as usize - 1, l.get("segment").and_then(|x| x.as_i64())));
+                            to = Some((
+                                l.get("entity").and_then(|x| x.as_u64()).unwrap_or(0),
+                                f(&l, "box").max(1.0) as usize - 1,
+                                l.get("segment").and_then(|x| x.as_i64()),
+                            ));
                         }
                     }
                     let thr = e.get("valve").map(|v| f(v, "threshold")).unwrap_or(0.8);
@@ -494,7 +558,7 @@ pub fn load_value(m: &Value) -> World {
             }
             "infinity-pipe" => {
                 let bx = arr(e.get("boxes"));
-                if let (Some(b0), Some(inf)) = (bx.get(0), e.get("infinity")) {
+                if let (Some(b0), Some(inf)) = (bx.first(), e.get("infinity")) {
                     if let Some(seg) = b0.get("segment").and_then(|x| x.as_i64()) {
                         let mode = s(inf, "mode");
                         let fid = sg.fluid(s(inf, "name"));
@@ -520,7 +584,15 @@ pub fn load_value(m: &Value) -> World {
     for sid in segs {
         seg_ix.insert(sid, w.segments.len());
         let (fl, am, tp) = seg_amount.get(&sid).cloned().unwrap_or((None, 0.0, 15.0));
-        w.segments.push(Segment { id: sid, fluid: fl, amount: am, cap: seg_cap[&sid], temp: tp, source: None, at_most: None });
+        w.segments.push(Segment {
+            id: sid,
+            fluid: fl,
+            amount: am,
+            cap: seg_cap[&sid],
+            temp: tp,
+            source: None,
+            at_most: None,
+        });
     }
     for (seg, fid, pct, tp) in w.seg_sources.clone() {
         if let Some(&i) = seg_ix.get(&seg) {
@@ -548,7 +620,12 @@ pub fn load_value(m: &Value) -> World {
             for l in ls {
                 // (a box connected through a valve or a pump gets what the valve passes, not the segment behind it:
                 // Py's vents behind overflow valves drained their segments whole)
-                let via = l.get("entity").and_then(|x| x.as_u64()).and_then(|eid| by_id.get(&eid)).map(|e| s(e, "type").to_string()).unwrap_or_default();
+                let via = l
+                    .get("entity")
+                    .and_then(|x| x.as_u64())
+                    .and_then(|eid| by_id.get(&eid))
+                    .map(|e| s(e, "type").to_string())
+                    .unwrap_or_default();
                 if via == "valve" || via == "pump" {
                     continue;
                 }
@@ -582,7 +659,8 @@ pub fn load_value(m: &Value) -> World {
     }
     // Machines that void what they take (Py's sinkhole, exhaust): a furnace with no recipe and one input box.
     for (mi, m) in w.machines.iter().enumerate() {
-        if m.recipe.is_none() && (m.name.contains("sinkhole") || m.name.contains("vent") || m.name.contains("exhaust")) {
+        if m.recipe.is_none() && (m.name.contains("sinkhole") || m.name.contains("vent") || m.name.contains("exhaust"))
+        {
             w.voids.push(mi);
         }
     }
@@ -637,7 +715,10 @@ pub fn load_value(m: &Value) -> World {
         w.inserters[ii].drop = res(*dr, dp, false);
         for (k, t, tid) in [("pickup", &w.inserters[ii].pickup, pk), ("drop", &w.inserters[ii].drop, dr)] {
             if *t == Target::None {
-                let what = tid.and_then(|i| by_id.get(&i)).map(|e| format!("{} {}", s(e, "type"), s(e, "name"))).unwrap_or_else(|| "nothing there".into());
+                let what = tid
+                    .and_then(|i| by_id.get(&i))
+                    .map(|e| format!("{} {}", s(e, "type"), s(e, "name")))
+                    .unwrap_or_else(|| "nothing there".into());
                 let iid = w.inserters[ii].id;
                 w.unresolved.push((iid, format!("inserter {}: {}", k, what)));
             }
@@ -704,7 +785,8 @@ pub fn load_value(m: &Value) -> World {
         }
         for e in ents.iter() {
             let t = s(e, "type");
-            if matches!(t, "transport-belt" | "underground-belt" | "splitter" | "loader" | "loader-1x1" | "linked-belt") {
+            if matches!(t, "transport-belt" | "underground-belt" | "splitter" | "loader" | "loader-1x1" | "linked-belt")
+            {
                 let id = e.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
                 parent.entry(id).or_insert(id);
             }
@@ -733,8 +815,16 @@ pub fn load_value(m: &Value) -> World {
             w.belts.ents[bi].net = find(&mut parent, id) as usize;
             // the belt feeding it: its first input, or an underground exit's entrance
             let e = by_id[&id];
-            let up = arr(e.get("inputs")).iter().filter_map(|x| x.as_u64()).find_map(|i| belt_of.get(&i).cloned())
-                .or_else(|| if s(e, "ug") == "output" { e.get("ug_pair").and_then(|x| x.as_u64()).and_then(|p| belt_of.get(&p).cloned()) } else { None });
+            let up =
+                arr(e.get("inputs")).iter().filter_map(|x| x.as_u64()).find_map(|i| belt_of.get(&i).cloned()).or_else(
+                    || {
+                        if s(e, "ug") == "output" {
+                            e.get("ug_pair").and_then(|x| x.as_u64()).and_then(|p| belt_of.get(&p).cloned())
+                        } else {
+                            None
+                        }
+                    },
+                );
             w.belts.ents[bi].up = up;
         }
     }
@@ -744,7 +834,8 @@ pub fn load_value(m: &Value) -> World {
             if let Some(l) = w.sinks[k].loader {
                 let lid = w.belts.loaders[l].id;
                 let e = by_id[&lid];
-                w.sinks[k].belt = arr(e.get("inputs")).iter().filter_map(|x| x.as_u64()).find_map(|i| belt_of.get(&i).cloned());
+                w.sinks[k].belt =
+                    arr(e.get("inputs")).iter().filter_map(|x| x.as_u64()).find_map(|i| belt_of.get(&i).cloned());
             } else if let Some(i) = w.sinks[k].gate_inserter {
                 if let Target::Belt(b) = w.inserters[i].pickup {
                     w.sinks[k].belt = Some(b);
@@ -773,7 +864,8 @@ pub fn load_value(m: &Value) -> World {
     }
     // The belt networks each machine's inserters drop onto.
     for ii in 0..w.inserters.len() {
-        if let (Target::Machine(mi), Target::Belt(bi)) = (w.inserters[ii].pickup.clone(), w.inserters[ii].drop.clone()) {
+        if let (Target::Machine(mi), Target::Belt(bi)) = (w.inserters[ii].pickup.clone(), w.inserters[ii].drop.clone())
+        {
             let net = w.belts.ents[bi].net;
             let v = w.drops.entry(mi).or_default();
             if !v.contains(&net) {
@@ -905,14 +997,16 @@ fn build_belts(
     for (bi, be) in w.belts.ents.clone().iter().enumerate() {
         let e = by_id[&be.id];
         let ls = arr(e.get("lanes"));
-        let ll = |i: usize| -> f32 { ls.get(i).map(|l| f(l, "length") as f32).filter(|x| *x > 0.0).unwrap_or(if i < 2 { 1.0 } else { 0.0 }) };
+        let ll = |i: usize| -> f32 {
+            ls.get(i).map(|l| f(l, "length") as f32).filter(|x| *x > 0.0).unwrap_or(if i < 2 { 1.0 } else { 0.0 })
+        };
         let ug = e.get("ug").and_then(|x| x.as_str()).unwrap_or("");
         for lane in 0..2 {
             let mut len = ll(lane);
             let mut items = vec![];
             for it in arr(ls.get(lane).and_then(|l| l.get("items"))) {
                 let a = arr(Some(&it));
-                let name = a.get(0).and_then(|x| x.as_str()).unwrap_or("");
+                let name = a.first().and_then(|x| x.as_str()).unwrap_or("");
                 let cnt = a.get(1).and_then(|x| x.as_f64()).unwrap_or(1.0) as i64;
                 let p = a.get(2).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
                 let sid = w.sig.item(name);
@@ -926,7 +1020,7 @@ fn build_belts(
                 if ug == "input" {
                     for it in arr(ls.get(lane + 2).and_then(|l| l.get("items"))) {
                         let a = arr(Some(&it));
-                        let name = a.get(0).and_then(|x| x.as_str()).unwrap_or("");
+                        let name = a.first().and_then(|x| x.as_str()).unwrap_or("");
                         let p = a.get(2).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
                         let sid = w.sig.item(name);
                         items.push((sid, len + p));
@@ -944,10 +1038,10 @@ fn build_belts(
     #[derive(Clone, Debug)]
     enum Succ {
         None,
-        Lane(usize, usize),      // continuation into (belt, lane)
-        Side(usize, usize),      // side-load into (belt, lane) mid-tile
-        Split(usize, usize),     // splitter, lane
-        Sink(usize),             // loader
+        Lane(usize, usize),  // continuation into (belt, lane)
+        Side(usize, usize),  // side-load into (belt, lane) mid-tile
+        Split(usize, usize), // splitter, lane
+        Sink(usize),         // loader
     }
     let mut succ = vec![[Succ::None, Succ::None]; n];
     let mut preds = vec![[0usize; 2]; n];
@@ -970,7 +1064,8 @@ fn build_belts(
                 let od = dirs[ob];
                 let oe = by_id[&w.belts.ents[ob].id];
                 let o_inputs: Vec<u64> = arr(oe.get("inputs")).iter().filter_map(|x| x.as_u64()).collect();
-                let straight_feed = o_inputs.iter().any(|i| *i != be.id && belt_of.get(i).map(|&x| dirs[x] == od).unwrap_or(false));
+                let straight_feed =
+                    o_inputs.iter().any(|i| *i != be.id && belt_of.get(i).map(|&x| dirs[x] == od).unwrap_or(false));
                 let perpendicular = od != be.dir && (od as i64 - be.dir as i64).abs() != 8;
                 if perpendicular && (straight_feed || w.belts.ents[ob].kind != "transport-belt") {
                     // side-load: both lanes onto the target's near lane
@@ -1010,20 +1105,11 @@ fn build_belts(
     let mut path_of = vec![[usize::MAX; 2]; n];
     let mut offset = vec![[0f32; 2]; n];
     let mut starts: Vec<(usize, usize)> = vec![];
+    // (a lane starts a path unless exactly one lane leads into it; a gate starts a path, and so does what follows
+    // a gate, below)
     for bi in 0..n {
         for lane in 0..2 {
-            let mut start = preds[bi][lane] != 1 || gate[bi];
-            // (after a gate a new path)
-            if !start {
-                for bj in 0..0 {
-                    let _ = bj;
-                }
-            }
-            if !start {
-                // predecessor is a gate?
-                start = false;
-            }
-            if start {
+            if preds[bi][lane] != 1 || gate[bi] {
                 starts.push((bi, lane));
             }
         }
@@ -1038,7 +1124,7 @@ fn build_belts(
             }
         }
     }
-    let mut mk_path = |w: &mut World, path_of: &mut Vec<[usize; 2]>, offset: &mut Vec<[f32; 2]>, bi: usize, lane: usize| {
+    let mk_path = |w: &mut World, path_of: &mut Vec<[usize; 2]>, offset: &mut Vec<[f32; 2]>, bi: usize, lane: usize| {
         if path_of[bi][lane] != usize::MAX {
             return;
         }
@@ -1059,14 +1145,23 @@ fn build_belts(
                 break;
             }
             match succ[cur.0][cur.1] {
-                Succ::Lane(t, tl) if preds[t][tl] == 1 && !gate[t] && path_of[t][tl] == usize::MAX && !(t == bi && tl == lane) => {
+                Succ::Lane(t, tl)
+                    if preds[t][tl] == 1 && !gate[t] && path_of[t][tl] == usize::MAX && !(t == bi && tl == lane) =>
+                {
                     cur = (t, tl);
                 }
                 _ => break,
             }
         }
         items.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-        w.belts.paths.push(Path { items: items.into_iter().collect(), len, speed, exit: Exit::None, gate: if is_gate { Some(bi) } else { None }, moving: true });
+        w.belts.paths.push(Path {
+            items: items.into_iter().collect(),
+            len,
+            speed,
+            exit: Exit::None,
+            gate: if is_gate { Some(bi) } else { None },
+            moving: true,
+        });
         w.belts.path_last.push(cur);
     };
     starts.sort();
@@ -1137,7 +1232,8 @@ fn build_belts(
     // loaders: their chests and (output loaders) the paths they put onto
     for (li, ld) in w.belts.loaders.clone().iter().enumerate() {
         let e = by_id[&ld.id];
-        w.belts.loaders[li].container = e.get("container").and_then(|x| x.as_u64()).and_then(|c| cont_of.get(&c).cloned());
+        w.belts.loaders[li].container =
+            e.get("container").and_then(|x| x.as_u64()).and_then(|c| cont_of.get(&c).cloned());
         if w.belts.loaders[li].container.is_none() {
             // the chest at the loader's far end
             let p = pos(e);
@@ -1195,7 +1291,7 @@ fn build_belts(
     w.belts.order = order;
     // lines for "entire belt" reads: paths joined by plain continuations
     let mut parent: Vec<usize> = (0..np).collect();
-    fn find(p: &mut Vec<usize>, x: usize) -> usize {
+    fn find(p: &mut [usize], x: usize) -> usize {
         let mut r = x;
         while p[r] != r {
             r = p[r];
