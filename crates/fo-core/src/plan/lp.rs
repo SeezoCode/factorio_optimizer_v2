@@ -1054,6 +1054,23 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
         debug_assert_eq!(u, start.len());
         start.push(if start[y[j]] > 0.5 { (MIN_CRAFTS - start[x[j]]).max(0.0) } else { 0.0 });
     }
+    // (Beside FO_MIP_DUMP's file, <file>.names: what each column is, one a line, to read a solution of it by name.)
+    if let Ok(dump) = std::env::var("FO_MIP_DUMP") {
+        let mut names = vec![String::new(); p.num_cols()];
+        for (j, &k) in f.cands.iter().enumerate() {
+            let c = &f.choices[k];
+            names[x[j]] = format!("x {} {}", c.recipe.name, c.machine);
+            names[y[j]] = format!("y {} {}", c.recipe.name, c.machine);
+            names[x.len() + y.len() + s.len() + out.len() + j] = format!("u {} {}", c.recipe.name, c.machine);
+        }
+        for (i, &c) in &s {
+            names[c] = format!("s {i}");
+        }
+        for (i, &c) in &out {
+            names[c] = format!("o {i}");
+        }
+        let _ = std::fs::write(format!("{dump}.names"), names.join("\n") + "\n");
+    }
     // The clock stays only as a safety net. Whole means within 1e-9: at HiGHS's 1e-6 the program ran Py logistic
     // science's 424 recipes at y below 1e-6, 0.03 machines' worth that each cost a whole machine in the plan (objective
     // 1321, its recipes' whole machines 4376; at 1e-9: 2097 and 2088).
