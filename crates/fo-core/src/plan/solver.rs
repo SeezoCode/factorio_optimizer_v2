@@ -87,6 +87,9 @@ pub struct Options {
     pub time_limit: Option<f64>,
     /// Branch-and-bound nodes an integer program may search (a work limit: the same result on a busy machine).
     pub mip_nodes: Option<i64>,
+    /// How far from whole an integer column's value may be and still count as whole (HiGHS: 1e-6). Where an integer
+    /// column switches a continuous one on (x <= big * y), y = 1e-6 lets x run at big * 1e-6 for a sixth of y's cost.
+    pub mip_integrality: Option<f64>,
     /// A solution to start from (an integer program's incumbent), one value per column.
     pub start: Option<Vec<f64>>,
     /// The interior point method instead of the (dual) simplex: a second try at a program the simplex gave up on.
@@ -197,6 +200,9 @@ impl Program {
         }
         if let Some(nodes) = opts.mip_nodes {
             h.set_int("mip_max_nodes", nodes.clamp(0, i32::MAX as i64) as i32);
+        }
+        if let Some(t) = opts.mip_integrality {
+            h.set_double("mip_feasibility_tolerance", t);
         }
         if opts.ipm {
             h.set_string("solver", "ipm");

@@ -979,10 +979,13 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
     for (i, &c) in &out {
         start[c] = f.start.out.get(*i).copied().unwrap_or(0.0);
     }
-    // The clock stays only as a safety net.
+    // The clock stays only as a safety net. Whole means within 1e-9: at HiGHS's 1e-6 the program ran Py logistic
+    // science's 424 recipes at y below 1e-6, 0.03 machines' worth that each cost a whole machine in the plan (objective
+    // 1321, its recipes' whole machines 4376; at 1e-9: 2097 and 2088).
     let sol = p.solve(&Options {
         time_limit: Some(600.0),
         mip_nodes: Some(f.nodes),
+        mip_integrality: Some(1e-9),
         start: Some(start),
         // (FO_MIP_DUMP=<file.mps>: the program written out, to try solver settings on it outside.)
         write_mps: std::env::var("FO_MIP_DUMP").ok(),
