@@ -1068,7 +1068,15 @@ fn build_belts(
                 let straight_feed =
                     o_inputs.iter().any(|i| *i != be.id && belt_of.get(i).map(|&x| dirs[x] == od).unwrap_or(false));
                 let perpendicular = od != be.dir && (od as i64 - be.dir as i64).abs() != 8;
-                if perpendicular && (straight_feed || w.belts.ents[ob].kind != "transport-belt") {
+                // A belt fed from the side is a curve only when that is its one feeder: fed from both sides (and
+                // from nowhere behind) it stays straight and both side-load, each onto the lane on its side. (Taken
+                // as two curves, both fed the same two lanes, and a smelting column's ore, full on both lanes, kept
+                // its coal out: tests/belts.rs.)
+                let other_side = o_inputs.iter().any(|i| {
+                    *i != be.id
+                        && belt_of.get(i).is_some_and(|&x| dirs[x] != od && (dirs[x] as i64 - od as i64).abs() != 8)
+                });
+                if perpendicular && (straight_feed || other_side || w.belts.ents[ob].kind != "transport-belt") {
                     // side-load: both lanes onto the target's near lane
                     let d = dir_vec(od);
                     let tp = w.belts.ents[ob].pos;
