@@ -17,19 +17,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const CRAFTERS: [&str; 3] = ["assembling-machine", "furnace", "rocket-silo"];
 
-/// The check's params for flow-control parts it builds from real entities, which a model built from a layout does
-/// not have (a model asked for with one says so in its warnings).
-pub const NOT_BUILT: &[&str] = &[
-    "circuit",
-    "relief_exits",
-    "real_voids",
-    "relief_built",
-    "pull_built",
-    "belt_hold",
-    "flow",
-    "bots",
-    "robots_per_roboport",
-];
+/// The check's params for parts a model built from a layout does not have (a model asked for with one says so in
+/// its warnings): belt_hold's sensors and deciders (no level asks for it); the script rules of params.flow and the
+/// robots of params.bots, which the simulator does not run from params either; and params.reserve_built's gates,
+/// which the check builds from the tenth second of its run on, after the export. (params.real_voids is reported
+/// where it would change a port: check_records.)
+pub const NOT_BUILT: &[&str] = &["belt_hold", "flow", "bots", "robots_per_roboport", "reserve_built"];
 
 /// The check's record of a machine (run.machines).
 #[derive(Clone, Debug)]
@@ -91,6 +84,12 @@ pub struct Builder<'a> {
     pub warnings: Vec<String>,
     /// Top-level keys the check's later parts add to the export (budget, bootstrapped, rx_chests, ...).
     pub extra: Map<String, Value>,
+    /// The check's belt-network records (control.rs).
+    pub rec: super::control::Records,
+    /// The poles the energy interfaces feed (one per electric network).
+    pub hubs: Vec<usize>,
+    /// The fluid ports made plain pipe ends under the relief rules, with their fluid (run.rgates).
+    pub rgates: Vec<(usize, String)>,
 }
 
 fn round(v: f64, step: f64) -> f64 {
@@ -193,6 +192,9 @@ impl<'a> Builder<'a> {
             seeded: BTreeMap::new(),
             warnings: vec![],
             extra: Map::new(),
+            rec: Default::default(),
+            hubs: vec![],
+            rgates: vec![],
         }
     }
 
@@ -411,7 +413,8 @@ impl<'a> Builder<'a> {
         self.refresh_fluids();
         self.refresh_belts();
         self.check_records()?;
-        // What the check would add from real entities for flow control: not built here.
+        self.flow_control()?;
+        // What the check would add from real entities that is not built here.
         for &k in NOT_BUILT {
             if self.param(k).is_some() {
                 self.warnings.push(format!("params.{} is not built from the layout: the model runs without it", k));
@@ -436,8 +439,10 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+        let fluid = self.s.ents[i].infinity_pipe.as_ref().map(|f| f.name.clone()).unwrap_or_default();
         self.s.destroy(i);
-        self.create(&kind, pos, 0)?;
+        let np = self.create(&kind, pos, 0)?;
+        self.rgates.push((np, fluid));
         Ok(())
     }
 
@@ -473,6 +478,7 @@ impl<'a> Builder<'a> {
             let eei = self.create("electric-energy-interface", (x0, y), 0)?;
             let _ = eei;
             let hub = self.create("medium-electric-pole", (x0 + 1.5, y - 0.5), 0)?;
+            self.hubs.push(hub);
             if let Some(&first) = members.first() {
                 self.s.ents[hub].copper.push(first);
                 self.s.ents[first].copper.push(hub);
@@ -720,8 +726,9 @@ impl<'a> Builder<'a> {
             || self.param("relief_gate").is_some()
             || self.param("relief_built").is_some();
         let mut pipes_changed = false;
-        let n = self.s.ents.len();
-        for i in 0..n {
+        // (In the game's order: the check walks find_entities_filtered, and its machines, inserters, sources and
+        // sinks keep that order.)
+        for i in self.game_order(|_| true) {
             if !self.s.ents[i].valid {
                 continue;
             }
@@ -764,6 +771,15 @@ impl<'a> Builder<'a> {
                 let Some(f) = self.s.ents[i].infinity_pipe.clone() else { continue };
                 let out_port =
                     f.mode == "remove" || f.mode == "at-most" || (f.mode == "exactly" && f.percentage == 0.0);
+                if out_port && self.param("real_voids").is_some() && self.has_real_void(&f.name) {
+                    // (params.real_voids: the check would end this port in Py's own void, an overflow valve and a
+                    // gas vent or sinkhole; not built here, the port stays the test copy's.)
+                    self.warnings.push(format!(
+                        "params.real_voids is not built from the layout: the {} port at {:?} stays an infinity pipe",
+                        f.name,
+                        self.bp_pos(self.s.ents[i].pos)
+                    ));
+                }
                 if relief_any && out_port {
                     self.port_to_pipe_end(i)?;
                     pipes_changed = true;
@@ -851,6 +867,24 @@ impl<'a> Builder<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Whether params.real_voids has a void for [fluid] (real_void: a one-ingredient recipe of Py's venting or runoff
+    /// category taking it, with the gas vent or sinkhole and the overflow valve in the game).
+    fn has_real_void(&self, fluid: &str) -> bool {
+        let has = |n: &str| self.protos.entities.contains_key(n);
+        if !has("py-overflow-valve") {
+            return false;
+        }
+        [("py-venting", "py-gas-vent"), ("py-runoff", "py-sinkhole")].iter().any(|(cat, ent)| {
+            has(ent)
+                && self.data.recipes.values().any(|r| {
+                    r.category == *cat
+                        && r.ingredients.len() == 1
+                        && r.ingredients[0].type_ == "fluid"
+                        && r.ingredients[0].name == fluid
+                })
+        })
     }
 
     /// The blueprint's entities' positions (blueprint coordinates) and tags, from what was built.

@@ -7,8 +7,10 @@
 //! against its plan, the verdict), sim/verdict.json (the verdict in brief, for the page) and sim/model.json.gz (the model document, to run again with the `flow-sim`
 //! binary). Commands: stop (the report then covers the part that ran).
 //!
-//! The model does not yet build the flow-control parts of levels 1 to 5 (circuit combinators, relief exits, real
-//! voids, gates, robot links): a level that asks for them runs without them, and the phase says so.
+//! The model builds the flow-control parts of the built levels (L1c's flow combinators, L1 and L1s's pull, exit and
+//! relief deciders) as the check builds them; what it does not build (the script rules and virtual robots of levels 2
+//! to 5, reserve gates, sinkholes for real voids, helper poles) is left out, and the phase says so ("not in the
+//! model").
 
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
@@ -122,6 +124,18 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         report = Some(r);
         done.store(true, Ordering::Relaxed);
     });
+    // The last status, where the run ended: a run shorter than the status interval (a second) would otherwise leave
+    // the Live panel at "starting".
+    if let Some(r) = &report {
+        let span = warmup + measure;
+        *latest.lock().unwrap() = Some(Progress {
+            game_hour: r.game_seconds / 3600.0,
+            by_hour: r.by_hour.clone(),
+            speed: r.game_seconds / r.seconds.max(1e-9),
+            done: if span > 0.0 { (r.game_seconds / span).min(1.0) } else { 1.0 },
+        });
+        ctx.log.emit("status", json!({ "status": status() }));
+    }
     let report = report.expect("the run ended");
     std::fs::write(dir.join("report.json"), serde_json::to_string_pretty(&report.to_json())?)?;
     // The verdict in brief, for the page: level, pass, each port, the packs by hour, the recipes furthest short.

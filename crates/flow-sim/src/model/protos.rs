@@ -96,6 +96,9 @@ pub struct EntityProto {
     pub hidden: bool,
     /// left, top, right, bottom, facing north.
     pub collision_box: [f64; 4],
+    /// The box a player selects it by (left, top, right, bottom, facing north): a circuit wire's reach between two
+    /// entities that are not both poles is measured between these.
+    pub selection_box: [f64; 4],
     pub tile_width: u32,
     pub tile_height: u32,
     pub flags: BTreeSet<String>,
@@ -132,6 +135,8 @@ impl EntityProto {
         let cb = list(v.get("collision_box"));
         let cbv: Vec<f64> = cb.iter().filter_map(|x| x.as_f64()).collect();
         let collision_box = if cbv.len() == 4 { [cbv[0], cbv[1], cbv[2], cbv[3]] } else { [0.0; 4] };
+        let sbv: Vec<f64> = list(v.get("selection_box")).iter().filter_map(|x| x.as_f64()).collect();
+        let selection_box = if sbv.len() == 4 { [sbv[0], sbv[1], sbv[2], sbv[3]] } else { collision_box };
         let er = v.get("effect_receiver");
         let mut base_effect = BTreeMap::new();
         if let Some(Value::Object(o)) = er.and_then(|e| e.get("base_effect")) {
@@ -196,6 +201,7 @@ impl EntityProto {
             kind: text(v, "type").unwrap_or_default(),
             hidden: flag(v, "hidden"),
             collision_box,
+            selection_box,
             tile_width: num(v, "tile_width").unwrap_or(1.0) as u32,
             tile_height: num(v, "tile_height").unwrap_or(1.0) as u32,
             flags: names(v.get("flags")),

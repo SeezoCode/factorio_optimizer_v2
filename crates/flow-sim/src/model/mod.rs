@@ -10,16 +10,21 @@
 //! - [compare]: the differences between two model documents (the calibration against the game's export).
 //!
 //! Built: the check's level-0 setup (loop starters, warm start, sources and sinks at the loaders' chests, fluid
-//! drains, local sinks, overflow/target/mixed marks, plain pipe ends under the relief rules). Not built: the parts
-//! the check adds from real entities for flow control (params.circuit's combinators, relief_exits, real_voids,
-//! relief_built, pull_built, belt_hold, flow gates, robot links); a model asked for with them says so in
-//! [Built::warnings] and runs without them.
+//! drains, local sinks, overflow/target/mixed marks, plain pipe ends under the relief rules), and the flow-control
+//! parts the check sets from real entities ([control]): params.circuit's flow combinators (a cell beside each
+//! machine running the flow program, wired to the machine, its inserters and the poles), and the deciders and
+//! enable conditions of relief_built, pull_built, self_exit_built and relief_exits. Not built ([NOT_BUILT], and
+//! where a part needs what is not built): belt_hold, the script rules of params.flow, robots, reserve_built's gates
+//! (set after the export), real_voids' sinkholes and the helper poles the check sets where no pole reaches a wire's
+//! end; a model asked for with them says so in [Built::warnings] and runs without them.
 
 pub mod belts;
 pub mod check;
 pub mod compare;
+pub mod control;
 pub mod export;
 pub mod fluids;
+pub mod game;
 pub mod geom;
 pub mod protos;
 pub mod surface;

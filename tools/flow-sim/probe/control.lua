@@ -33,7 +33,7 @@ local function conns(list)
 end
 
 local function entity(p)
-  local x = { type = p.type, hidden = p.hidden, collision_box = box(p.collision_box), tile_width = p.tile_width, tile_height = p.tile_height,
+  local x = { type = p.type, hidden = p.hidden, collision_box = box(p.collision_box), selection_box = box(p.selection_box), tile_width = p.tile_width, tile_height = p.tile_height,
     flags = set(p.flags), collision_layers = try(function() return set(p.collision_mask.layers) end) }
   x.crafting_speed = try(function() return p.get_crafting_speed() end)
   x.module_slots = try(function() return p.module_inventory_size end)

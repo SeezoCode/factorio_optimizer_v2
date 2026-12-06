@@ -41,6 +41,9 @@ struct Fixture {
     game: Value,
     data: String,
     tick: u64,
+    /// The unit number the game gave the blueprint's first ghost in that run (run.json "first_unit"; the model's default
+    /// otherwise): a flow combinator runs in the slot its unit number gives it, so a level with cells needs the game's.
+    first_unit: u64,
 }
 
 fn fixture(name: &str) -> Fixture {
@@ -52,13 +55,15 @@ fn fixture(name: &str) -> Fixture {
         game: read_gz(&d.join("game.json.gz")),
         data: data_text(run["data"].as_str().unwrap()),
         tick: run["tick"].as_u64().unwrap(),
+        first_unit: run["first_unit"].as_u64().unwrap_or(Options::default().first_unit),
     }
 }
 
 fn build(f: &Fixture, bp: &Value) -> Built {
     let data = model::raw_root_data(&f.data).unwrap();
     let protos = Protos::built_in(&model::mods_of(&f.data)).unwrap();
-    model::model_from_blueprint(bp, &data, &protos, &f.params, &Options { tick: f.tick, ..Options::default() }).unwrap()
+    model::model_from_blueprint(bp, &data, &protos, &f.params, &Options { tick: f.tick, first_unit: f.first_unit })
+        .unwrap()
 }
 
 fn sim(m: &Value, hours: f64) -> Report {
@@ -76,29 +81,16 @@ fn sim_for(m: &Value, hours: Option<f64>) -> Report {
     run_model(m, &programs, &o, 1.0, &AtomicBool::new(false), &mut |_| {})
 }
 
-/// The built model's entities put in the order of the game's export (the game lists them by its own spatial index).
-fn in_game_order(built: &Value, game: &Value) -> Value {
-    let key = |e: &Value| {
-        let p = &e["pos"];
-        (
-            e["name"].as_str().unwrap_or("").to_string(),
-            (p[0].as_f64().unwrap() * 256.0).round() as i64,
-            (p[1].as_f64().unwrap() * 256.0).round() as i64,
-        )
-    };
-    let at: BTreeMap<_, usize> =
-        game["entities"].as_array().unwrap().iter().enumerate().map(|(k, e)| (key(e), k)).collect();
-    let mut m = built.clone();
-    m["entities"].as_array_mut().unwrap().sort_by_key(|e| at.get(&key(e)).copied().unwrap_or(usize::MAX));
-    m
-}
-
-/// The model built from the layout is the game's export of it, field for field (what the loader reads), and the
-/// simulator gives the same report on both once the entities are listed in the game's order.
+/// The model built from the layout is the game's export of it, field for field (what the loader reads) and in the
+/// same entity order (the game's spatial index: the simulator steps entities in that order), and the simulator gives
+/// the same report on both.
 fn calibrate(name: &str, hours: f64) {
     let f = fixture(name);
     let built = build(&f, &Value::String(f.blueprint.clone()));
-    assert!(built.warnings.is_empty(), "{}: {:?}", name, built.warnings);
+    // (params.reserve_built's gates come in the game from the tenth second of the run on: neither the game's export
+    // nor the model has them.)
+    let warnings: Vec<&String> = built.warnings.iter().filter(|w| !w.contains("params.reserve_built")).collect();
+    assert!(warnings.is_empty(), "{}: {:?}", name, warnings);
     let d = compare::compare(&built.model, &f.game);
     assert!(
         d.is_empty(),
@@ -107,7 +99,13 @@ fn calibrate(name: &str, hours: f64) {
         d.summary(),
         d.lines().iter().take(20).cloned().collect::<Vec<_>>().join("\n")
     );
-    let a = sim(&in_game_order(&built.model, &f.game), hours);
+    // From the game's first unit number on, every unit number is the game's (each entity the check places, and each
+    // it tries and takes back, uses one up).
+    if f.first_unit != Options::default().first_unit {
+        let ids = |m: &Value| m["entities"].as_array().unwrap().iter().map(|e| e["id"].as_u64()).collect::<Vec<_>>();
+        assert_eq!(ids(&built.model), ids(&f.game), "{}: unit numbers", name);
+    }
+    let a = sim(&built.model, hours);
     let b = sim(&f.game, hours);
     let (mut ja, mut jb) = (a.to_json(), b.to_json());
     ja["seconds"] = json!(0);
@@ -137,6 +135,23 @@ fn a_run_covers_the_params_window() {
     assert!((r.measured_seconds - 1200.0).abs() < 1.0, "measured {} game seconds", r.measured_seconds);
 }
 
+/// Level L1c (params.circuit) on a run of jobs/t3.json as fo-run emits it: the poles' red and green wires, a flow
+/// combinator beside each machine with its two hidden outputs, its wires to the machine, the poles and the machine's
+/// inserters, the channel signals and each cell's plan, as the game check builds them; the simulator runs the cells'
+/// programs alike on both.
+#[test]
+fn calibration_vanilla_t3_circuit() {
+    calibrate("vanilla_t3_L1c", 2.0);
+}
+
+/// Level L1 (params.pull_built, self_exit_built, relief_exits) on the same run: the poles' wires, a demand decider
+/// per ingredient and a pull decider per machine whose products others use, with their wires, signals and
+/// conditions, as the game check builds them.
+#[test]
+fn calibration_vanilla_t3_built() {
+    calibrate("vanilla_t3_L1", 2.0);
+}
+
 #[test]
 fn calibration_vanilla_beacons() {
     calibrate("vanilla_beacons", 3.0);
@@ -162,7 +177,7 @@ fn calibration_from_layout() {
         let layout = fo_core::emit::blueprint::to_layout(&bp, 1, 1).unwrap();
         let data = model::raw_root_data(&f.data).unwrap();
         let protos = Protos::built_in(&model::mods_of(&f.data)).unwrap();
-        let opts = Options { tick: f.tick, ..Options::default() };
+        let opts = Options { tick: f.tick, first_unit: f.first_unit };
         let built =
             model::model_from_layout(&layout, &BuildQuality::default(), &data, &protos, &f.params, &opts).unwrap();
         let d = compare::compare(&built.model, &f.game);

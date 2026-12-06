@@ -91,8 +91,8 @@ struct Ctx {
 }
 
 /// Keys whose values are unit numbers.
-const ID_KEYS: [&str; 11] =
-    ["entity", "pickup", "drop", "ug_pair", "cell", "chest", "loader", "gate", "belt", "machine", "container"];
+const ID_KEYS: [&str; 12] =
+    ["entity", "pickup", "drop", "ug_pair", "cell", "chest", "loader", "gate", "belt", "machine", "container", "net"];
 const ID_LISTS: [&str; 4] = ["inputs", "outputs", "rx_chests", "rx_done"];
 
 fn eq(ctx: &mut Ctx, key: &str, a: &Value, b: &Value) -> bool {
@@ -157,10 +157,17 @@ fn short(v: &Value) -> String {
     }
 }
 
+/// An entity's key for matching: its name and position. (A flow combinator's two hidden outputs stand on its own
+/// position, one wired to its red output and one to its green: told apart by the colour they carry.)
 fn pos_key(e: &Value) -> (String, i64, i64) {
     let p = super::protos::list(e.get("pos"));
     let g = |k: usize| p.get(k).and_then(|x| x.as_f64()).map(|v| (v * 256.0).round() as i64).unwrap_or(0);
-    (e.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(), g(0), g(1))
+    let mut name = e.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    if name == "flow-combinator-output" {
+        let red = e.get("nets").and_then(|n| n.get("circuit_red")).is_some();
+        name.push_str(if red { "#red" } else { "#green" });
+    }
+    (name, g(0), g(1))
 }
 
 /// The differences between [a] (built) and [b] (the game's).
@@ -198,6 +205,19 @@ pub fn compare(a: &Value, b: &Value) -> Diff {
         }
     }
     d.matched = pairs.len();
+    // The order of the entities (the simulator steps them in the export's order): the matched ones of the first in
+    // the second's order.
+    let order_b: Vec<u64> =
+        eb.iter().filter_map(|e| e.get("id").and_then(|v| v.as_u64())).filter(|y| seen_b.contains(y)).collect();
+    let order_a: Vec<u64> = pairs.iter().filter_map(|(_, o)| o.get("id").and_then(|v| v.as_u64())).collect();
+    if let Some(k) = (0..order_a.len().min(order_b.len())).find(|&k| order_a[k] != order_b[k]) {
+        let at =
+            |id: u64| eb.iter().find(|e| e.get("id").and_then(|v| v.as_u64()) == Some(id)).map(|e| short(&e["name"]));
+        d.note(
+            "entity order",
+            format!("entity order: #{} is {:?} here, {:?} in the second", k, at(order_a[k]), at(order_b[k])),
+        );
+    }
     for (x, y) in pairs {
         let t = x.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let crafter = t == "assembling-machine" || t == "furnace" || t == "rocket-silo";

@@ -4,6 +4,7 @@
 //! fo-check <run folder or blueprint file> [verify.py's options]   the check, as verify.py runs it
 //! fo-check <target> --level L1c [options]                         with a help level's options first (launch.py)
 //! fo-check <target> --dump-params [options]                       the params table and the lines on the way, no game
+//!                                  [--dump-blueprint FILE]          (and the blueprint as the game gets it, in FILE)
 //! fo-check judge <run folder> [--report FILE] [options]           a saved verify_report.json judged again
 //! fo-check tag <run folder> --job FILE [tag.py's options]         tag.py
 //! ```
@@ -96,6 +97,7 @@ fn run(args: &[String]) -> Result<i32> {
     }
     let mut args = args.to_vec();
     let dump = take_flag(&mut args, "--dump-params");
+    let dump_bp = take_value(&mut args, "--dump-blueprint")?;
     let (target, o) = options(args)?;
     let env = GameEnv::from_env();
     let inputs = inputs(&target, &o)?;
@@ -106,6 +108,9 @@ fn run(args: &[String]) -> Result<i32> {
         }
         println!("mods: {}", p.mods.enabled.join(", "));
         println!("{}", dumps(&p.prepared.params));
+        if let Some(path) = dump_bp {
+            std::fs::write(&path, &p.prepared.blueprint).with_context(|| path.clone())?;
+        }
         return Ok(0);
     }
     let stop = AtomicBool::new(false);
