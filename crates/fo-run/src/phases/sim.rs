@@ -5,13 +5,15 @@
 //! model is built from the blueprint the check would build (flow_sim::model), and the run covers the level's warm-up
 //! and measured window. Writes sim/report.json (the flow model's report: packs by hour, each port's and recipe's rate
 //! against its plan, the verdict), sim/verdict.json (the verdict in brief, for the page) and sim/model.json.gz (the model document, to run again with the `flow-sim`
-//! binary). Commands: stop (the report then covers the part that ran).
+//! binary); each verdict is also kept by level (sim/levels/<level>.json, sim/history.jsonl: see [crate::verdicts]).
+//! Commands: stop (the report then covers the part that ran).
 //!
 //! The model does not yet build the flow-control parts of levels 1 to 5 (circuit combinators, relief exits, real
 //! voids, gates, robot links): a level that asks for them runs without them, and the phase says so.
 
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
+use crate::verdicts::{self, LevelVerdict};
 use anyhow::{anyhow, Context, Result};
 use flow_sim::model::{mods_of, model_from_blueprint, raw_root_data, Protos};
 use flow_sim::run::{find_programs, run_model, Progress, Report};
@@ -143,6 +145,21 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         "seconds": report.seconds,
     });
     std::fs::write(dir.join("verdict.json"), serde_json::to_string_pretty(&verdict)?)?;
+    verdicts::record(
+        &dir,
+        &LevelVerdict {
+            level: level.name.to_string(),
+            label: level.label.to_string(),
+            kind: "model".into(),
+            pass: report.pass,
+            stopped: ctx.stopped(),
+            hours: report.game_seconds / 3600.0,
+            warmup_hours: warmup / 3600.0,
+            ports: report.ports.iter().map(|(item, p)| (item.clone(), p.pct)).collect(),
+            fails: vec![],
+            at: verdicts::now(),
+        },
+    )?;
     for l in report_lines(&report) {
         ctx.say(&l);
     }

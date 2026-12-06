@@ -9,6 +9,7 @@ pub mod events;
 pub mod phases;
 pub mod results;
 pub mod rundir;
+pub mod verdicts;
 
 pub use phases::{run_phase, Outcome, PhaseOptions};
 pub use rundir::{Phase, PhaseState, RunDir};

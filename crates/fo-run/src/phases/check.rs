@@ -1,7 +1,8 @@
 //! The check phase: the emitted test copy built and run in a headless Factorio (crates/fo-check, verify.py's port) at
 //! a help level (L0 unless told otherwise, see fo_check::Level), judged against the plan. Its out folder is check/:
 //! verify_report.json (the game's report), verdict.json (the verdict as data), the game's log, and check/checkpoint
-//! (the game saved every --checkpoint-min real minutes, and when stopped).
+//! (the game saved every --checkpoint-min real minutes, and when stopped). Each verdict is also kept by level
+//! (check/levels/<level>.json, check/history.jsonl: see [crate::verdicts]).
 //!
 //! Started again after a stop, it goes on from check/checkpoint (--resume) unless started fresh. Commands: stop (the
 //! game is saved to the checkpoint first). The game is found through FACTORIO (the binary) and FACTORIO_USER_DIR (its
@@ -10,6 +11,7 @@
 use super::sim::level_options;
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
+use crate::verdicts::{self, LevelVerdict};
 use anyhow::{bail, Result};
 use fo_check::{check, CheckEnd, CheckInputs, Control, GameEnv};
 use fo_core::util::fmt::fixed;
@@ -85,6 +87,23 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             j["level"] = json!(level.name);
             j["label"] = json!(level.label);
             std::fs::write(out.join("verdict.json"), serde_json::to_string_pretty(&j)?)?;
+            let pct = |t: &fo_check::judge::Total| if t.planned > 0.0 { 100.0 * t.got / t.planned } else { 0.0 };
+            let (warmup, measure) = (options.warmup.f(), options.measure.f());
+            verdicts::record(
+                &out,
+                &LevelVerdict {
+                    level: level.name.to_string(),
+                    label: level.label.to_string(),
+                    kind: "game".into(),
+                    pass: v.passed,
+                    stopped: false,
+                    hours: (warmup + measure) / 3600.0,
+                    warmup_hours: warmup / 3600.0,
+                    ports: v.output_totals.iter().map(|t| (t.item.clone(), pct(t))).collect(),
+                    fails: v.fails.clone(),
+                    at: verdicts::now(),
+                },
+            )?;
             let ports: Vec<String> = v
                 .output_totals
                 .iter()
