@@ -84,11 +84,11 @@ fn a_stop_ends_the_flow_model_early_with_a_report() {
         std::thread::sleep(Duration::from_secs(4));
         send(&root, "sim", "stop").unwrap();
     });
-    // 100 game hours would take minutes: the stop comes first.
+    // 1000 game hours would take minutes: the stop comes first.
     let o = phase(
         &run,
         Phase::Sim,
-        PhaseOptions { level: Some("L0".into()), check_flags: flags("--warmup 600 --measure 360000"), ..Default::default() },
+        PhaseOptions { level: Some("L0".into()), check_flags: flags("--warmup 600 --measure 3600000"), ..Default::default() },
     );
     stopper.join().unwrap();
     assert_eq!(o.state, "stopped", "{}\n{}", o.summary, log_of(&run, Phase::Sim));
@@ -96,7 +96,7 @@ fn a_stop_ends_the_flow_model_early_with_a_report() {
     let report: Value =
         serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("report.json")).unwrap()).unwrap();
     let game_s = report["game_seconds"].as_f64().unwrap();
-    assert!(game_s > 0.0 && game_s < 360000.0, "ran {game_s} game seconds");
+    assert!(game_s > 0.0 && game_s < 3600000.0, "ran {game_s} game seconds");
 }
 
 #[test]

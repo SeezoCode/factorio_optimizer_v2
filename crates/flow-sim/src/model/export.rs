@@ -128,8 +128,9 @@ pub fn export(b: &mut Builder) -> Value {
     out.insert("tick".into(), json!(b.opts.tick));
     out.insert("t0".into(), json!(b.opts.tick));
     let pf = |k: &str| b.params.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
-    out.insert("warmup".into(), num((pf("warmup_s") * 60.0).round()));
-    out.insert("measure".into(), num((pf("measure_s") * 60.0).round()));
+    // (Ticks, whole numbers as the game writes them: the simulator reads them as integers.)
+    out.insert("warmup".into(), json!((pf("warmup_s") * 60.0).round() as u64));
+    out.insert("measure".into(), json!((pf("measure_s") * 60.0).round() as u64));
     out.insert("phase".into(), json!("warmup"));
 
     let mut sources = vec![];

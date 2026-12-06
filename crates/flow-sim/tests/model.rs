@@ -121,6 +121,22 @@ fn calibration_vanilla_red_green() {
     calibrate("vanilla_red_green", 3.0);
 }
 
+/// The model's warm-up and measured window come from the params as whole ticks, and a run without a number of hours
+/// covers exactly that window (a window written as floats was read as none, and every run took the default 12 h).
+#[test]
+fn a_run_covers_the_params_window() {
+    let mut f = fixture("vanilla_red_green");
+    f.params["warmup_s"] = json!(600);
+    f.params["measure_s"] = json!(1200);
+    let built = build(&f, &Value::String(f.blueprint.clone()));
+    assert_eq!(built.model["warmup"], json!(36000));
+    assert_eq!(built.model["measure"], json!(72000));
+    assert!(built.model["warmup"].is_u64() && built.model["measure"].is_u64());
+    let r = sim_whole(&built.model);
+    assert!((r.game_seconds - 1800.0).abs() < 1.0, "ran {} game seconds", r.game_seconds);
+    assert!((r.measured_seconds - 1200.0).abs() < 1.0, "measured {} game seconds", r.measured_seconds);
+}
+
 #[test]
 fn calibration_vanilla_beacons() {
     calibrate("vanilla_beacons", 3.0);

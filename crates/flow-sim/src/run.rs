@@ -244,9 +244,11 @@ impl Sim {
         if let Some(sd) = o.seed {
             w.rng = sd.wrapping_mul(0x9E3779B97F4A7C15).max(1);
         }
-        let t0 = model.get("t0").and_then(|x| x.as_u64()).unwrap_or(w.tick0);
-        let warm = model.get("warmup").and_then(|x| x.as_u64()).unwrap_or(7200 * 60);
-        let meas = model.get("measure").and_then(|x| x.as_u64()).unwrap_or(36000 * 60);
+        // (Ticks; a whole number written as a float counts too: 36000.0.)
+        let ticks = |k: &str| model.get(k).and_then(|x| x.as_u64().or_else(|| x.as_f64().filter(|f| *f >= 0.0).map(|f| f.round() as u64)));
+        let t0 = ticks("t0").unwrap_or(w.tick0);
+        let warm = ticks("warmup").unwrap_or(7200 * 60);
+        let meas = ticks("measure").unwrap_or(36000 * 60);
         let m_from = t0 + warm;
         let m_to = m_from + meas;
         let end = match o.hours {
