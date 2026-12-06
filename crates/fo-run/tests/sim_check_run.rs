@@ -97,6 +97,9 @@ fn a_stop_ends_the_flow_model_early_with_a_report() {
         serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("report.json")).unwrap()).unwrap();
     let game_s = report["game_seconds"].as_f64().unwrap();
     assert!(game_s > 0.0 && game_s < 3600000.0, "ran {game_s} game seconds");
+    // Rates are over the measured time that ran, not the whole window.
+    let measured = report["measured_seconds"].as_f64().unwrap();
+    assert!(measured < game_s, "measured {measured} s of {game_s} s");
 }
 
 #[test]

@@ -618,7 +618,8 @@ impl Sim {
                 inv_add(&mut tm, a, b);
             }
         }
-        let measured_s = ((end.min(self.m_to)).saturating_sub(self.m_from)) as f64 / 60.0;
+        // The measured time that ran (all of it, or up to a stop).
+        let measured_s = ((w.tick.min(end).min(self.m_to)).saturating_sub(self.m_from)) as f64 / 60.0;
         let mut ports = BTreeMap::new();
         let mut verdict = true;
         for &t in self.targets.iter() {
@@ -725,7 +726,8 @@ impl Sim {
                 first_error: first_err,
             },
             seconds: secs,
-            game_seconds: (end - w.tick0) as f64 / 60.0,
+            // The game time that ran: the whole window, or up to a stop.
+            game_seconds: (w.tick.min(end) - w.tick0) as f64 / 60.0,
             measured_seconds: measured_s,
             kept_on: kept,
             pass: verdict && measured_s > 0.0,
