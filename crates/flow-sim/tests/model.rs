@@ -12,6 +12,23 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
+/// Flow-control parts the model builds as today's check does (the fixtures above, exported fresh), which the
+/// campaign's exports in solves/ were built with by the check of their day: a run with any of them is built and run
+/// here, not compared with its export (logi_c1, an L1c check exported 2026-11-29, differs in every cell's wiring).
+const BUILT_SINCE: &[&str] = &[
+    "circuit",
+    "relief_exits",
+    "real_voids",
+    "relief_built",
+    "pull_built",
+    "self_exit_built",
+    "reserve_built",
+    "reserve_self",
+];
+
+/// The real voids the check builds at fluid output ports (--real-voids).
+const VOIDS: [&str; 2] = ["py-gas-vent", "py-sinkhole"];
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("repository root")
 }
@@ -333,8 +350,10 @@ fn plausible(name: &str, bp: &Value, m: &Value) -> Vec<String> {
     for e in ents {
         *have.entry(e["name"].as_str().unwrap().to_string()).or_insert(0) += 1;
     }
+    // (a real void, a gas vent or a sinkhole behind an overflow valve, takes the place of an output port's infinity pipe)
+    let voids: i64 = VOIDS.iter().map(|v| have.get(*v).copied().unwrap_or(0)).sum();
     for (n, k) in &want {
-        let h = have.get(n).copied().unwrap_or(0);
+        let h = have.get(n).copied().unwrap_or(0) + if n == "infinity-pipe" { voids } else { 0 };
         if h < *k {
             bad.push(format!("{}: {} of {} {} in the model", name, h, k, n));
         }
@@ -378,6 +397,8 @@ fn plausible(name: &str, bp: &Value, m: &Value) -> Vec<String> {
                     bad.push(format!("{}: lanes or speed", what));
                 }
             }
+            // (a void takes whatever fluid comes: its recipe is set when the first arrives, as in the game's export)
+            "furnace" if VOIDS.contains(&e["name"].as_str().unwrap_or("")) => {}
             "assembling-machine" | "furnace" => {
                 let recipe = e["recipe"].as_str();
                 if recipe.is_none() || e["speed"].as_f64().unwrap_or(0.0) <= 0.0 {
@@ -509,7 +530,7 @@ fn plausible_on_solves() {
         let mut level_0 = false;
         if let Some(g) = &game {
             let mut p = g["params"].as_object().cloned().unwrap_or_default();
-            level_0 = NOT_BUILT.iter().all(|k| p.get(*k).is_none_or(|v| v.is_null() || v == false));
+            level_0 = NOT_BUILT.iter().chain(BUILT_SINCE).all(|k| p.get(*k).is_none_or(|v| v.is_null() || v == false));
             p.remove("export_model");
             for k in NOT_BUILT {
                 p.remove(*k);
