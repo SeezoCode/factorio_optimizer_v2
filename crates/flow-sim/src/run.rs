@@ -199,6 +199,9 @@ pub struct Sim {
     pub targets: Vec<Sig>,
     pub target_rate: HashMap<Sig, f64>,
     pub by_hour: Vec<u64>,
+    /// Target (pack) crafts by hour of the measured window (from its start, not from t0): the kept-on rule reads the
+    /// window's last whole hours from these, which the hours from t0 only match when the warm-up is whole hours.
+    by_measured_hour: Vec<u64>,
     /// Wall seconds by part of the step: nets, count+conditions, cells, deciders+ports+relief+fluids+machines,
     /// inserters, belts.
     pub prof: [f64; 6],
@@ -395,6 +398,7 @@ impl Sim {
             targets,
             target_rate,
             by_hour: vec![],
+            by_measured_hour: vec![],
             prof: [0.0; 6],
             started: None,
             wall: 0.0,
@@ -542,6 +546,13 @@ impl Sim {
             self.by_hour.push(0);
         }
         self.by_hour[h] += made;
+        if w.measuring {
+            let h = ((w.tick - self.m_from) / 216000) as usize;
+            if self.by_measured_hour.len() <= h {
+                self.by_measured_hour.resize(h + 1, 0);
+            }
+            self.by_measured_hour[h] += made;
+        }
         prof[3] += t_a.elapsed().as_secs_f64();
         let t_a = Instant::now();
         w.step_inserters(dtf);
@@ -679,27 +690,29 @@ impl Sim {
         let first_err = self.cells.rt.iter().find_map(|c| c.last_error.clone());
         // Kept on to the end (verify.py): the target makers' crafts over the last quarter of the measured time (two
         // hours at least; whole hours here, as the game's hourly timeline makes it: 3 h of a 10 h window) at 80% of
-        // their plan. The port alone can pass a factory that stopped, from what its belt still held.
+        // their plan. The port alone can pass a factory that stopped, from what its belt still held. The hours are the
+        // measured window's own, and only whole ones count: hours from t0 end in a part-hour when the warm-up is not
+        // whole hours (10 minutes' warm-up and an hour measured left 10 minutes in the last, held against an hour's
+        // plan), and a window shorter than an hour is not judged on it.
         let measured_h = measured_s / 3600.0;
+        let whole = measured_h.floor() as usize;
         let mut kept = None;
-        if measured_h > 0.0 {
-            let span = (2.0f64).max(measured_h / 4.0).ceil().min(measured_h.floor().max(1.0)) as usize;
-            let hrs = &self.by_hour;
-            if hrs.len() >= span {
-                let got: u64 = hrs[hrs.len() - span..].iter().sum();
-                let want: f64 =
-                    w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>()
-                        * span as f64
-                        * 3600.0;
-                if want >= 2.0 && (got as f64) < 0.8 * want {
-                    verdict = false;
-                    println!(
-                        "target makers kept on to the end only in part: {} crafts in the last {} hours, planned {:.1}",
-                        got, span, want
-                    );
-                }
-                kept = Some(KeptOn { hours: span, crafts: got, planned: want });
+        if whole > 0 {
+            let span = (2.0f64).max(measured_h / 4.0).ceil().min(whole as f64) as usize;
+            let mut hrs = self.by_measured_hour.clone();
+            hrs.resize(hrs.len().max(whole), 0);
+            let got: u64 = hrs[whole - span..whole].iter().sum();
+            let want: f64 = w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>()
+                * span as f64
+                * 3600.0;
+            if want >= 2.0 && (got as f64) < 0.8 * want {
+                verdict = false;
+                println!(
+                    "target makers kept on to the end only in part: {} crafts in the last {} hours, planned {:.1}",
+                    got, span, want
+                );
             }
+            kept = Some(KeptOn { hours: span, crafts: got, planned: want });
         }
         Report {
             by_hour: self.by_hour.clone(),
