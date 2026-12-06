@@ -42,7 +42,8 @@ pub struct PhaseOptions {
     /// The sim and check phases: the help level (fo_check::Level: L5, L4, L3s, L2s, L3, L2, L1, L1c, L1s, L0; L0
     /// when none).
     pub level: Option<String>,
-    /// The sim and check phases: the game check's flags on top of the level's (verify.py's, e.g. --measure-s 3600).
+    /// The sim and check phases: the game check's flags on top of the level's (fo_check::Options, e.g. --measure
+    /// 3600).
     pub check_flags: Vec<String>,
 }
 

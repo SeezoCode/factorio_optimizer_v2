@@ -790,10 +790,8 @@ function openPhaseOpts(phase) {
   $("#optThreads").closest("label").hidden = !limited && phase !== "plan";
   const checked = phase === "sim" || phase === "check";
   $("#optFresh").closest("label").hidden = !limited && phase !== "check";
-  $("#optLevel").closest("label").hidden = !checked;
-  $("#optHistory").closest("label").hidden = !checked;
-  $("#optFlags").closest("label").hidden = !checked;
-  $("#optHistory").value = "";
+  $("#optCheck").hidden = !checked;
+  if (checked) openCheckForm(phase);
   $("#optLimit").value = "";
   $("#optUntil").checked = false;
   $("#optThreads").value = "";
@@ -825,9 +823,9 @@ $("#optGo").addEventListener("click", async () => {
     body.fresh = $("#optFresh").checked;
   }
   if (optPhase === "sim" || optPhase === "check") {
-    if ($("#optLevel").value) body.level = $("#optLevel").value;
-    const hist = parseFloat($("#optHistory").value);
-    body.check_flags = [$("#optFlags").value.trim(), hist > 0 ? `--history-s ${hist}` : ""].filter(Boolean).join(" ");
+    if (!$("#cfLevel")) { msg($("#optMsg"), "the options are still loading", "bad"); return; }
+    body.level = $("#cfLevel").value;
+    body.check_flags = cfArgs();
     if (optPhase === "check") body.fresh = $("#optFresh").checked;
   }
   try {
@@ -837,6 +835,223 @@ $("#optGo").addEventListener("click", async () => {
     loadDetail();
   } catch (e) { msg($("#optMsg"), e.message, "bad"); }
 });
+
+// --- the sim and check phases' options: the help level and every option of the check -------------------------------
+//
+// Every option is a box, filled in with the level's value (the job's history interval for history-s). What goes to
+// the phase is only what differs from that, as flags on top of the level's (the line under the boxes shows them). An
+// option the level turns on cannot be turned off here (the level names the verdict): pick another level. For the sim,
+// the options the flow model runs without (the script rules, meters and robots of levels 2 to 5) are greyed out and
+// the game run's own settings are left out.
+
+// /api/check-options, once: options, groups, levels (each option's value under each, the flags the model runs
+// without).
+let CHECK_OPTS = null;
+// Options the phase gives itself: the run folder's job and ports, and --resume (the "fresh" box decides it).
+const PHASE_SETS = new Set(["--job", "--ports", "--resume"]);
+// Options in game seconds (a hint shows them in hours or minutes).
+const CF_SECONDS = new Set(["warmup", "measure", "history_s", "seed_stop", "feed_stop", "kit_after", "quota_window",
+  "loop_first", "loop_keep_time"]);
+// The form: its phase, the job's checks section (level, history_s), and the boxes the user changed (kept when the
+// level changes: field -> { v, on }).
+const CF = { phase: null, job: {}, edits: {} };
+
+async function openCheckForm(phase) {
+  const box = $("#optCheck");
+  box.innerHTML = '<span class="muted">loading the options…</span>';
+  let job;
+  try {
+    if (!CHECK_OPTS) CHECK_OPTS = await api("/api/check-options");
+    job = await fileJson(S.run, "job.json");
+  } catch (e) { box.innerHTML = `<span class="msg bad">${esc(e.message)}</span>`; return; }
+  if (optPhase !== phase) return;
+  CF.phase = phase;
+  CF.job = (job && job.checks) || {};
+  CF.edits = {};
+  const jobLevel = CHECK_OPTS.levels.some((l) => l.name === CF.job.level) ? CF.job.level : CHECK_OPTS.default_level;
+  box.innerHTML = `<div class="cf-head">
+      <label title="How much the check helps the factory along: L0 the blueprint as built, up to L5 every lack fed">level
+        <select id="cfLevel">${CHECK_OPTS.levels.map((l) => `<option value="${l.name}">${esc(`${l.name} ${l.label}${l.name === jobLevel ? " (the job's)" : ""}`)}</option>`).join("")}</select></label>
+      <span id="cfAbout" class="muted"></span>
+      <span class="grow"></span>
+      <button id="cfReset" type="button" title="Every box back to the level's value">reset to the level</button>
+    </div>
+    <div id="cfNote" class="cf-note"></div>
+    <div id="cfGroups"></div>
+    <div class="cf-sent">flags on top of the level's: <code id="cfSent"></code></div>`;
+  $("#cfLevel").value = jobLevel;
+  cfFill();
+}
+
+const cfLevel = () => CHECK_OPTS.levels.find((l) => l.name === $("#cfLevel").value);
+const cfOption = (field) => CHECK_OPTS.options.find((o) => o.field === field);
+const cfSame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// An option's value as the form starts it: the level's, the job's history interval for history-s (which the phase
+// applies unless told otherwise).
+function cfStart(o, lv) {
+  if (o.field === "history_s" && CF.job.history_s > 0) return CF.job.history_s;
+  return lv.values[o.field];
+}
+
+function cfFill() {
+  const lv = cfLevel();
+  const sim = CF.phase === "sim";
+  $("#cfAbout").textContent = lv.about;
+  const out = lv.not_in_model;
+  $("#cfNote").innerHTML = !sim ? "" : (out.length
+    ? `<span class="cf-warn">The flow model runs without ${out.map((f) => `<code>${esc(f)}</code>`).join(" ")}: it builds the real parts, voids and starters, not the script rules, meters, feeding or robots, so its verdict at ${esc(lv.name)} is not the game's.</span> `
+    : `The flow model builds and runs everything ${esc(lv.name)} sets. `) + "The options it runs without are greyed out.";
+  const open = new Set([...document.querySelectorAll("#cfGroups details[open]")].map((d) => d.dataset.group));
+  if (!open.size) open.add("run");
+  $("#cfGroups").innerHTML = CHECK_OPTS.groups.filter((g) => !(sim && g.id === "game")).map((g) => {
+    const os = CHECK_OPTS.options.filter((o) => o.group === g.id && !PHASE_SETS.has(o.flag));
+    return `<details data-group="${g.id}"${open.has(g.id) ? " open" : ""}><summary>${esc(g.title)} <span class="cf-count muted"></span></summary>
+      <div class="cf-grid">${os.map((o) => cfField(o, lv, sim)).join("")}</div></details>`;
+  }).join("");
+  // The user's own changes stay (where the new level leaves room for them).
+  for (const [field, e] of Object.entries(CF.edits)) {
+    const el = document.querySelector(`#cfGroups .cf-field[data-field="${field}"]`);
+    if (!el) continue;
+    const v = el.querySelector("[data-v]");
+    const on = el.querySelector("[data-on]");
+    if (on && !on.disabled && e.on !== undefined) on.checked = e.on;
+    if (v && !(v.type === "checkbox" && v.disabled)) {
+      if (v.type === "checkbox") v.checked = e.v;
+      else if (!(on && on.disabled && e.on === false)) v.value = e.v;
+    }
+  }
+  cfUpdate();
+}
+
+function cfField(o, lv, sim) {
+  const v = cfStart(o, lv);
+  const fromLevel = !cfSame(lv.values[o.field], o.default);
+  const off = sim && !o.model;
+  const id = `cf_${o.field}`;
+  const dis = off ? " disabled" : "";
+  const choices = (sel) => (sel == null && o.kind === "choice" ? '<option value="">none</option>' : "")
+    + o.choices.map((c) => `<option${c === sel ? " selected" : ""}>${esc(c)}</option>`).join("");
+  let input;
+  switch (o.kind) {
+    case "flag":
+      // (On under the level: the level names the verdict, so it stays on.)
+      input = `<input type="checkbox" data-v id="${id}"${v ? " checked" : ""}${v || off ? " disabled" : ""}>`;
+      break;
+    case "float":
+    case "int":
+      input = `<input type="number" step="${o.kind === "int" ? 1 : "any"}" data-v id="${id}" value="${v ?? ""}" placeholder="none"${dis}>`;
+      break;
+    case "choice":
+      input = `<select data-v id="${id}"${dis}>${choices(v)}</select>`;
+      break;
+    case "opt_float":
+    case "opt_int":
+    case "opt_choice": {
+      // On or off, and its value (the option's const when turned on without one).
+      const on = v != null;
+      const val = on ? v : o.const;
+      const vd = on && !off ? "" : " disabled";
+      const inner = o.kind === "opt_choice"
+        ? `<select data-v${vd}>${choices(val)}</select>`
+        : `<input type="number" step="${o.kind === "opt_int" ? 1 : "any"}" data-v value="${val}"${vd}>`;
+      input = `<input type="checkbox" data-on id="${id}"${on ? " checked" : ""}${on || off ? " disabled" : ""}>${inner}`;
+      break;
+    }
+    default: // str; append (given once for each value)
+      input = `<input type="text" data-v id="${id}" value="${esc(Array.isArray(v) ? v.join(" ") : v ?? "")}" placeholder="${o.kind === "append" ? "X,Y …" : "none"}"${dis}>`;
+  }
+  const unit = CF_SECONDS.has(o.field) ? '<span class="cf-unit muted"></span>' : "";
+  const tip = `${o.flag}: ${o.help}${off ? "\n\nThe flow model runs without it." : ""}${fromLevel ? `\n\n${lv.name} sets it.` : ""}`;
+  return `<div class="cf-field${off ? " off" : ""}${fromLevel ? " level" : ""}" data-field="${o.field}" title="${esc(tip)}">
+    <label for="${id}" class="cf-name">${esc(o.flag.slice(2))}${fromLevel ? ` <span class="cf-tag">${esc(lv.name)}</span>` : ""}</label>
+    <div class="cf-row">${input}${unit}</div>
+    <div class="cf-help">${esc(o.help)}</div></div>`;
+}
+
+// The flags one box gives on top of the level's: none while it holds the value the form started with.
+function cfFieldArgs(el, lv) {
+  if (el.classList.contains("off")) return [];
+  const o = cfOption(el.dataset.field);
+  const start = cfStart(o, lv);
+  const v = el.querySelector("[data-v]");
+  const on = el.querySelector("[data-on]");
+  const t = v && v.type !== "checkbox" ? v.value.trim() : "";
+  switch (o.kind) {
+    case "flag":
+      return v.checked && !start ? [o.flag] : [];
+    case "float":
+    case "int":
+      return t !== "" && Number(t) !== Number(start) ? [o.flag, t] : [];
+    case "choice":
+      return t !== (start ?? "") ? [o.flag, t] : [];
+    case "opt_float":
+    case "opt_int":
+    case "opt_choice":
+      if (!on.checked) return [];
+      if (t === "") return start == null ? [o.flag] : [];
+      return start == null || String(t) !== String(start) ? [o.flag, t] : [];
+    case "append":
+      return t.split(/\s+/).filter(Boolean).flatMap((x) => (start || []).includes(x) ? [] : [o.flag, x]);
+    default:
+      return t !== (start ?? "") && t !== "" ? [o.flag, t] : [];
+  }
+}
+
+// Every box's flags, in the options' order (a list: a value may hold spaces).
+function cfArgs() {
+  const lv = cfLevel();
+  return [...document.querySelectorAll("#cfGroups .cf-field")].flatMap((el) => cfFieldArgs(el, lv));
+}
+
+function cfHint(s) {
+  if (!(s > 0)) return "";
+  return s >= 3600 ? `${+(s / 3600).toFixed(2)} h` : s >= 60 ? `${+(s / 60).toFixed(1)} min` : `${s} s`;
+}
+
+// Marks the changed boxes, counts them by group, shows the hours and the flags that go.
+function cfUpdate() {
+  const lv = cfLevel();
+  for (const d of document.querySelectorAll("#cfGroups details")) {
+    let level = 0;
+    let changed = 0;
+    for (const el of d.querySelectorAll(".cf-field")) {
+      const ch = cfFieldArgs(el, lv).length > 0;
+      el.classList.toggle("changed", ch);
+      changed += ch;
+      level += el.classList.contains("level");
+      const u = el.querySelector(".cf-unit");
+      if (u) {
+        const v = el.querySelector("[data-v]");
+        u.textContent = v.value.trim() === "" ? "" : `s = ${cfHint(Number(v.value))}`;
+      }
+    }
+    d.querySelector(".cf-count").textContent = [level ? `${level} set by ${lv.name}` : "", changed ? `${changed} changed` : ""]
+      .filter(Boolean).join(" · ");
+  }
+  const args = cfArgs();
+  $("#cfSent").textContent = args.length ? args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ") : `none: ${lv.name} as it is`;
+}
+
+$("#optCheck").addEventListener("change", (ev) => {
+  if (ev.target.id === "cfLevel") { cfFill(); return; }
+  cfInput(ev);
+});
+$("#optCheck").addEventListener("input", cfInput);
+$("#optCheck").addEventListener("click", (ev) => {
+  if (ev.target.id !== "cfReset") return;
+  CF.edits = {};
+  cfFill();
+});
+function cfInput(ev) {
+  const el = ev.target.closest(".cf-field");
+  if (!el) return;
+  const on = el.querySelector("[data-on]");
+  const v = el.querySelector("[data-v]");
+  if (on && ev.target === on) v.disabled = !on.checked;
+  CF.edits[el.dataset.field] = { v: v.type === "checkbox" ? v.checked : v.value, on: on ? on.checked : undefined };
+  cfUpdate();
+}
 
 // --- commands ------------------------------------------------------------------------------------------------------
 

@@ -1206,3 +1206,14 @@ sandbox's mod-list also names the recycler, off).
   samples are apart; the heat map's columns cover whole sample spacings (a 126 s column on 30 s samples counted 120 or
   150 s of crafts against 126 and striped the map) and are at most one a pixel; the output line keeps each pixel's
   lowest and highest sample instead of every n-th, so short dips show.
+- 2026-12-06 20:30 UTC: starting the sim or the check from the page shows every option of the check as a box
+  (`GET /api/check-options`: fo_check::Options::specs, each option's flag, kind, default, help and group, and each
+  level's values), filled in with the chosen level's, instead of a free text field whose hint named a flag that does
+  not exist (`--measure-s`; it is `--measure`, as the CLI's and PhaseOptions' docs now say too). What differs from
+  the level goes as a list of flags on top of the level's (the server takes a list or, as before, one string). For
+  the sim the options the flow model runs without are greyed out: fo_run::phases::sim::MODEL_OPTIONS, measured by
+  adding each option to (and taking each of a level's own from) no level, L0, L1 and L1c on five layouts, and kept
+  so by tests/model_options.rs on two golden runs (an option the model learns to build fails it until listed). The
+  model's verdict is at 95% whatever `--tolerance` says. Seen on the way: the flow model fails the smoke job at L1
+  (92% over 22 h, and 92% at L1c) where L0 passes at 100%, and sushi's logistic science at L1 (72%); of L1's parts
+  `--pull-built` alone costs it (the others pass at 100%).

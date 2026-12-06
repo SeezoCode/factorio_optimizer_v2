@@ -52,10 +52,12 @@ struct PhaseFlags {
     /// Start afresh, without the saved layouts (a check: without its checkpoint).
     #[arg(long)]
     fresh: bool,
-    /// sim and check: the help level (L5, L4, L3s, L2s, L3, L2, L1, L1c, L1s, L0; default L0).
+    /// sim and check: the help level (L5, L4, L3s, L2s, L3, L2, L1, L1c, L1s, L0; default: the job's checks.level,
+    /// else L0).
     #[arg(long)]
     level: Option<String>,
-    /// sim and check: the game check's flags on top of the level's, in one argument ("--measure-s 3600").
+    /// sim and check: the game check's flags on top of the level's, in one argument ("--measure 3600 --history-s 60":
+    /// game seconds; `fo-check --help` lists them all).
     #[arg(long, allow_hyphen_values = true)]
     check_flags: Option<String>,
 }

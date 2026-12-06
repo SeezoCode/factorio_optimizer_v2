@@ -51,6 +51,6 @@ pub mod tag;
 pub use inputs::{CheckInputs, GameEnv};
 pub use judge::{judge, JudgeOptions, Verdict};
 pub use launch::{check, plan, run_game, CheckEnd, CheckResult, Control, GameEnd};
-pub use options::{Level, Options};
+pub use options::{Level, Options, Spec, GROUPS};
 pub use params::{build_params, Prepared};
 pub use tag::tag_blueprint;

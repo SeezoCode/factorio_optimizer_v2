@@ -32,6 +32,59 @@ use std::time::Instant;
 /// The level a sim or check phase runs at when none is given.
 pub const DEFAULT_LEVEL: &str = "L0";
 
+/// The check's options the flow model builds or runs; it runs without the others (the script rules, meters, robots
+/// and feeding of levels 2 to 5, the game run's own settings), and the start form marks them so. Its verdict is the
+/// game check's at the default --tolerance (95% of plan) whatever --tolerance says.
+///
+/// Measured 2026-12-06 (a scratch probe): each option added to, and each of a level's own taken from, no level at
+/// all, L0, L1 and L1c, on five layouts (Py logistic science, a base-game factory from ore, a sushi belt and two of
+/// tests/golden/check/runs), changed the model built or the params the simulator reads as it runs (warm-up and
+/// measured time, starters, sinks, relief); and with them the options the model reads that none of the five had a
+/// use for (--exit-catalyst and --exit-catalyst-all: catalysts; --self-exit-built, --reserve-self and
+/// --seed-own-wait: machines that give back what they take; --relief-main: machines with several products).
+/// --flow-mod is not one: the model carries the machines' flow tags it adds but runs no mod.
+/// crates/fo-run/tests/model_options.rs keeps the list honest on two golden runs.
+pub const MODEL_OPTIONS: &[&str] = &[
+    "--warmup",
+    "--measure",
+    "--history-s",
+    "--uncapped",
+    "--prime-all",
+    "--prime-full",
+    "--carrier-kit",
+    "--kit-after",
+    "--seed-stop",
+    "--seed-through",
+    "--seed-add",
+    "--seed-kit",
+    "--seed-own-wait",
+    "--real-voids",
+    "--relief",
+    "--relief-exits",
+    "--relief-gate",
+    "--relief-built",
+    "--relief-demand",
+    "--relief-main",
+    "--exit-catalyst",
+    "--exit-catalyst-all",
+    "--dead-end",
+    "--overflow-keep",
+    "--fluid-gates",
+    "--pull-built",
+    "--self-exit-built",
+    "--reserve-built",
+    "--reserve-self",
+    "--reserve-items",
+    "--reserve-all",
+    "--circuit",
+    "--circuit-set",
+];
+
+/// The flags of [level] the flow model runs without ([MODEL_OPTIONS]).
+pub fn not_in_model(level: &Level) -> Vec<String> {
+    level.flags.iter().filter(|f| f.starts_with("--") && !MODEL_OPTIONS.contains(&f.as_str())).cloned().collect()
+}
+
 /// The level and its options from the phase options (`--level`, `--check-flags`), else from the job's checks section
 /// (its level, its history_s as --history-s), else L0 and no history.
 pub fn level_options(ctx: &Ctx) -> Result<(Level, fo_check::Options)> {

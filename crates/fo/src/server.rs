@@ -135,6 +135,7 @@ pub fn serve(
         .route("/api/game", get(api_game))
         .route("/api/icon/:name", get(api_icon))
         .route("/api/info", get(api_info))
+        .route("/api/check-options", get(api_check_options))
         .route("/api/results", get(api_results))
         .with_state(app);
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build()?;
@@ -494,10 +495,34 @@ struct StartReq {
     threads: Option<i32>,
     #[serde(default)]
     fresh: bool,
-    /// sim and check: the help level and the check's flags (one string, split at whitespace).
+    /// sim and check: the help level and the check's flags (one string, split at whitespace, or a list of
+    /// arguments: the start form sends a list, so a value may hold spaces).
     level: Option<String>,
     #[serde(default)]
-    check_flags: String,
+    check_flags: Flags,
+}
+
+/// The check's flags as a string or a list of arguments.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Flags {
+    Line(String),
+    Args(Vec<String>),
+}
+
+impl Default for Flags {
+    fn default() -> Self {
+        Flags::Args(vec![])
+    }
+}
+
+impl Flags {
+    fn args(self) -> Vec<String> {
+        match self {
+            Flags::Line(s) => s.split_whitespace().map(str::to_string).collect(),
+            Flags::Args(v) => v,
+        }
+    }
 }
 
 async fn api_start(
@@ -514,7 +539,7 @@ async fn api_start(
         threads: b.threads,
         fresh: b.fresh,
         level: b.level.filter(|l| !l.trim().is_empty()),
-        check_flags: b.check_flags.split_whitespace().map(str::to_string).collect(),
+        check_flags: b.check_flags.args(),
     };
     let id = app.queue.lock().unwrap().add(&name, phase, opts)?;
     Ok(Json(json!({ "queued": id })))
@@ -718,6 +743,32 @@ async fn api_game(Query(q): Query<HashMap<String, String>>) -> ApiResult<Json<Va
 async fn api_info(State(app): State<App>) -> Json<Value> {
     let cores = app.queue.lock().unwrap().cores;
     Json(json!({ "icons": app.game_data.is_some(), "runs": app.runs.display().to_string(), "cores": cores }))
+}
+
+/// The sim and check phases' options for the start form: every option of the check (flag, kind, default, help,
+/// group, and whether the flow model builds or runs it), the groups, and the levels with every option's value under
+/// each and the flags of it the model runs without.
+async fn api_check_options() -> Json<Value> {
+    use fo_run::phases::sim::{not_in_model, DEFAULT_LEVEL, MODEL_OPTIONS};
+    let options: Vec<Value> = fo_check::Options::specs()
+        .into_iter()
+        .map(|s| {
+            let model = MODEL_OPTIONS.contains(&s.flag);
+            let mut v = serde_json::to_value(s).unwrap_or_default();
+            v["model"] = json!(model);
+            v
+        })
+        .collect();
+    let levels: Vec<Value> = fo_check::Level::all()
+        .iter()
+        .map(|l| {
+            let mut v = l.to_json();
+            v["not_in_model"] = json!(not_in_model(l));
+            v
+        })
+        .collect();
+    let groups: Vec<Value> = fo_check::GROUPS.iter().map(|(id, title)| json!({ "id": id, "title": title })).collect();
+    Json(json!({ "options": options, "groups": groups, "levels": levels, "default_level": DEFAULT_LEVEL }))
 }
 
 /// Every layout's verdicts by level, grouped by what the layouts make (crate::results). It reads the run folders (and

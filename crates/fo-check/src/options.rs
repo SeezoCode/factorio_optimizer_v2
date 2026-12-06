@@ -7,6 +7,8 @@
 
 use crate::py::PyNum;
 use anyhow::{anyhow, bail, Result};
+use serde::Serialize;
+use serde_json::{json, Map, Value};
 
 /// A value an option was given.
 #[derive(Clone, Debug)]
@@ -42,6 +44,53 @@ enum Kind {
 
 trait Assign {
     fn assign(&mut self, v: Val);
+}
+
+/// An option's value as JSON (null where it has none).
+trait ToJson {
+    fn to_json(&self) -> Value;
+}
+
+impl ToJson for bool {
+    fn to_json(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl ToJson for f64 {
+    fn to_json(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl ToJson for PyNum {
+    fn to_json(&self) -> Value {
+        self.to_value()
+    }
+}
+
+impl ToJson for i64 {
+    fn to_json(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl ToJson for String {
+    fn to_json(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl ToJson for Vec<String> {
+    fn to_json(&self) -> Value {
+        json!(self)
+    }
+}
+
+impl<T: ToJson> ToJson for Option<T> {
+    fn to_json(&self) -> Value {
+        self.as_ref().map_or(Value::Null, ToJson::to_json)
+    }
 }
 
 impl Assign for bool {
@@ -133,12 +182,22 @@ macro_rules! options {
 
         const SPECS: &[(&str, Kind)] = &[ $( ($flag, $kind), )* ];
 
+        /// Each option's field name and help (its doc lines).
+        const DOCS: &[(&str, &[&str])] = &[ $( (stringify!($field), &[$($doc),*]), )* ];
+
         impl Options {
             fn assign(&mut self, flag: &str, v: Val) {
                 match flag {
                     $( $flag => Assign::assign(&mut self.$field, v), )*
                     _ => unreachable!("option {flag}"),
                 }
+            }
+
+            /// Every option's value by field name (null where it has none), in the order of [Options::specs].
+            pub fn to_json(&self) -> Map<String, Value> {
+                let mut m = Map::new();
+                $( m.insert(stringify!($field).to_string(), ToJson::to_json(&self.$field)); )*
+                m
             }
         }
     };
@@ -150,15 +209,16 @@ const VB_SHARE: &[&str] = &["small"];
 const OUT_SHARE_MODE: &[&str] = &["demand", "both", "strict"];
 
 options! {
-    /// game seconds to run before measuring (an int by default, as argparse leaves a default: it goes into the
-    /// params table so)
+    // (An int by default, as argparse leaves a default: it goes into the params table so.)
+    /// game seconds to run before measuring
     warmup: PyNum = PyNum::Int(300), "--warmup", Kind::Float;
     /// game seconds to measure
     measure: PyNum = PyNum::Int(300), "--measure", Kind::Float;
     /// game.speed while running (1000: as fast as it goes)
     speed: PyNum = PyNum::Int(1000), "--speed", Kind::Float;
-    /// game seconds between history samples (crafts by recipe and what each output took, both so far; the report's
-    /// "history"); 0: none. Not verify.py's: it goes into the params table only when set
+    // (Not verify.py's: it goes into the params table only when set.)
+    /// game seconds between history samples (crafts by recipe and what each output took, both so far: the History
+    /// graphs); 0: none
     history_s: f64 = 0.0, "--history-s", Kind::Float;
     /// how far below plan an output may be
     tolerance: f64 = 0.05, "--tolerance", Kind::Float;
@@ -559,6 +619,98 @@ impl Options {
     pub fn flag_names() -> Vec<&'static str> {
         SPECS.iter().map(|(f, _)| *f).collect()
     }
+
+    /// Every option as a form shows it (the UI's start panel for the sim and check phases), in the order above.
+    pub fn specs() -> Vec<Spec> {
+        let defaults = Options::default().to_json();
+        SPECS
+            .iter()
+            .zip(DOCS)
+            .map(|(&(flag, kind), &(field, doc))| {
+                let (kind_name, konst, choices): (&str, Value, &[&str]) = match kind {
+                    Kind::Flag => ("flag", Value::Null, &[]),
+                    Kind::Float => ("float", Value::Null, &[]),
+                    Kind::Int => ("int", Value::Null, &[]),
+                    Kind::Str => ("str", Value::Null, &[]),
+                    Kind::OptFloat(c) => ("opt_float", json!(c), &[]),
+                    Kind::OptInt(c) => ("opt_int", json!(c), &[]),
+                    Kind::OptChoice(c, cs) => ("opt_choice", json!(c), cs),
+                    Kind::Choice(cs) => ("choice", Value::Null, cs),
+                    Kind::Append => ("append", Value::Null, &[]),
+                };
+                Spec {
+                    flag,
+                    field,
+                    kind: kind_name,
+                    konst,
+                    choices: choices.to_vec(),
+                    help: doc.iter().map(|l| l.trim()).collect::<Vec<_>>().join(" "),
+                    default: defaults.get(field).cloned().unwrap_or(Value::Null),
+                    group: group_of(flag),
+                }
+            })
+            .collect()
+    }
+}
+
+/// An option as a form shows it: how it is written, what it takes, its default and help, and its group.
+#[derive(Clone, Debug, Serialize)]
+pub struct Spec {
+    /// As written on the command line ("--measure").
+    pub flag: &'static str,
+    /// The field of [Options] (and the key of [Options::to_json]).
+    pub field: &'static str,
+    /// flag (no value), float, int, str, choice (one of `choices`), opt_float / opt_int / opt_choice (a value or
+    /// none, which means `const`), append (given more than once).
+    pub kind: &'static str,
+    /// What an opt_ kind means without a value.
+    #[serde(rename = "const", skip_serializing_if = "Value::is_null")]
+    pub konst: Value,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<&'static str>,
+    pub help: String,
+    /// Its value when not given (null: none).
+    pub default: Value,
+    /// Its group (one of [GROUPS]).
+    pub group: &'static str,
+}
+
+/// The groups of options, in the order a form shows them: (id, title).
+pub const GROUPS: &[(&str, &str)] = &[
+    ("run", "Run"),
+    ("start", "Warm start and loop starters"),
+    ("exits", "Overflows, exits and voids"),
+    ("built", "Flow control from real parts (L1, L1c)"),
+    ("rules", "Flow rules by script or the mod (L2, L3)"),
+    ("help", "Feeding, meters and robots (L4, L5)"),
+    ("game", "The game run itself"),
+];
+
+/// The group an option is shown in ([GROUPS]).
+fn group_of(flag: &str) -> &'static str {
+    let f = flag.trim_start_matches('-');
+    match f {
+        "warmup" | "measure" | "history-s" | "tolerance" | "input-cap" | "uncapped" => "run",
+        "speed" | "timeout" | "checkpoint-min" | "resume" | "keep" | "dump" | "machines" | "belts" | "mods"
+        | "no-space-age" | "job" | "ports" | "export-model" | "export-only" | "export-built" | "debug-at" => "game",
+        "prime-all" | "prime-full" | "carrier-kit" | "kit-after" | "bootstrap" => "start",
+        "real-voids" | "dead-end" | "overflow-keep" | "overflow-last" | "void-full" | "void-wait" | "fluid-gates"
+        | "virtual-pumps" | "exit-catalyst" | "exit-catalyst-all" => "exits",
+        "pull-built" | "self-exit-built" | "reserve-built" | "reserve-self" | "reserve-items" | "reserve-all"
+        | "reserve-gate-near" | "circuit" | "circuit-set" => "built",
+        "feed-short" | "feed-items" | "feed-stop" | "duty" | "virtual-bots" | "requester-demand" | "robot"
+        | "robots" => "help",
+        _ if f.starts_with("seed-") => "start",
+        _ if f.starts_with("relief") => "exits",
+        _ if f.starts_with("meter")
+            || f.starts_with("vb-")
+            || f.starts_with("request")
+            || f.starts_with("provider") =>
+        {
+            "help"
+        }
+        _ => "rules",
+    }
 }
 
 /// launch.py FAIR: what every level from L3 down gets (a warm start, the carrier kit, starters in the first two hours,
@@ -721,6 +873,34 @@ impl Level {
         ]
     }
 
+    /// What the level gives (the table at [Level::all]).
+    pub fn about(&self) -> &'static str {
+        match self.name {
+            "L5" => "every lack fed, every jam deleted: can the layout run at all",
+            "L4" => "ideal transport (virtual robots, fluids too), every machine metered to its plan, surplus deleted",
+            "L3s" => "L3 with the loop starters topped up all along",
+            "L2s" => "L2 with the loop starters topped up all along",
+            "L3" => "belts as built; the check's flow rules by script",
+            "L2" => "the same rules run by the factory-flow mod, as a player would install it",
+            "L1" => "real parts only: overflow exits and voids built, pull from deciders on wires",
+            "L1c" => "real parts, the factory run by flow combinators (one beside each machine)",
+            "L1s" => "L1 with the loop starters topped up all along",
+            "L0" => "the blueprint as built, a warm start and loop starters during the warm-up, nothing else",
+            _ => "",
+        }
+    }
+
+    /// The level for a form: its name, label, what it gives, its flags, and every option's value under it.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "name": self.name,
+            "label": self.label,
+            "about": self.about(),
+            "flags": self.flags,
+            "values": self.options().to_json(),
+        })
+    }
+
     /// The level named [name] ("L1c").
     pub fn parse(name: &str) -> Result<Level> {
         Level::all().into_iter().find(|l| l.name == name).ok_or_else(|| {
@@ -798,6 +978,36 @@ mod tests {
         assert!(Options::parse_args(&["--loop"]).is_err()); // ambiguous
         assert!(Options::parse_args(&["--carrier-kit", "x"]).is_err());
         assert!(Options::parse_args(&["--warmup"]).is_err());
+    }
+
+    #[test]
+    fn every_option_has_a_spec_with_help_and_a_known_group() {
+        let specs = Options::specs();
+        assert_eq!(specs.len(), Options::flag_names().len());
+        let groups: Vec<&str> = GROUPS.iter().map(|g| g.0).collect();
+        for s in &specs {
+            assert!(!s.help.is_empty(), "{} has no help", s.flag);
+            assert!(groups.contains(&s.group), "{} in {}", s.flag, s.group);
+        }
+        let m = specs.iter().find(|s| s.flag == "--measure").unwrap();
+        assert_eq!((m.field, m.kind, m.default.clone(), m.group), ("measure", "float", json!(300), "run"));
+        let side = specs.iter().find(|s| s.flag == "--side-cap").unwrap();
+        assert_eq!((side.kind, side.konst.clone(), side.default.clone()), ("opt_float", json!(1.5), Value::Null));
+        let carrier = specs.iter().find(|s| s.flag == "--carrier-kit").unwrap();
+        assert_eq!((carrier.group, carrier.choices.clone()), ("start", vec!["warmup", "run"]));
+        assert_eq!(specs.iter().find(|s| s.flag == "--seed-stop").unwrap().group, "start");
+        assert_eq!(specs.iter().find(|s| s.flag == "--relief-built").unwrap().group, "exits");
+        assert_eq!(specs.iter().find(|s| s.flag == "--meter-start").unwrap().group, "help");
+        assert_eq!(specs.iter().find(|s| s.flag == "--loop-first").unwrap().group, "rules");
+        // A level's values: its flags on, its times.
+        let l1 = Level::parse("L1").unwrap().to_json();
+        let v = &l1["values"];
+        assert_eq!(
+            (v["pull_built"].clone(), v["measure"].clone(), v["seed_stop"].clone()),
+            (json!(true), json!(79200.0), json!(7200.0))
+        );
+        assert_eq!(v["circuit"], json!(false));
+        assert!(Level::all().iter().all(|l| !l.about().is_empty()));
     }
 
     #[test]

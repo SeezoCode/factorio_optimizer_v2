@@ -251,6 +251,12 @@ or block search go on until it is stopped; `--fresh` starts a phase afresh witho
 otherwise goes on from every block's saved layouts, the check from its checkpoint). `fo phase <run> blocks` again
 gives the blocks more time; a changed job or plan makes the phases after it stale.
 
+`sim` and `check` run at a help level: `--level L1` (default: the job's `checks.level`, else L0; the levels are
+listed under [Py science campaign](#py-science-campaign)). `--check-flags "..."` gives the check's options on top of
+the level's, in game seconds where they are times: `fo phase <run> sim --level L1 --check-flags "--measure 1000
+--history-s 60"` runs L1 with its two hours' warm-up and 1000 s measured. The options are `fo-check`'s (below; a
+unique start of a name does, as `--meas`); the browser UI shows every one of them as a box.
+
 The run's outputs are in `emit/`:
 
 | File | Contents |
@@ -279,7 +285,7 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
 
 - **Runs**: every run with its phases and where each stands (done, running, failed, stale), started from the page
   with their options (a time limit, until stopped, threads, fresh, and for `sim` and `check` the help level and
-  extra flags) through the queue, and stopped. A running phase's live status streams in as it happens (a factory's
+  every option of the check, below) through the queue, and stopped. A running phase's live status streams in as it happens (a factory's
   block table, the search's boxes, the check's game hours and packs by hour), with its controls; commands typed
   there show whether they were received and applied, or refused and why. The log follows the run.
 - **Phase details**: click a phase to open it in the main window (it follows the run while it works).
@@ -302,7 +308,19 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
   With Factorio installed the game's own icons are used (`FACTORIO_DATA` points elsewhere).
 - **Verdicts**: the flow model's and the game's, each port's packs against its plan, packs by hour, the recipes
   short; each help level's blueprints to copy.
-- **History** (with `checks.history_s`, or "history every" when starting `sim` or `check`): the flow model's or the
+- **Starting `sim` or `check`**: pick the help level (the job's `checks.level` first, else L0) and every option of
+  the check is a box, by group (run, warm start and loop starters, overflows and voids, flow control from real
+  parts, script rules, feeding and meters, the game run itself), filled in with the level's values: its warm-up and
+  measured time under Run, in game seconds with the hours beside them, the options it turns on marked with its name.
+  Hover a box for its help. What differs from the level goes as flags on top of the level's (the line under the
+  boxes shows them); boxes you changed stay when you pick another level, and "reset to the level" clears them. An
+  option the level turns on cannot be turned off here (the level names the verdict): pick a level with less. For
+  the sim, the options the flow model runs without are greyed out (the script rules, meters, feeding and robots of
+  levels 2 to 5; the game run's own settings are left out), and a level whose own options include some says so:
+  the model then builds its real parts, voids and starters only, so its verdict there is not the game's. (Which
+  options the model runs is measured, not guessed: `MODEL_OPTIONS` in crates/fo-run/src/phases/sim.rs, kept honest
+  by crates/fo-run/tests/model_options.rs.)
+- **History** (with `checks.history_s`, or the history-s box when starting `sim` or `check`): the flow model's or the
   game's run over game time. Each output's rate against its plan, over a window of game time before each moment
   (1 min to 6 h, or any number of minutes typed under "other…"; never shorter than the samples are apart), with the
   warm-up marked; and every recipe's crafts as a share of its plan, by window, as a heat map (red below plan, grey at

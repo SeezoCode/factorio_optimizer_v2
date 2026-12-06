@@ -43,17 +43,12 @@
         <label title="Block search or single search until stopped"><input id="optUntil" type="checkbox"> until stopped</label>
         <label>threads <input id="optThreads" type="number" min="1" max="64" step="1" placeholder="job's" size="4"></label>
         <label title="Ignore saved layouts and start afresh"><input id="optFresh" type="checkbox"> fresh</label>
-        <label title="Help level: L0 the blueprint as built ... L5 every lack fed">level <select id="optLevel">
-          <option value="">job's</option><option>L0</option><option>L1c</option><option>L1</option><option>L1s</option><option>L2</option>
-          <option>L2s</option><option>L3</option><option>L3s</option><option>L4</option><option>L5</option>
-        </select></label>
-        <label title="Record crafts and outputs every this many game seconds, for the History graphs (empty: as the job's checks section says)">history every
-          <input id="optHistory" type="number" min="0" step="any" size="5" placeholder="job's"> s</label>
-        <label title="The game check's flags on top of the level's, e.g. --measure-s 3600">flags
-          <input id="optFlags" type="text" size="22" placeholder="--measure-s 3600"></label>
         <button id="optGo" class="primary">Queue it</button>
         <button id="optCancel">Cancel</button>
         <span id="optMsg" class="msg"></span>
+        <!-- sim and check: the help level and every option of the check, filled in with the level's values (app.js
+             checkForm, from /api/check-options). -->
+        <div id="optCheck" class="check-form" hidden></div>
       </div>
 
       <div class="cols">
