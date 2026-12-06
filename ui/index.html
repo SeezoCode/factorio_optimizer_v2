@@ -91,9 +91,13 @@
             <div class="panel-head">
               <strong>History</strong>
               <select id="histSource" title="Which run's history"></select>
-              <label title="Rates over this much game time before each moment">rates over <select id="histWindow">
-                <option value="600">10 min</option><option value="1800">30 min</option><option value="3600" selected>1 h</option>
+              <label title="Rates over this much game time before each moment (at least the samples' spacing)">rates over <select id="histWindow">
+                <option value="60">1 min</option><option value="300">5 min</option><option value="600">10 min</option>
+                <option value="1800">30 min</option><option value="3600" selected>1 h</option><option value="7200">2 h</option>
+                <option value="21600">6 h</option><option value="other">other…</option>
               </select></label>
+              <label id="histWindowOther" title="Any window, in game minutes" hidden><input id="histWindowMin" type="number"
+                  min="0" step="any" size="5" value="15"> min</label>
               <label title="Every recipe, not only the 30 furthest below plan"><input id="histAll" type="checkbox"> all recipes</label>
               <label title="The numbers as a table"><input id="histTable" type="checkbox"> table</label>
               <span id="histInfo" class="muted"></span>

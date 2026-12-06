@@ -1185,3 +1185,24 @@ sandbox's mod-list also names the recycler, off).
   phase works. The file API takes `optional=true` (a file not there is null, not a 404: the history and verdicts ask
   for files that only some runs have). Fixed on the way: the Verdicts panel's bars drew 4 pixels high, inside the Live
   panel's progress bar style.
+- 2026-12-06 18:15 UTC: the jobs folder cleaned up, and handy jobs added (jobs/README.md lists them all). Five quick
+  base-game jobs, each run here from plan to the flow model's verdict (4 cores): `smoke_red_science` (15 × 15, 64 s),
+  `green_circuits_15` (33 machines, 29 × 29), `plastic_from_oil` (refineries and cracking, 18 × 18),
+  `sushi_red_green` (the sushi loop, 20 × 20) and `factory_red_green_from_ore` (a factory of blocks with a stitch);
+  each passes at 100%. The factory first got 0% in the flow model, every steel furnace out of fuel: its smelting
+  columns (templates) sideload ore and coal onto the column belt from either side of its first tile, and the model
+  (flow-sim load.rs) took a side feeder for a curve unless the belt also had a feeder behind it, so both feeders
+  became curves into the same two lanes and the ore, full on both lanes, kept the coal out. In the game a belt is a
+  curve only with exactly one side feeder; fed from both sides it is straight and both sideload, each onto the lane
+  on its own side. Fixed (tests/belts.rs: ore and coal into a T, each 15/s on a fast belt; before, ore 30/s and no
+  coal), the calibrations against the game's exports unchanged; the factory then makes both packs at 100%. Every
+  template block with two ingredients on a belt has such a junction, so earlier flow-model verdicts on factories of
+  blocks may have been too low where its belt starts at the junction. Retired from `jobs/`: `chem_margin`, `chem_margin3`, `chem_margin5` (the 2026-11-24 margin
+  runs), `chem_science_block`, `py_stress`, `py_red_factory`, `rocket_silo_parts` and `new_job` (a leftover that did
+  not load: belt tier `transport-belt`). They are kept as they were under `tests/golden/jobs_retired/jobs/`, where
+  config_parity and split_parity read them (`common::job_file`: a job a golden names, in place or retired), so the
+  parity coverage stays. The UI's job list no longer shows the stitch golden's test jobs (`tests/golden/jobs_stitch`).
+  The History panel's rate window is free: 1 min to 6 h, or any minutes typed under "other…", never shorter than the
+  samples are apart; the heat map's columns cover whole sample spacings (a 126 s column on 30 s samples counted 120 or
+  150 s of crafts against 126 and striped the map) and are at most one a pixel; the output line keeps each pixel's
+  lowest and highest sample instead of every n-th, so short dips show.

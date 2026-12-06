@@ -167,6 +167,7 @@ canvas#view.drag { cursor: grabbing; }
 .results-grid .note { color: var(--muted); font-style: italic; }
 /* History: the flow model's and the game check's runs over game time. */
 .history { padding: 6px 8px 10px; }
+#histWindowMin { width: 5.5em; }
 .hist-chart { margin: 4px 0 14px; }
 .hist-title { font-weight: 600; }
 .hist-sub { font-size: 12px; margin-bottom: 4px; }

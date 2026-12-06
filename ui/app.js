@@ -332,10 +332,25 @@ async function renderHistory(name, d) {
 }
 
 for (const id of ["#histSource", "#histWindow", "#histAll", "#histTable"]) $(id).addEventListener("change", () => drawHistory());
+// A typed window: redrawn as it is typed (a moment after the last key).
+let histTyped = 0;
+$("#histWindowMin").addEventListener("input", () => { clearTimeout(histTyped); histTyped = setTimeout(() => drawHistory(), 300); });
 let histResize = 0;
 window.addEventListener("resize", () => { clearTimeout(histResize); histResize = setTimeout(() => { if (!$("#historyPanel").hidden) drawHistory(); }, 200); });
 
 const hoursText = (s) => `${(s / 3600).toFixed(s % 3600 ? 1 : 0)} h`;
+// A span of game time: seconds, minutes or hours, to a decimal or two where it has them.
+const spanText = (s) => (s < 60 ? `${+s.toFixed(1)} s` : s < 3600 ? `${+(s / 60).toFixed(1)} min` : `${+(s / 3600).toFixed(2)} h`);
+
+// The rates' window, game seconds: one from the list, or "other…" and the minutes typed beside it (nothing usable
+// typed: 1 h).
+function histWindowS() {
+  const v = $("#histWindow").value;
+  $("#histWindowOther").hidden = v !== "other";
+  if (v !== "other") return +v;
+  const m = parseFloat($("#histWindowMin").value);
+  return m > 0 ? m * 60 : 3600;
+}
 const perMin = (x) => (x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
 
 // What [total] gained a second over the [win] seconds before each sample (from the build, at first).
@@ -424,9 +439,11 @@ function drawHistory() {
   const box = $("#history");
   box.textContent = "";
   if (!doc) return;
-  const win = +$("#histWindow").value;
+  // No shorter than the samples are apart: a rate needs two of them.
+  const asked = histWindowS();
+  const win = Math.max(asked, doc.every_s || 0);
   const end = doc.t[doc.t.length - 1];
-  $("#histInfo").textContent = `${doc.t.length} samples, one every ${doc.every_s} game s; ${hoursText(Math.min(doc.warmup_s, end))} warm-up, then measured to ${hoursText(end)}`;
+  $("#histInfo").textContent = `${doc.t.length} samples, one every ${doc.every_s} game s; ${hoursText(Math.min(doc.warmup_s, end))} warm-up, then measured to ${hoursText(end)}${win > asked ? `; rates over ${spanText(win)}, the samples' spacing` : ""}`;
   const W = Math.max(360, box.clientWidth - 2);
   box.append(outputChart(doc, win, W));
   box.append(recipeHeat(doc, win, W, $("#histAll").checked));
@@ -438,7 +455,7 @@ function outputChart(doc, win, W) {
   const wrap = div("hist-chart");
   const outs = doc.outputs || [];
   wrap.append(div("hist-title", "Output over game time"));
-  wrap.append(div("hist-sub muted", `items/min over the ${win >= 3600 ? hoursText(win) : win / 60 + " min"} before each moment; the dashed line is the plan`));
+  wrap.append(div("hist-sub muted", `items/min over the ${spanText(win)} before each moment; the dashed line is the plan`));
   if (!outs.length) { wrap.append(div("muted", "no outputs recorded")); return wrap; }
   const H = 190, m = { l: 46, r: 48, t: 8, b: 22 };
   const pw = W - m.l - m.r, phh = H - m.t - m.b;
@@ -464,8 +481,6 @@ function outputChart(doc, win, W) {
   for (let h = 0; h * 3600 <= end + 1e-6; h += hs) {
     svg.append(svgEl("text", { x: X(h * 3600), y: H - 6, fill: VIZ.ink2, "font-size": 11, "text-anchor": "middle", class: "num" }, `${h} h`));
   }
-  // One point a pixel at most.
-  const step = Math.max(1, Math.floor(t.length / pw));
   outs.forEach((o, k) => {
     const col = VIZ.series[k % VIZ.series.length];
     const plan = o.plan_per_s * 60;
@@ -473,9 +488,21 @@ function outputChart(doc, win, W) {
       svg.append(svgEl("line", { x1: m.l, x2: m.l + pw, y1: Y(plan), y2: Y(plan), stroke: col, "stroke-width": 1, "stroke-dasharray": "5 4", opacity: 0.85 }));
       svg.append(svgEl("text", { x: m.l + pw + 4, y: Y(plan) + 4, fill: VIZ.ink2, "font-size": 11 }, "plan"));
     }
+    // At most two points a pixel: its lowest and its highest sample, in their order, so a short dip or spike still
+    // shows when there are more samples than pixels.
     const pts = [];
-    for (let i = 0; i < t.length; i += step) pts.push(`${X(t[i]).toFixed(1)},${Y(rows[k][i]).toFixed(1)}`);
-    pts.push(`${X(end).toFixed(1)},${Y(rows[k][t.length - 1]).toFixed(1)}`);
+    let px = -1, lo = 0, hi = 0;
+    const flush = () => {
+      if (px < 0) return;
+      for (const i of lo === hi ? [lo] : [Math.min(lo, hi), Math.max(lo, hi)]) pts.push(`${X(t[i]).toFixed(1)},${Y(rows[k][i]).toFixed(1)}`);
+    };
+    for (let i = 0; i < t.length; i++) {
+      const x = Math.floor(X(t[i]));
+      if (x !== px) { flush(); px = x; lo = hi = i; continue; }
+      if (rows[k][i] < rows[k][lo]) lo = i;
+      if (rows[k][i] > rows[k][hi]) hi = i;
+    }
+    flush();
     svg.append(svgEl("polyline", { points: pts.join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
   });
   // The crosshair and its readout: every output at the nearest sample.
@@ -540,18 +567,24 @@ function recipeHeat(doc, win, W, all) {
   const rs = (doc.recipes || []).filter((r) => r.plan_crafts_per_s > 0).map((r) => ({ r, pct: measuredPct(doc, r) }));
   rs.sort((a, b) => (a.pct ?? 1e9) - (b.pct ?? 1e9) || a.r.recipe.localeCompare(b.r.recipe));
   const shown = all ? rs : rs.slice(0, 30);
-  wrap.append(div("hist-title", "Recipes against their plan"));
-  wrap.append(div("hist-sub muted", `crafts as a share of the plan, by ${win >= 3600 ? hoursText(win) : win / 60 + " min"}; ${shown.length < rs.length ? `the ${shown.length} lowest of ${rs.length}` : `all ${rs.length}`}, lowest over the measured part first`));
-  if (!shown.length) { wrap.append(div("muted", "no planned recipes recorded")); return wrap; }
-  const nb = Math.max(1, Math.ceil(end / win - 1e-9));
   const label = 180, gap = 1;
   const pw = W - label - 8;
+  // A column a window, but no more columns than pixels (a short window over a long run gets wider columns), and
+  // whole sample spacings: a column of 126 s on samples 30 s apart would count 120 s or 150 s of crafts against 126.
+  const perPixel = end / Math.max(1, Math.floor(pw));
+  let bin = Math.max(win, perPixel);
+  if (doc.every_s > 0) bin = doc.every_s * Math.ceil(bin / doc.every_s - 1e-9);
+  const why = bin <= win ? "" : perPixel > win ? " (a column a pixel)" : " (whole samples)";
+  wrap.append(div("hist-title", "Recipes against their plan"));
+  wrap.append(div("hist-sub muted", `crafts as a share of the plan, by ${spanText(bin)}${why}; ${shown.length < rs.length ? `the ${shown.length} lowest of ${rs.length}` : `all ${rs.length}`}, lowest over the measured part first`));
+  if (!shown.length) { wrap.append(div("muted", "no planned recipes recorded")); return wrap; }
+  const nb = Math.max(1, Math.ceil(end / bin - 1e-9));
   const rowH = all ? Math.max(5, Math.min(14, Math.floor(420 / shown.length))) : 14;
   const H = shown.length * rowH + 20;
   const cells = shown.map(({ r }) => {
     const v = [];
     for (let b = 0; b < nb; b++) {
-      const a = b * win, z = Math.min(end, (b + 1) * win);
+      const a = b * bin, z = Math.min(end, (b + 1) * bin);
       const crafts = totalAt(t, r.total, z) - totalAt(t, r.total, a);
       v.push(z > a ? (100 * crafts) / (r.plan_crafts_per_s * (z - a)) : 0);
     }
@@ -588,13 +621,13 @@ function recipeHeat(doc, win, W, all) {
   const wu = Math.min(doc.warmup_s, end);
   if (wu > 0 && wu < end) {
     g.fillStyle = VIZ.ink2;
-    g.fillRect(label + (wu / win) * cw - 0.5, 0, 1, shown.length * rowH);
+    g.fillRect(label + (wu / bin) * cw - 0.5, 0, 1, shown.length * rowH);
   }
   g.fillStyle = VIZ.ink2;
   g.font = "11px system-ui, -apple-system, 'Segoe UI', sans-serif";
   g.textAlign = "center";
   const hs = hourStep(end / 3600);
-  for (let h = 0; h * 3600 <= end + 1e-6; h += hs) g.fillText(`${h} h`, label + ((h * 3600) / win) * cw, shown.length * rowH + 10);
+  for (let h = 0; h * 3600 <= end + 1e-6; h += hs) g.fillText(`${h} h`, label + ((h * 3600) / bin) * cw, shown.length * rowH + 10);
   const tip = div("hist-tip");
   tip.hidden = true;
   const at = (px, py) => {
@@ -604,7 +637,7 @@ function recipeHeat(doc, win, W, all) {
   };
   const show = (i, b, px, py) => {
     const r = shown[i].r, p = cells[i][b];
-    const a = b * win, z = Math.min(end, (b + 1) * win);
+    const a = b * bin, z = Math.min(end, (b + 1) * bin);
     tip.textContent = "";
     const v = document.createElement("strong");
     v.textContent = `${p.toFixed(0)}% of plan`;

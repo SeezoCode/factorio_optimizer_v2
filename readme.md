@@ -209,6 +209,9 @@ Run a job:
 target/release/fo run tests/jobs/t3.json
 ```
 
+[jobs/](jobs/README.md) has quick jobs that each test the whole chain (`jobs/smoke_red_science.json` takes about a
+minute), handy builds, and bigger runs for Krastorio 2, Pyanodon and Space Age.
+
 A run is a folder, `runs/<job> <time>/` (`--runs <dir>`, `--name <name>`), and a sequence of phases. Each phase
 reads what the earlier ones wrote, can be started, stopped and run again on its own, and records the hashes of what
 it read, so a phase whose inputs changed since shows as stale:
@@ -300,9 +303,12 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
 - **Verdicts**: the flow model's and the game's, each port's packs against its plan, packs by hour, the recipes
   short; each help level's blueprints to copy.
 - **History** (with `checks.history_s`, or "history every" when starting `sim` or `check`): the flow model's or the
-  game's run over game time. Each output's rate (items/min over the last 10 min, 30 min or hour) against its plan,
-  with the warm-up marked; and every recipe's crafts as a share of its plan, by window, as a heat map (red below plan,
-  grey at it, blue above; the 30 lowest over the measured part first, or all), with the numbers as a table.
+  game's run over game time. Each output's rate against its plan, over a window of game time before each moment
+  (1 min to 6 h, or any number of minutes typed under "other…"; never shorter than the samples are apart), with the
+  warm-up marked; and every recipe's crafts as a share of its plan, by window, as a heat map (red below plan, grey at
+  it, blue above; the 30 lowest over the measured part first, or all), with the numbers as a table. The heat map's
+  columns cover whole sample spacings, one a pixel at most, so a short window over a long run gets wider columns
+  (the chart says so). Record finer history (a smaller `history_s`) to look at shorter windows.
 - **New run**: the repository's job files (`jobs/`, `docs/examples/`, `docs/community_benchmark/jobs/`), or a new job
   ("New job"), edited and checked in place; create the run, or create and start it. A form next to the JSON sets the
   main settings (game data, machines, targets, inputs and outputs with their edges, belts and inserters, search time
@@ -1175,7 +1181,8 @@ take hours and are left out unless asked for (`cargo test --release -p fo-core -
 `FO_PLAN_FILTER=<text>` for the cases whose file name contains it). Most golden tests take such a filter
 (`FO_TRIAL_FILTER`, `FO_VALIDATE_FILTER`, `FO_POWER_FILTER`, ...). Three of them (config_parity, blueprint_parity,
 split_parity) and the Pyanodon plans also read job files and layouts of the campaign's own solves/ folder, which is
-not in the repository: in a checkout without it they fail on the first missing file.
+not in the repository: in a checkout without it they fail on the first missing file. Job files taken out of `jobs/`
+stay, as they were, under `tests/golden/jobs_retired/` for the tests that read them.
 
 The diagnostics are commands of their own (`fo help <command>`):
 
