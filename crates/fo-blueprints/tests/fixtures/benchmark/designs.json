@@ -1,0 +1,20 @@
+[
+ {
+  "id": "gears",
+  "key": "-FixtureBook01",
+  "pick": "0",
+  "title": "Gears 1.5/s",
+  "book": "Fixture science book",
+  "url": "https://www.factorio.school/view/-FixtureBook01",
+  "job": "jobs/gears.json"
+ },
+ {
+  "id": "circ",
+  "key": "-FixtureBook01",
+  "pick": "1",
+  "title": "Circuits",
+  "book": "Fixture science book",
+  "url": "https://www.factorio.school/view/-FixtureBook01",
+  "job": "jobs/circuits.json"
+ }
+]

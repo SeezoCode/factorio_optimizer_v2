@@ -12,6 +12,8 @@ path = "src/main.rs"
 [dependencies]
 fo-core = { path = "../fo-core" }
 fo-run = { path = "../fo-run" }
+fo-blueprints = { path = "../fo-blueprints" }
+fo-check = { path = "../fo-check" }
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

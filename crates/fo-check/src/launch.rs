@@ -10,7 +10,7 @@
 
 use crate::inputs::{CheckInputs, GameEnv};
 use crate::judge::{judge, JudgeOptions, Verdict};
-use crate::mods::{mods_for, prepare, ModSelection};
+use crate::mods::{mods_for, prepare, ModSelection, WorkDirs};
 use crate::options::Options;
 use crate::params::{build_params, Prepared};
 use crate::py::{dumps, dumps_indent, fixed, repr_value, str_opt, str_value, thousands, truthy, PyNum};
@@ -97,7 +97,7 @@ fn log_from(log: &Path, off: u64) -> String {
 }
 
 /// A random string of [n] ASCII letters (the RCON password; the folder name).
-fn letters(n: usize) -> String {
+pub(crate) fn letters(n: usize) -> String {
     const ABC: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let state = RandomState::new();
     (0..n)
@@ -131,20 +131,22 @@ fn num(v: Option<&Value>) -> f64 {
     v.map_or(0.0, |x| PyNum::of(x).f())
 }
 
-/// A running game: the server process, its log, its user folder, the RCON connection.
-struct Game {
+/// A running game: the server process, its log, its user folder, the RCON connection, and where RCON listens.
+pub(crate) struct Game {
     child: Child,
-    log: PathBuf,
-    user: PathBuf,
+    pub(crate) log: PathBuf,
+    pub(crate) user: PathBuf,
     rcon: Option<Rcon>,
+    port: u16,
+    password: String,
 }
 
 impl Game {
-    fn exited(&mut self) -> bool {
+    pub(crate) fn exited(&mut self) -> bool {
         !matches!(self.child.try_wait(), Ok(None))
     }
 
-    fn rcon(&mut self) -> Result<&mut Rcon> {
+    pub(crate) fn rcon(&mut self) -> Result<&mut Rcon> {
         self.rcon.as_mut().ok_or_else(|| anyhow!("no RCON connection"))
     }
 
@@ -161,7 +163,7 @@ impl Game {
     }
 
     /// /quit, then SIGTERM after 20 s, then kill after 20 s more.
-    fn shut_down(&mut self) {
+    pub(crate) fn shut_down(&mut self) {
         if let Some(mut r) = self.rcon.take() {
             let _ = r.command("/quit");
         }
@@ -179,6 +181,81 @@ impl Game {
     fn json(&mut self, text: &str) -> Result<Value> {
         self.rcon()?.json(text)
     }
+
+    /// Waits until the server's RCON answers (the server says "RCON interface" in its log first): true when connected,
+    /// false when [stopped] said to stop first. Fails when the server ends, the password is refused or [deadline]
+    /// passes.
+    pub(crate) fn connect(&mut self, deadline: Instant, stopped: &dyn Fn() -> bool) -> Result<bool> {
+        while self.rcon.is_none() {
+            if stopped() {
+                return Ok(false);
+            }
+            if self.exited() || Instant::now() > deadline {
+                bail!("the server did not start (log in {}):\n{}", self.log.display(), log_tail(&self.log, 3000));
+            }
+            if log_tail(&self.log, 10_000_000).contains("RCON interface") {
+                match Rcon::connect(self.port, &self.password, Duration::from_secs(120)) {
+                    Ok(r) => self.rcon = Some(r),
+                    Err(ConnectError::Auth) => bail!("RCON authentication failed"),
+                    Err(ConnectError::Io(_)) => std::thread::sleep(Duration::from_secs(1)),
+                }
+            } else {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// The game's command line: the binary with its config and mod folder ([dirs]), then [extra].
+pub(crate) fn game_command(dirs: &WorkDirs, extra: &[String]) -> Command {
+    let mut c = Command::new(&dirs.base[0]);
+    c.args(&dirs.base[1..]).args(extra);
+    c
+}
+
+/// `--create`: a new map at [save] with the mods of [dirs].
+pub(crate) fn create_save(dirs: &WorkDirs, save: &Path) -> Result<()> {
+    let created = game_command(dirs, &["--create".into(), save.display().to_string()])
+        .stdin(Stdio::null())
+        .output()
+        .with_context(|| format!("starting {}", dirs.base[0]))?;
+    if !created.status.success() || !save.exists() {
+        let out = String::from_utf8_lossy(&created.stdout);
+        let count = out.chars().count();
+        bail!("creating the game failed:\n{}", out.chars().skip(count.saturating_sub(3000)).collect::<String>());
+    }
+    Ok(())
+}
+
+/// A headless server on [save] (Steam's app id set, so it does not ask Steam), its output in [log], RCON on a free
+/// port of 127.0.0.1 with a random password. Not connected yet: [Game::connect].
+pub(crate) fn start_server(dirs: &WorkDirs, save: &Path, log: &Path) -> Result<Game> {
+    let (port, password) = (free_tcp_port()?, letters(20));
+    let lf = std::fs::File::create(log)?;
+    let child = game_command(
+        dirs,
+        &[
+            "--start-server".into(),
+            save.display().to_string(),
+            "--server-settings".into(),
+            dirs.settings.display().to_string(),
+            "--port".into(),
+            free_udp_port()?.to_string(),
+            "--rcon-bind".into(),
+            format!("127.0.0.1:{port}"),
+            "--rcon-password".into(),
+            password.clone(),
+        ],
+    )
+    .env("SteamAppId", "427520")
+    .env("SteamGameId", "427520")
+    .stdin(Stdio::null())
+    .stdout(lf.try_clone()?)
+    .stderr(lf)
+    .spawn()
+    .with_context(|| format!("starting {}", dirs.base[0]))?;
+    Ok(Game { child, log: log.to_path_buf(), user: dirs.user.clone(), rcon: None, port, password })
 }
 
 /// verify.py save_checkpoint: saves the running game (/server-save) and copies it to [ck_dir], with the state the
@@ -265,50 +342,16 @@ fn run_in(
     if o.resume && !resume {
         ctl.say("resume: no checkpoint found, starting afresh");
     }
-    let base = |extra: &[String]| -> Command {
-        let mut c = Command::new(&dirs.base[0]);
-        c.args(&dirs.base[1..]).args(extra);
-        c
-    };
     if resume {
         std::fs::copy(ck_dir.as_ref().expect("resume needs a checkpoint folder").join("verify.zip"), &save)?;
     } else {
-        let created = base(&["--create".into(), save.display().to_string()])
-            .stdin(Stdio::null())
-            .output()
-            .with_context(|| format!("starting {}", dirs.base[0]))?;
-        if !created.status.success() || !save.exists() {
-            let out = String::from_utf8_lossy(&created.stdout);
-            let count = out.chars().count();
-            bail!("creating the game failed:\n{}", out.chars().skip(count.saturating_sub(3000)).collect::<String>());
-        }
+        create_save(&dirs, &save)?;
         if let Some(d) = ck_dir.as_ref().filter(|d| d.exists()) {
             let _ = std::fs::remove_dir_all(d); // an old run's checkpoint
         }
     }
-    let (port, password) = (free_tcp_port()?, letters(20));
-    let lf = std::fs::File::create(&log)?;
-    let child = base(&[
-        "--start-server".into(),
-        save.display().to_string(),
-        "--server-settings".into(),
-        dirs.settings.display().to_string(),
-        "--port".into(),
-        free_udp_port()?.to_string(),
-        "--rcon-bind".into(),
-        format!("127.0.0.1:{port}"),
-        "--rcon-password".into(),
-        password.clone(),
-    ])
-    .env("SteamAppId", "427520")
-    .env("SteamGameId", "427520")
-    .stdin(Stdio::null())
-    .stdout(lf.try_clone()?)
-    .stderr(lf)
-    .spawn()
-    .with_context(|| format!("starting {}", dirs.base[0]))?;
-    let mut game = Game { child, log: log.clone(), user: dirs.user.clone(), rcon: None };
-    let r = drive(&mut game, o, bp, params, sel, resume, ck_dir.as_deref(), port, &password, ctl);
+    let mut game = start_server(&dirs, &save, &log)?;
+    let r = drive(&mut game, o, bp, params, sel, resume, ck_dir.as_deref(), ctl);
     game.shut_down();
     r
 }
@@ -322,28 +365,12 @@ fn drive(
     sel: &ModSelection,
     resume: bool,
     ck_dir: Option<&Path>,
-    port: u16,
-    password: &str,
     ctl: &Control,
 ) -> Result<GameEnd> {
     let log = game.log.clone();
     let deadline = Instant::now() + Duration::from_secs(o.timeout.max(0) as u64);
-    while game.rcon.is_none() {
-        if ctl.stopped() {
-            return Ok(GameEnd::Stopped);
-        }
-        if game.exited() || Instant::now() > deadline {
-            bail!("the server did not start (log in {}):\n{}", log.display(), log_tail(&log, 3000));
-        }
-        if log_tail(&log, 10_000_000).contains("RCON interface") {
-            match Rcon::connect(port, password, Duration::from_secs(120)) {
-                Ok(r) => game.rcon = Some(r),
-                Err(ConnectError::Auth) => bail!("RCON authentication failed"),
-                Err(ConnectError::Io(_)) => std::thread::sleep(Duration::from_secs(1)),
-            }
-        } else {
-            std::thread::sleep(Duration::from_secs(1));
-        }
+    if !game.connect(deadline, &|| ctl.stopped())? {
+        return Ok(GameEnd::Stopped);
     }
     let enabled = sel.enabled.join(", ");
     if resume {

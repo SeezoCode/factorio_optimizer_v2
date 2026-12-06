@@ -1,0 +1,16 @@
+[package]
+name = "fo-blueprints"
+description = "Community blueprints next to the optimizer's: metrics and layout patterns, test copies for the in-game check, the benchmark table, and a polite cached client for factorio.school"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+fo-core = { path = "../fo-core" }
+fo-check = { path = "../fo-check" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+# factorio.school over HTTPS: rustls with the system's certificates (SSL_CERT_FILE too), a proxy from the environment.
+ureq = { version = "2.12", default-features = false, features = ["tls", "native-certs"] }

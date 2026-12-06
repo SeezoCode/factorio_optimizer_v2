@@ -177,7 +177,8 @@ pub fn mods_for(mods: &str, no_space_age: bool, job: Option<&Value>, env: &GameE
             }
         }
     }
-    let have = installed_mods(env)?;
+    // (The user's mods folder is read only when a mod is asked for: a base game export or check needs none.)
+    let have = if wanted.is_empty() { IndexMap::new() } else { installed_mods(env)? };
     let mut enabled: Vec<String> =
         if no_space_age { vec!["base".into()] } else { BUILT_IN.iter().map(|s| s.to_string()).collect() };
     let mut todo = wanted;
@@ -241,9 +242,36 @@ fn info_name_version(info: &Value) -> (String, String) {
     (s("name"), s("version"))
 }
 
+/// One of the repository's in-game mods to install beside the selected ones: its folder (relative to the repository)
+/// and the files left out of the copy (exact names, or "*.py" for a suffix).
+pub struct InGameMod<'a> {
+    pub dir: &'a str,
+    pub ignore: &'a [&'a str],
+}
+
 /// verify.py prepare: the mod folder (the enabled mods copied in, the verify mod, and the factory-flow mod or the
 /// flow-combinator mod when asked), mod-list.json, config.ini with a data folder of its own, server-settings.json.
 pub fn prepare(work: &Path, sel: &ModSelection, env: &GameEnv, flow_mod: bool, circuit: bool) -> Result<WorkDirs> {
+    let mut ours = vec![InGameMod { dir: "tools/factorio-verify", ignore: &["*.py", "__pycache__"] }];
+    if flow_mod {
+        ours.push(InGameMod { dir: "tools/factory-flow", ignore: &["*.py", "__pycache__", "*.md"] });
+    }
+    if circuit {
+        ours.push(InGameMod { dir: "tools/flow-combinator", ignore: &["*.py", "__pycache__", "*.md", "test"] });
+    }
+    prepare_with(work, sel, env, &ours, "factorio-optimizer verify")
+}
+
+/// The game's folders for a run of its own in [work]: the mod folder (the enabled mods of [sel] copied in, then the
+/// repository's mods [ours], each as name_version), mod-list.json, config.ini with a data folder of its own and
+/// server-settings.json for a server called [server_name]. (export.py and verify.py made the same folders.)
+pub fn prepare_with(
+    work: &Path,
+    sel: &ModSelection,
+    env: &GameEnv,
+    ours: &[InGameMod],
+    server_name: &str,
+) -> Result<WorkDirs> {
     let mods_dir = work.join("mods");
     std::fs::create_dir(&mods_dir)?;
     for m in &sel.enabled {
@@ -257,25 +285,15 @@ pub fn prepare(work: &Path, sel: &ModSelection, env: &GameEnv, flow_mod: bool, c
             }
         }
     }
-    let here = env.repo.join("tools/factorio-verify");
-    let (name, version) = info_name_version(&mod_info(&here)?);
-    copy_tree(&here, &mods_dir.join(format!("{name}_{version}")), &["*.py", "__pycache__"])?;
     let mut mod_list: Vec<Value> =
         BUILT_IN.iter().map(|m| json!({"name": m, "enabled": sel.enabled.iter().any(|e| e == m)})).collect();
     mod_list.extend(
         sel.enabled.iter().filter(|m| !BUILT_IN.contains(&m.as_str())).map(|m| json!({"name": m, "enabled": true})),
     );
-    mod_list.push(json!({"name": name, "enabled": true}));
-    if flow_mod {
-        let dir = env.repo.join("tools/factory-flow");
-        let (n, v) = info_name_version(&mod_info(&dir)?);
-        copy_tree(&dir, &mods_dir.join(format!("{n}_{v}")), &["*.py", "__pycache__", "*.md"])?;
-        mod_list.push(json!({"name": n, "enabled": true}));
-    }
-    if circuit {
-        let dir = env.repo.join("tools/flow-combinator");
-        let (n, v) = info_name_version(&mod_info(&dir)?);
-        copy_tree(&dir, &mods_dir.join(format!("{n}_{v}")), &["*.py", "__pycache__", "*.md", "test"])?;
+    for m in ours {
+        let dir = env.repo.join(m.dir);
+        let (n, v) = info_name_version(&mod_info(&dir).with_context(|| format!("the mod in {}", dir.display()))?);
+        copy_tree(&dir, &mods_dir.join(format!("{n}_{v}")), m.ignore)?;
         mod_list.push(json!({"name": n, "enabled": true}));
     }
     std::fs::write(mods_dir.join("mod-list.json"), dumps_indent(&json!({ "mods": mod_list }), 1))?;
@@ -284,7 +302,7 @@ pub fn prepare(work: &Path, sel: &ModSelection, env: &GameEnv, flow_mod: bool, c
     let ini = work.join("config.ini");
     std::fs::write(&ini, format!("[path]\nread-data=__PATH__system-read-data__\nwrite-data={}\n", user.display()))?;
     let settings = work.join("server-settings.json");
-    let s = json!({"name": "factorio-optimizer verify", "description": "", "visibility": {"public": false, "lan": false},
+    let s = json!({"name": server_name, "description": "", "visibility": {"public": false, "lan": false},
                    "require_user_verification": false, "auto_pause": false, "autosave_interval": 100000,
                    "autosave_slots": 1, "only_admins_can_pause_the_game": true});
     std::fs::write(&settings, crate::py::dumps(&s))?;

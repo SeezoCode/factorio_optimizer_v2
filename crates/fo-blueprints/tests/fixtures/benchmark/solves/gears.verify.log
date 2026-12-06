@@ -1,0 +1,9 @@
+built 10 of 10 entities
+
+Outputs (per second):
+  iron-gear-wheel                    at (3,-2) east        1.5  planned      1.5   100.0%
+
+Inputs taken (per second):
+  iron-plate                         at (-1,4) west          3  planned        3   100.0%
+
+PASS

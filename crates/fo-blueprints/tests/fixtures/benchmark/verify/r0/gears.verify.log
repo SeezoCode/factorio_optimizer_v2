@@ -1,0 +1,11 @@
+built 11 of 11 entities
+
+Outputs (per second):
+  (output)                           at (4,-1.5) iron-gear-wheel 1.2, steam#165 2
+
+Inputs taken (per second):
+  (output)                           at (-1,4.5) iron-plate 2.4
+
+FAIL
+  - iron-gear-wheel: 1.2/s out, planned 1.5/s
+  - 1 machine finished nothing

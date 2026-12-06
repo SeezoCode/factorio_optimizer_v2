@@ -1,0 +1,31 @@
+{
+ "_metadata": {
+  "pagination": {
+   "pageNumber": 1,
+   "pageSize": 2,
+   "numberOfPages": 3,
+   "totalResults": 6
+  }
+ },
+ "_data": [
+  {
+   "key": "-FixtureBook01",
+   "title": "Fixture science book (hand-made for tests)",
+   "imgurImage": {
+    "imgurId": "none"
+   },
+   "voteSummary": {
+    "numberOfUpvotes": 12,
+    "numberOfDownvotes": 0
+   }
+  },
+  {
+   "key": "-FixtureOther02",
+   "title": "Another fixture",
+   "voteSummary": {
+    "numberOfUpvotes": 3,
+    "numberOfDownvotes": 1
+   }
+  }
+ ]
+}
