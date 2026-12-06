@@ -130,6 +130,7 @@ pub fn serve(
         .route("/api/jobs", get(api_jobs))
         .route("/api/job", get(api_job))
         .route("/api/validate", post(api_validate))
+        .route("/api/game", get(api_game))
         .route("/api/icon/:name", get(api_icon))
         .route("/api/info", get(api_info))
         .route("/api/results", get(api_results))
@@ -558,6 +559,76 @@ async fn api_validate(body: String) -> Json<Value> {
         Ok(_) => Json(json!({ "ok": true })),
         Err(e) => Json(json!({ "ok": false, "error": format!("{e:#}") })),
     }
+}
+
+/// What the job form offers: the game data files (data/*.json exports, as a job names them; the base game's is built
+/// in), and of one of them (`?data=`, by default recipes.json) its items and fluids, belt tiers, crafting machines, inserters, modules, beacons and poles. Loaded
+/// once per file (Pyanodon's takes a few seconds), off the async threads.
+async fn api_game(Query(q): Query<HashMap<String, String>>) -> ApiResult<Json<Value>> {
+    let name = q.get("data").filter(|d| !d.is_empty()).cloned().unwrap_or_else(|| "recipes.json".into());
+    if name.contains("..") || name.starts_with('/') {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("bad data file {name:?}")));
+    }
+    let v = tokio::task::spawn_blocking(move || -> Result<Value> {
+        let files: Vec<String> = std::fs::read_dir("data")
+            .map(|es| {
+                let mut fs: Vec<String> = es
+                    .flatten()
+                    .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+                    .filter(|e| {
+                        // A game export starts with its version; jobs and tunings do not.
+                        let mut head = [0u8; 256];
+                        std::fs::File::open(e.path())
+                            .and_then(|mut f| std::io::Read::read(&mut f, &mut head))
+                            .is_ok_and(|n| String::from_utf8_lossy(&head[..n]).contains("\"game_version\""))
+                    })
+                    .map(|e| format!("data/{}", e.file_name().to_string_lossy()))
+                    // (The base game's is built in, as the default.)
+                    .filter(|f| f != "data/recipes.json")
+                    .collect();
+                fs.sort();
+                fs
+            })
+            .unwrap_or_default();
+        let data = fo_core::data::load_root_data(&name)?;
+        let tables = fo_core::data::game_constants::GameTables::from_data(&data);
+        let mut items: Vec<&str> = data.items.keys().map(|s| s.as_str()).collect();
+        items.sort_unstable();
+        let mut fluids: Vec<&str> = data.fluids.keys().map(|s| s.as_str()).collect();
+        fluids.sort_unstable();
+        let kind = |t: &str| -> Vec<&str> {
+            let mut v: Vec<&str> =
+                data.entities.values().filter(|e| e.type_() == t).map(|e| e.name()).collect();
+            v.sort_unstable();
+            v
+        };
+        let mut machines: Vec<&str> = data
+            .entities
+            .values()
+            .filter(|e| matches!(e.type_(), "assembling-machine" | "furnace" | "rocket-silo"))
+            .map(|e| e.name())
+            .collect();
+        machines.sort_unstable();
+        let mut modules: Vec<&str> =
+            data.items.values().filter(|i| i.type_ == "module").map(|i| i.name.as_str()).collect();
+        modules.sort_unstable();
+        let lg = data.logistics.as_ref();
+        Ok(json!({
+            "data": name,
+            "files": files,
+            "items": items,
+            "fluids": fluids,
+            "belt_tiers": tables.belt_tiers.keys().collect::<Vec<_>>(),
+            "machines": machines,
+            "beacons": kind("beacon"),
+            "modules": modules,
+            "inserters": lg.and_then(|l| l.inserters.as_ref()).map_or(vec![], |v| v.iter().map(|i| i.name.as_str()).collect()),
+            "poles": lg.and_then(|l| l.poles.as_ref()).map_or(vec![], |v| v.iter().map(|i| i.name.as_str()).collect()),
+        }))
+    })
+    .await
+    .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+    Ok(Json(v))
 }
 
 /// What the page needs to know of the server: whether it has the game's icons, where the runs are, the core budget.

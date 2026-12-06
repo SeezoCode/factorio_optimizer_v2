@@ -31,7 +31,7 @@ function showTab(name) {
   $$(".tab").forEach((s) => s.classList.toggle("active", s.id === "tab-" + name));
   if (name === "queue") loadQueue();
   if (name === "results") loadResults();
-  if (name === "new") loadJobs();
+  if (name === "new") { loadJobs(); loadGame((jobObj() || {}).data); }
   if (name === "runs") { resizeCanvas(); requestDraw(); }
 }
 $$("nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -1423,6 +1423,9 @@ $("#jobList").addEventListener("click", async (ev) => {
   try {
     const j = await api(`/api/job?path=${enc(li.dataset.job)}`);
     $("#jobText").value = j.text;
+    const o = jobObj();
+    loadGame(o && o.data);
+    fillForm();
     jobStem = li.dataset.job.split("/").pop().replace(/\.json$/, "");
     $("#newName").placeholder = `${jobStem} (and the time)`;
     checkJob();
@@ -1456,6 +1459,258 @@ function stamp() {
 }
 $("#createRun").addEventListener("click", () => createRun(false));
 $("#createStart").addEventListener("click", () => createRun(true));
+
+// --- job form ------------------------------------------------------------------------------------------------------
+// The main settings of the job in the JSON next to it, both ways: a change in the form rewrites the JSON (settings the
+// form has no field for stay as they are; a field left empty takes the default), a change in the JSON fills the form.
+// Names come from the game data the job names (/api/game).
+
+const JOB_EDGES = ["north", "east", "south", "west"];
+// A field: [label, path, kind, extra]. Kinds: text, num, int, check, select (options: list or a key of the game
+// lists), list (comma-separated names, datalist for one).
+const JOB_FORM = [
+  { title: "Game", fields: [
+    ["game data", "data", "select", { options: "files", none: "recipes.json (base game, Space Age)" }],
+    ["machine", "machine", "text", { list: "machines", placeholder: "assembling-machine-2", tip: "the machine for crafting recipes when [machines] is not given" }],
+    ["machines", "machines", "list", { list: "machines", placeholder: "the machine above (\"auto\": fastest per category)", tip: "allowed machines, comma-separated" }],
+    ["quality", "quality", "text", { placeholder: "normal" }],
+    ["fuel", "fuel", "text", { list: "items", placeholder: "coal" }],
+  ] },
+  { title: "Targets", table: "targets", cols: [["item", "name", "text", { list: "items" }], ["per second", "amount", "num", { step: "any" }]], add: { name: "", amount: 1 } },
+  { title: "Inputs", table: "sources", note: "what comes in, and on which edge (raw resources the plan needs and no input names enter anywhere)", cols: [["item", "name", "text", { list: "items" }], ["edge", "edge", "select", { options: JOB_EDGES, none: "any" }]], add: { name: "", edge: "west" } },
+  { title: "Outputs", table: "outputs", note: "where products leave (none listed: any edge)", cols: [["item", "name", "text", { list: "items" }], ["edge", "edge", "select", { options: JOB_EDGES, none: "any" }]], add: { name: "", edge: "east" } },
+  { title: "Belts and inserters", fields: [
+    ["belt tier", "belt_tier", "select", { options: "belt_tiers", none: "fast" }],
+    ["belt stack size", "belt_stack_size", "int", { placeholder: "1", tip: "Space Age belt stacking" }],
+    ["lane sharing", "lane_sharing", "check"],
+    ["inserters", "inserters.allowed", "list", { list: "inserters", placeholder: "the default set", tip: "allowed inserters, comma-separated" }],
+  ] },
+  { title: "Search", fields: [
+    ["time budget (s)", "search.time_budget_s", "num", { placeholder: "default", tip: "a factory of blocks gives its blocks blocks.block_time_share of it" }],
+    ["threads", "search.threads", "int", { placeholder: "default" }],
+    ["seeds per size", "search.seeds_per_size", "int", { placeholder: "default" }],
+    ["seed", "search.seed", "int", { placeholder: "default" }],
+    ["box aspect (w/h)", "box.aspect", "num", { placeholder: "1" }],
+    ["largest box size", "box.max_size", "int", { placeholder: "no limit" }],
+  ] },
+  { title: "Factory of blocks", toggle: "blocks", on: { max_machines: 16 }, note: "a job with more machines than this is split into blocks, searched one by one and stitched", fields: [
+    ["max machines a block", "blocks.max_machines", "int"],
+    ["size by", "blocks.size_by", "select", { options: ["weight", "machines"], none: "weight" }],
+    ["block time share", "blocks.block_time_share", "num", { placeholder: "default", tip: "the share of search.time_budget_s the block search gets" }],
+    ["local sinks below (/s)", "blocks.local_sinks", "num", { placeholder: "off", tip: "by-products made slower than this end in a chest in their block" }],
+    ["robot links below (/s)", "blocks.bot_links", "num", { placeholder: "off", tip: "links between blocks this slow go by robots" }],
+    ["templates", "templates", "check", { def: true, tip: "ready-made layouts for simple blocks (machine columns)" }],
+    ["repack", "blocks.repack", "check"],
+    ["merge", "blocks.merge", "check"],
+  ] },
+  { title: "Sushi loop", toggle: "sushi", on: { max_rate: 0.01 }, note: "items made and used inside, slower than this, share one belt loop", fields: [
+    ["max rate (/s)", "sushi.max_rate", "num", { step: "any" }],
+  ] },
+  { title: "Power, fluids, products", fields: [
+    ["power", "power.mode", "select", { options: ["set-cover", "lattice", "none"], none: "set-cover" }],
+    ["pole", "power.pole", "select", { options: "poles", none: "default" }],
+    ["fluids", "fluids.mode", "select", { options: ["pipes", "infinity-pipe", "manual"], none: "pipes" }],
+    ["products leave by", "sinks.mode", "select", { options: ["port", "chest"], none: "port" }],
+  ] },
+  { title: "Beacons and modules", toggle: "beacons", on: { mode: "lattice", beacon: "beacon", modules: ["speed-module-3", "speed-module-3"], per_machine: 2 }, fields: [
+    ["placed", "beacons.mode", "select", { options: ["lattice", "set-cover"] }],
+    ["beacon", "beacons.beacon", "select", { options: "beacons" }],
+    ["beacon modules", "beacons.modules", "list", { list: "modules" }],
+    ["beacons a machine", "beacons.per_machine", "int"],
+    ["machine modules", "beacons.machine_modules", "list", { list: "modules", placeholder: "none" }],
+  ] },
+];
+
+const G = { data: null, lists: { files: [], items: [], belt_tiers: [], machines: [], inserters: [], modules: [], beacons: [], poles: [] } };
+async function loadGame(data) {
+  const want = data || "recipes.json";
+  if (G.data === want) return;
+  G.data = want;
+  try {
+    G.lists = await api(`/api/game?data=${enc(want)}`);
+    G.lists.items = [...G.lists.items, ...G.lists.fluids];
+  } catch (e) {
+    msg($("#jobMsg"), `game data ${want}: ${e.message}`, "bad");
+    return;
+  }
+  for (const k of ["items", "machines", "inserters", "modules", "beacons", "poles"])
+    $(`#dl-${k}`).innerHTML = G.lists[k].map((n) => `<option value="${esc(n)}">`).join("");
+  // Selects whose options come from the game data.
+  $$("#jobForm select[data-opts]").forEach((s) => fillSelect(s));
+  fillForm();
+}
+
+const getPath = (o, p) => p.split(".").reduce((v, k) => (v == null ? undefined : v[k]), o);
+function setPath(o, p, v) {
+  const ks = p.split(".");
+  let c = o;
+  for (const k of ks.slice(0, -1)) {
+    if (c[k] == null || typeof c[k] !== "object") c[k] = {};
+    c = c[k];
+  }
+  const last = ks[ks.length - 1];
+  if (v === undefined) delete c[last];
+  else c[last] = v;
+  // A section left empty goes (so its defaults apply).
+  if (v === undefined && ks.length > 1) {
+    const parent = getPath(o, ks.slice(0, -1).join("."));
+    if (parent && typeof parent === "object" && !Array.isArray(parent) && !Object.keys(parent).length) setPath(o, ks.slice(0, -1).join("."), undefined);
+  }
+}
+
+function fieldHtml([label, path, kind, x = {}]) {
+  const tip = x.tip ? ` title="${esc(x.tip)}"` : "";
+  const ph = x.placeholder ? ` placeholder="${esc(x.placeholder)}"` : "";
+  const list = x.list ? ` list="dl-${x.list}"` : "";
+  let input;
+  if (kind === "check") input = `<input type="checkbox" data-path="${path}" data-kind="check"${x.def ? ' data-def="1"' : ""}>`;
+  else if (kind === "select") input = `<select data-path="${path}" data-kind="select" data-opts="${esc(JSON.stringify(x.options))}" data-none="${esc(x.none || "")}"></select>`;
+  else input = `<input data-path="${path}" data-kind="${kind}"${kind === "num" || kind === "int" ? ` type="number" step="${x.step || (kind === "int" ? 1 : "any")}"` : ""}${ph}${list} spellcheck="false">`;
+  return `<label class="f"${tip}><span>${esc(label)}</span>${input}</label>`;
+}
+function fillSelect(s) {
+  const o = JSON.parse(s.dataset.opts);
+  const opts = Array.isArray(o) ? o : G.lists[o] || [];
+  const cur = s.value;
+  s.innerHTML = (s.dataset.none ? `<option value="">${esc(s.dataset.none)}</option>` : "") + opts.map((n) => `<option>${esc(n)}</option>`).join("");
+  if (cur && !opts.includes(cur)) s.insertAdjacentHTML("beforeend", `<option>${esc(cur)}</option>`);
+  s.value = cur;
+}
+function buildForm() {
+  $("#jobForm").innerHTML = JOB_FORM.map((sec, i) => {
+    const head = sec.toggle
+      ? `<legend><label><input type="checkbox" data-toggle="${sec.toggle}" data-sec="${i}"> ${esc(sec.title)}</label></legend>`
+      : `<legend>${esc(sec.title)}</legend>`;
+    const note = sec.note ? `<div class="note">${esc(sec.note)}</div>` : "";
+    const body = sec.table
+      ? `<table data-table="${sec.table}" data-sec="${i}"><tbody></tbody></table><button type="button" class="add" data-add="${i}">+ add</button>`
+      : sec.fields.map(fieldHtml).join("");
+    return `<fieldset data-sec="${i}">${head}${note}${body}</fieldset>`;
+  }).join("");
+  $$("#jobForm select[data-opts]").forEach((s) => fillSelect(s));
+}
+
+// The job as the JSON holds it (null when it does not parse); its indent kept when written back.
+function jobObj() {
+  const t = $("#jobText").value.trim();
+  if (!t) return {};
+  try { const v = JSON.parse(t); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; }
+}
+function writeJob(o) {
+  const m = $("#jobText").value.match(/\n( +)"/);
+  $("#jobText").value = JSON.stringify(o, null, m ? m[1].length : 2) + "\n";
+}
+
+function fillForm() {
+  const o = jobObj();
+  const form = $("#jobForm");
+  form.classList.toggle("stale", o === null);
+  if (o === null) return; // (The JSON has an error: the form waits for it to parse.)
+  for (const el of $$("[data-path]", form)) {
+    if (el.closest("table")) continue;
+    const v = getPath(o, el.dataset.path);
+    if (el.dataset.kind === "check") el.checked = v === undefined ? !!el.dataset.def : !!v;
+    else if (el.dataset.kind === "list") el.value = Array.isArray(v) ? v.join(", ") : v ?? "";
+    else if (el.tagName === "SELECT") {
+      if (v != null && ![...el.options].some((op) => op.value === String(v))) el.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`);
+      el.value = v ?? "";
+    } else el.value = v ?? "";
+  }
+  JOB_FORM.forEach((sec, i) => {
+    const fs = $(`fieldset[data-sec="${i}"]`, form);
+    if (sec.toggle) {
+      const on = o[sec.toggle] != null;
+      $(`[data-toggle]`, fs).checked = on;
+      for (const el of $$("[data-path]", fs)) el.disabled = !on;
+    }
+    if (sec.table) {
+      const rows = Array.isArray(o[sec.table]) ? o[sec.table] : [];
+      $("tbody", fs).innerHTML = rows.map((r, k) => `<tr data-row="${k}">${sec.cols.map(([label, key, kind, x = {}]) => {
+        const v = r[key] ?? "";
+        if (kind === "select") {
+          const opts = (x.none ? [""] : []).concat(x.options);
+          return `<td><select data-col="${key}" title="${esc(label)}">${opts.map((n) => `<option value="${esc(n)}"${String(v) === n ? " selected" : ""}>${esc(n || x.none)}</option>`).join("")}</select></td>`;
+        }
+        return `<td><input data-col="${key}" data-kind="${kind}" title="${esc(label)}" placeholder="${esc(label)}" value="${esc(v)}"${x.list ? ` list="dl-${x.list}"` : ""}${kind === "num" ? ' type="number" step="any"' : ""} spellcheck="false"></td>`;
+      }).join("")}<td class="x"><button type="button" data-del="${k}" title="remove">×</button></td></tr>`).join("");
+    }
+  });
+}
+
+function readField(el) {
+  const v = el.value.trim();
+  switch (el.dataset.kind) {
+    case "check": return el.checked === !!el.dataset.def ? undefined : el.checked;
+    case "num": return v === "" ? undefined : Number(v);
+    case "int": return v === "" ? undefined : Math.round(Number(v));
+    case "list": { const xs = v.split(",").map((x) => x.trim()).filter(Boolean); return xs.length ? xs : undefined; }
+    default: return v === "" ? undefined : v;
+  }
+}
+// A form change into the JSON.
+function formChanged(ev) {
+  const el = ev.target;
+  const o = jobObj();
+  if (o === null) { msg($("#jobMsg"), "the JSON has an error: fix it there first", "bad"); return; }
+  if (el.dataset.toggle) {
+    const sec = JOB_FORM[+el.dataset.sec];
+    setPath(o, sec.toggle, el.checked ? (o[sec.toggle] ?? structuredClone(sec.on)) : undefined);
+    writeJob(o);
+    fillForm();
+  } else if (el.dataset.col) {
+    const sec = JOB_FORM[+el.closest("table").dataset.sec];
+    const k = +el.closest("tr").dataset.row;
+    const rows = Array.isArray(o[sec.table]) ? o[sec.table] : (o[sec.table] = []);
+    const v = el.value.trim();
+    if (v === "") delete rows[k][el.dataset.col];
+    else rows[k][el.dataset.col] = el.dataset.kind === "num" ? Number(v) : v;
+    writeJob(o);
+  } else if (el.dataset.path) {
+    setPath(o, el.dataset.path, readField(el));
+    writeJob(o);
+    if (el.dataset.path === "data") loadGame(el.value);
+  }
+}
+$("#jobForm").addEventListener("input", (ev) => { if (ev.target.tagName !== "SELECT" && ev.target.type !== "checkbox") formChanged(ev); });
+$("#jobForm").addEventListener("change", (ev) => { if (ev.target.tagName === "SELECT" || ev.target.type === "checkbox") formChanged(ev); });
+$("#jobForm").addEventListener("click", (ev) => {
+  const add = ev.target.closest("[data-add]");
+  const del = ev.target.closest("[data-del]");
+  if (!add && !del) return;
+  const o = jobObj();
+  if (o === null) { msg($("#jobMsg"), "the JSON has an error: fix it there first", "bad"); return; }
+  const sec = JOB_FORM[+(add ? add.dataset.add : del.closest("table").dataset.sec)];
+  const rows = Array.isArray(o[sec.table]) ? o[sec.table] : (o[sec.table] = []);
+  if (add) rows.push(structuredClone(sec.add));
+  else rows.splice(+del.dataset.del, 1);
+  if (!rows.length && sec.table !== "targets") delete o[sec.table];
+  writeJob(o);
+  fillForm();
+  if (add) $(`fieldset[data-sec="${JOB_FORM.indexOf(sec)}"] tr:last-child input`)?.focus();
+});
+let jobTextTimer = null;
+$("#jobText").addEventListener("input", () => {
+  clearTimeout(jobTextTimer);
+  jobTextTimer = setTimeout(() => { const o = jobObj(); if (o) loadGame(o.data); fillForm(); }, 300);
+});
+$("#showForm").addEventListener("change", () => { $("#jobForm").hidden = !$("#showForm").checked; });
+$("#blankJob").addEventListener("click", () => {
+  $("#jobText").value = JSON.stringify({
+    targets: [{ name: "automation-science-pack", amount: 1 }],
+    sources: [{ name: "iron-plate", edge: "west" }, { name: "copper-plate", edge: "west" }],
+    outputs: [{ name: "automation-science-pack", edge: "east" }],
+    machine: "assembling-machine-2",
+    belt_tier: "fast",
+    search: { time_budget_s: 600 },
+  }, null, 2) + "\n";
+  jobStem = null;
+  $$("#jobList li").forEach((l) => l.classList.remove("sel"));
+  $("#newName").placeholder = "(job name and time)";
+  loadGame(null);
+  fillForm();
+  msg($("#jobMsg"), "a new job: set its targets and inputs", "ok");
+});
+buildForm();
 
 // --- queue ---------------------------------------------------------------------------------------------------------
 

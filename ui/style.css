@@ -106,7 +106,23 @@ canvas#view.drag { cursor: grabbing; }
 .log { margin: 0; padding: 6px 8px; height: 30vh; overflow: auto; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; color: #cfd2d6; }
 .log .p { color: var(--accent); }
 .new-run { flex: 1; display: flex; flex-direction: column; padding: 10px; gap: 8px; }
-.new-run textarea { flex: 1; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: none; }
+.new-run textarea { flex: 1; min-width: 0; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: none; }
+.job-edit { flex: 1; display: flex; gap: 10px; min-height: 0; }
+.job-form { width: 470px; flex: none; overflow: auto; padding-right: 4px; font-size: 12px; }
+.job-form fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 0 0 8px; padding: 4px 8px 8px; }
+.job-form legend { color: var(--text); padding: 0 4px; }
+.job-form legend label { color: var(--text); }
+.job-form .f { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px; align-items: center; margin: 4px 0; }
+.job-form .f > span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-form .f input:not([type=checkbox]), .job-form .f select { width: 100%; min-width: 0; }
+.job-form .f input[type=checkbox] { justify-self: start; margin: 0; }
+.job-form fieldset:disabled .f, .job-form fieldset:disabled table { opacity: .45; }
+.job-form table { width: 100%; border-collapse: collapse; }
+.job-form td { padding: 2px 2px; }
+.job-form td input, .job-form td select { width: 100%; min-width: 0; }
+.job-form td.x { width: 26px; }
+.job-form .add { margin-top: 4px; }
+.job-form .note { color: var(--muted); margin: 2px 0 4px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .queue { flex: 1; padding: 10px; overflow: auto; }
 .grid { border-collapse: collapse; width: 100%; font-size: 12px; }

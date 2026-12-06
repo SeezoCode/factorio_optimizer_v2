@@ -114,9 +114,16 @@
       <div class="row">
         <label>Run name <input id="newName" placeholder="(job name and time)" spellcheck="false" size="40"></label>
         <button id="checkJob">Check</button>
+        <button id="blankJob" title="Start from a small job of the base game">New job</button>
+        <label title="Edit the main settings in a form; the JSON next to it follows, and keeps every setting the form has no field for"><input id="showForm" type="checkbox" checked> form</label>
         <span id="jobMsg" class="msg"></span>
       </div>
-      <textarea id="jobText" spellcheck="false" placeholder='{"targets": [{"name": "automation-science-pack", "amount": 1}]}'></textarea>
+      <div class="job-edit">
+        <form id="jobForm" class="job-form" autocomplete="off" onsubmit="return false"></form>
+        <textarea id="jobText" spellcheck="false" placeholder='{"targets": [{"name": "automation-science-pack", "amount": 1}]}'></textarea>
+      </div>
+      <datalist id="dl-items"></datalist><datalist id="dl-machines"></datalist><datalist id="dl-inserters"></datalist>
+      <datalist id="dl-modules"></datalist><datalist id="dl-beacons"></datalist><datalist id="dl-poles"></datalist>
       <div class="row">
         <button id="createRun">Create the run</button>
         <button id="createStart" class="primary" title="Create it and queue its plan, then the search or the split and block search">Create and start</button>
