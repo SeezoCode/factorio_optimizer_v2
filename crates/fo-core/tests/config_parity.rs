@@ -7,10 +7,11 @@
 //! Jobs load game data (process-wide tables) in turn, so everything runs in one test, in the golden file's order.
 //!
 //! A job file changed on purpose since (the campaign jobs without `search.stop_after`, 2026-12-06) differs from its
-//! golden: tests/golden/blessed/config_parity.json holds such jobs as read now (common::Blessed).
+//! golden: tests/golden/blessed/config_parity.json holds such jobs as read now (common::Blessed). Jobs taken out of
+//! `jobs/` (2026-12-06) are read from their copies under tests/golden/jobs_retired/, at the same relative path.
 
 mod common;
-use common::{digest_of, golden, root, Blessed};
+use common::{digest_of, golden, job_file, root, Blessed};
 use fo_core::config::{RunConfiguration, Tuning};
 use fo_core::util::json::to_value;
 use fo_core::util::jsoncmp::diff;
@@ -74,7 +75,7 @@ fn jobs_and_tuning_read_as_in_kotlin() {
     for case in jobs {
         let file = case[0].as_str().unwrap();
         let exp = &case[1];
-        match (exp.get("ok"), RunConfiguration::load(file)) {
+        match (exp.get("ok"), RunConfiguration::load(&job_file(file).to_string_lossy())) {
             (Some(job), Ok(c)) => {
                 read += 1;
                 let mut differs = Vec::new();

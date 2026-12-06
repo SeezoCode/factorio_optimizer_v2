@@ -1,0 +1,12 @@
+{
+  "targets": [{ "name": "automation-science-pack", "amount": 1 }],
+  "machines": ["assembling-machine-2"],
+  "belt_tier": "basic",
+  "sources": [
+    { "name": "iron-plate", "edge": "west" },
+    { "name": "copper-plate", "edge": "west" }
+  ],
+  "outputs": [{ "name": "automation-science-pack", "edge": "east" }],
+  "search": { "time_budget_s": 60, "seeds_per_size": 3, "seed": 1 },
+  "checks": { "sim": true, "level": "L0", "history_s": 30 }
+}

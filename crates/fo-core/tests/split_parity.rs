@@ -132,7 +132,7 @@ fn check(c: &Value, cases: &mut IndexMap<String, Case>) -> Option<String> {
     let name = a["case"].as_str().unwrap().to_string();
     if fname == "case" {
         load_root_data(a["data"].as_str().unwrap()).expect("game data");
-        let text = std::fs::read_to_string(common::root().join(a["job"].as_str().unwrap())).expect("job file");
+        let text = std::fs::read_to_string(common::job_file(a["job"].as_str().unwrap())).expect("job file");
         let config = RunConfiguration::parse(&text).expect("job");
         let tuning = Tuning::defaults().with_overrides(config.tuning.as_ref()).expect("tuning");
         let input = match &a["plan"] {

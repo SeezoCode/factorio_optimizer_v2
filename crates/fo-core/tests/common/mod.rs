@@ -17,6 +17,18 @@ pub fn root() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("repository root")
 }
 
+/// A job file a golden names (relative to the repository): in place, or, once taken out of `jobs/` (2026-12-06), its
+/// copy as it was under tests/golden/jobs_retired/ at the same relative path.
+pub fn job_file(rel: &str) -> PathBuf {
+    let here = root().join(rel);
+    if here.exists() {
+        return here;
+    }
+    let retired = root().join("tests/golden/jobs_retired").join(rel);
+    assert!(retired.exists(), "{rel}: neither in place nor under tests/golden/jobs_retired");
+    retired
+}
+
 /// A gzipped JSON file from tests/golden.
 pub fn golden(name: &str) -> Value {
     let f = std::fs::File::open(root().join("tests/golden").join(name)).expect("golden file");

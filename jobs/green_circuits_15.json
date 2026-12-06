@@ -1,0 +1,12 @@
+{
+  "targets": [{ "name": "electronic-circuit", "amount": 15 }],
+  "machines": ["assembling-machine-2"],
+  "belt_tier": "fast",
+  "sources": [
+    { "name": "iron-plate", "edge": "west" },
+    { "name": "copper-plate", "edge": "west" }
+  ],
+  "outputs": [{ "name": "electronic-circuit", "edge": "east" }],
+  "search": { "time_budget_s": 300, "seeds_per_size": 3, "seed": 1 },
+  "checks": { "sim": true, "level": "L0" }
+}

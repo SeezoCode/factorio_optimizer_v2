@@ -1,0 +1,13 @@
+{
+  "targets": [{ "name": "plastic-bar", "amount": 4 }],
+  "machines": ["oil-refinery", "chemical-plant"],
+  "belt_tier": "fast",
+  "sources": [
+    { "name": "crude-oil", "edge": "west" },
+    { "name": "water", "edge": "west" },
+    { "name": "coal", "edge": "north" }
+  ],
+  "outputs": [{ "name": "plastic-bar", "edge": "east" }],
+  "search": { "time_budget_s": 300, "seeds_per_size": 3, "seed": 1 },
+  "checks": { "sim": true, "level": "L0" }
+}

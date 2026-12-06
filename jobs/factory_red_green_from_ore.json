@@ -1,0 +1,20 @@
+{
+  "targets": [
+    { "name": "automation-science-pack", "amount": 1 },
+    { "name": "logistic-science-pack", "amount": 1 }
+  ],
+  "machines": ["assembling-machine-2", "steel-furnace"],
+  "belt_tier": "fast",
+  "lane_sharing": true,
+  "sources": [
+    { "name": "iron-ore", "edge": "west" },
+    { "name": "copper-ore", "edge": "west" }
+  ],
+  "outputs": [
+    { "name": "automation-science-pack", "edge": "east" },
+    { "name": "logistic-science-pack", "edge": "east" }
+  ],
+  "blocks": { "max_machines": 12 },
+  "search": { "time_budget_s": 900, "seeds_per_size": 3, "seed": 1 },
+  "checks": { "sim": true, "level": "L0", "history_s": 60 }
+}

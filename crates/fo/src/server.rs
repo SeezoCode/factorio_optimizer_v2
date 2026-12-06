@@ -612,10 +612,11 @@ fn safe_repo_path(p: &str) -> ApiResult<PathBuf> {
     Ok(root.join(p))
 }
 
+/// The job files to start a run from: the handy ones (jobs/README.md), the Py campaign's, the examples, the community
+/// benchmark's. (The tests' jobs stay out of the list.)
 async fn api_jobs() -> Json<Value> {
     let mut out = vec![];
-    for d in ["jobs", "jobs/py_sciences", "docs/examples", "docs/community_benchmark/jobs", "tests/golden/jobs_stitch"]
-    {
+    for d in ["jobs", "jobs/py_sciences", "docs/examples", "docs/community_benchmark/jobs"] {
         let Ok(es) = std::fs::read_dir(d) else { continue };
         let mut fs: Vec<String> = es
             .flatten()
