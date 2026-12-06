@@ -1117,7 +1117,17 @@ sandbox's mod-list also names the recycler, off).
   same job with a 180 s limit here: no failures, the search runs its limit (212 s with the turns under way) and keeps
   finding smaller shapes, every block file written. Also: the UI's New run tab has a form for the job's main settings
   next to the JSON (readme "The browser UI"), with the names of the job's game data from `/api/game`.
-- 2026-12-06 19:30 UTC: checks after emit, with history. A job's `checks` section (`sim` on by default, `game`,
+- 2026-12-06 15:10 UTC: sushi gates on a long loop, and the sushi loop on Py science 1. A belt reading the entire
+  belt reads the whole loop, so a loop can have as many readers as its gates need, each on a network of its own. Py
+  science 1's block loop (59 belts, 43 underground pairs: mostly undergrounds between machines, which take no wire)
+  had its surface belts further apart than a wire reaches, so 11 of its 12 makers were left ungated and every layout
+  failed validation (DEADLOCK). `route::sushi_gates` now takes, round by round, the free loop belt nearest the first
+  ungated maker as a reader for every maker its wires reach. Py science 1 with `sushi.max_rate` 0.05 (12 items on its
+  block's loop) then laid out and passed the flow model at L0 (100%), but saved nothing: the same 59 x 59 block and
+  65 x 65 factory as without the loop, with 108 belts and 70 undergrounds against 79 and 36 (score 4336.8 against
+  4294.3). Its slow items' own belts were short; one loop past every maker and user is longer. The loop stays off by
+  default.
+- 2026-12-06 16:05 UTC: checks after emit, with history. A job's `checks` section (`sim` on by default, `game`,
   `level` L0 by default, `history_s`) has the queue add the flow model (sim) and the game check (check) after emit,
   in the UI and in `fo run`; the game check only where a game is installed (FACTORIO). With `history_s` (or the
   check option `--history-s`) the flow model samples its crafts and its targets' output every so many game seconds
@@ -1127,8 +1137,51 @@ sandbox's mod-list also names the recycler, off).
   panel draws the output per target over a sliding window against its plan, and each recipe's rate as a share of its
   plan over time (a diverging ramp), with a table view. Test: tests/sim_check_run.rs (L0 with --history-s 120: 34 to
   36 samples from 120 s, monotone outputs, every recipe with machines).
-- 2026-12-06 19:30 UTC: `search.stop_after`. A logistic science run on the Mac ended its block search 85 s into its
+- 2026-12-06 16:05 UTC: `search.stop_after`. A logistic science run on the Mac ended its block search 85 s into its
   1,620 s budget and did not improve: the campaign jobs had `"stop_after": 1`, which (since the blocks engine's
   `first_only`) ends the block search once every block has a first layout and `blocks.refine_s` (60 s) more passed.
   A phase started with a time limit or "until stopped" now ignores `stop_after` (the search phase too), and the
   campaign jobs (jobs/py_sciences, jobs/chem_margin*) no longer set it.
+- 2026-12-06 16:50 UTC: the plan phase runs on several threads. Each round of the planner's integer program is now
+  `planner.fixed_charge_searches` (default 4) SCIP searches, each with its own random seed
+  (`randomization/randomseedshift`), the cheapest kept (the lowest seed on a tie). The plan phase runs them on its
+  threads (`search.threads` or `--threads`, which the queue caps at the searches); the tools (fo diag and the rest)
+  one per core. Each search is limited by nodes alone, so the plan does not depend on how many run at once (test
+  plan::solver `searches_side_by_side_...`: a 24-item knapsack with 3 searches gives the same on 1 thread as on 3).
+  Py science 1: 4 searches planned 157.3 (27 machines) in 661 s on the shared 4-core container, 1 search 163.6 (29)
+  in 622 s; round 1 found 298.2 against 346.6. The Py science plans in docs/ were made with one search. The planner
+  reports its steps (`fo_core::plan::PlanStep`: the relaxed program's cost, which is the lower bound, every round,
+  every search's best and bound as SCIP finds them through an event handler, the plan chosen), which the plan phase
+  writes to `plan/trace.jsonl` with the seconds since it started and shows in the Live panel.
+- 2026-12-06 16:50 UTC: settings changed between phases. A phase's manifest now hashes only the job settings it
+  reads (`fo_run::rundir::job_inputs`): the plan the job without `search`, `blocks`, `checks`, `box` and the rules;
+  the split `blocks` without its effort and stitch settings, with `reserved`, `search.seed` and `box.aspect`; the
+  search `box` and the rules; blocks and reshape the rules; stitch and merge the rules and the stitch settings
+  (`EFFORT`, `RULES`, `STITCHING`). So changing what only later phases read leaves the earlier ones done. A manifest
+  hashed the old way (the whole sections) stays done and is rehashed the new way on the next edit. `RunDir::edit_job`
+  refuses a change to what a done, stopped or running phase read, names the settings and phases, and rewrites
+  `tuning.json` when the job's tuning changed; `RunDir::locks` says which phase read each setting. The UI's
+  **Settings…** edits the job with the job form, the locked fields marked (server: GET/POST
+  `/api/runs/<name>/settings`); **Queue the rest** queues the phases not done (`/api/runs/<name>/continue`); **Create
+  and plan** creates a run and queues only its plan. Tests: rundir `what_only_later_phases_read_can_change_after_the_plan`,
+  `the_split_locks_its_blocks_settings_but_effort_and_the_stitch`,
+  `a_manifest_hashed_the_old_way_stays_done_and_takes_the_new_way_on_an_edit`,
+  `the_job_as_the_browser_writes_it_back_is_the_same_job`. The settings are hashed in a canonical form (`canon`: keys
+  sorted, a whole number one way, no nulls): the form writes a job back with "1" for "1.0" and in its own key order,
+  and serde_json's `remove` (with `preserve_order`) moves the last key into the removed one's place, so a key the
+  plan leaves out (`checks`) changed the plan's hash by being there. Old manifests keep their exact hash
+  (`legacy_job_inputs`). In the page, **Settings…** shows only what can still change (the switch "only what can
+  change" shows the rest, locked); the form takes the panel's width in columns. Fixed on the way: the job form wrote
+  the block templates to a top-level `templates` (an unknown key) instead of `blocks.templates`; the flow model and
+  the game check showed "unavailable, not ported yet" until they had run once, with no way to start them from the
+  page (now ready once the emit's blueprint is there; the game check unavailable only where no game is found,
+  FACTORIO); tests/config_parity.rs blesses job files changed on purpose (common::Blessed: the campaign jobs without
+  `stop_after`), and declares `planner.fixed_charge_searches` as Rust-only.
+- 2026-12-06 16:50 UTC: phase details in the UI. Clicking a phase opens it in the main window above the layout: the
+  plan's steps over time against the lower bound, each search's best and bound, the rounds and the machines by recipe
+  (from `plan/trace.jsonl` and `plan/plan.json`); the split's blocks with their machines and the items between them;
+  the blocks as thumbnails (click for the full layout); the search's, stitch's, merge's and emit's layout with their
+  numbers; the sim's and check's verdicts in full, with each output against its plan. It follows the run while the
+  phase works. The file API takes `optional=true` (a file not there is null, not a 404: the history and verdicts ask
+  for files that only some runs have). Fixed on the way: the Verdicts panel's bars drew 4 pixels high, inside the Live
+  panel's progress bar style.

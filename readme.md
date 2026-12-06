@@ -279,6 +279,20 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
   extra flags) through the queue, and stopped. A running phase's live status streams in as it happens (a factory's
   block table, the search's boxes, the check's game hours and packs by hour), with its controls; commands typed
   there show whether they were received and applied, or refused and why. The log follows the run.
+- **Phase details**: click a phase to open it in the main window (it follows the run while it works).
+  - **Plan**: the planner's steps over time, each with its whole-machine cost (the plan's score), against the lower
+    bound (the relaxed program: no plan costs less); each search of the integer program with its best plan and its
+    own bound, so the gap between them shows what is left to find; the rounds with their recipes and machines; the
+    plan's machines by recipe.
+  - **Split**: the blocks the plan was cut into, each with its machines, and the items that link them.
+  - **Blocks** (and Reshape): every block's layout as a thumbnail with its size, machines and state; click one to see
+    it in full.
+  - **Search, Stitch, Merge, Emit**: the phase's layout in full (the whole stitch, with its blocks outlined), with
+    its numbers; **Sim** and **Check**: their verdicts and history.
+  - **Settings…** (next to the run's name): the job's settings that later phases still read, changed between phases
+    (see [Changing a run's settings](#changing-a-runs-settings)). It shows only what can still change; with "only
+    what can change" off, the rest is shown locked, with the phase that read it. **Queue the rest** queues the phases
+    not done yet, up to the block search (a factory of blocks) or the emit (one box).
 - **Layouts** of every phase drawn to scale (drag to pan, wheel to zoom, hover for details): belts as belts with
   their tier, curves, undergrounds and splitters, and optionally the planned items moving on both lanes at belt
   speed; machines with their recipe, ports with item and rate, a factory's blocks outlined, validation errors marked.
@@ -295,7 +309,8 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
   and threads, a factory of blocks, the sushi loop, the checks after emit, power, fluids, beacons and modules), with
   the names of the job's
   game data to pick from. The two follow each other: a form change rewrites the JSON (settings the form has no field
-  for stay; an emptied field goes, so its default applies), a JSON change fills the form.
+  for stay; an emptied field goes, so its default applies), a JSON change fills the form. **Create and plan** runs
+  only the plan, so the later phases' settings can be set from what it planned before they run.
 - **Queue**: what runs and waits, with its core budget and time limits (a phase over its limit is stopped, then
   killed).
 - **Results**: every layout's verdicts by help level, grouped by what the layouts make (`fo results` prints the same
@@ -304,6 +319,30 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
 The page only starts phases as separate processes and reads the run folders, so runs started from a terminal show up
 too. The queue is kept in `<runs>/queue.json`: a restarted server shows what ran and watches the phases still
 running.
+
+### Changing a run's settings
+
+A run's `job.json` can change after a phase as long as nothing a phase that ran read changes: the later phases read
+the new settings, and the phases that ran stay done. The page's **Settings…** does this (it locks what it cannot
+change, and says which phase read it); so does editing `job.json` by hand, where a phase whose settings changed shows
+stale. What each phase reads:
+
+| Phase | Reads |
+|-------|-------|
+| plan | the job without `search`, `blocks`, `checks`, `box` and the rules below |
+| split | `blocks` (but not its effort or stitch settings), `reserved`, `search.seed`, `box.aspect` |
+| search | `box`, the rules |
+| blocks, reshape | the rules |
+| stitch, merge | the rules, `blocks.stitch`, `compact`, `wire_blocks`, `repack`, `merge`, `merge_max_machines` |
+
+The rules are `engine`, `score`, `power`, `fluids`, `tricks`, `weave_tier`, `lane_sharing`, `test_mode`,
+`forbidden_tiles` and `forbidden_places`. The effort settings change how long and how hard a phase looks, not what
+it looks for, so they change any time (a running phase reads them when it starts): `search.time_budget_s`,
+`threads`, `seeds_per_size`, `verbose`, `stop_after`; `blocks.lanes`, `park_after`, `restitch_share`, `refine_s`,
+`compact_s`, `shape_variant_s`, `block_time_share`, `template_share`, `floorplan_tries`, `repack_share`,
+`merge_share`; and `checks`. To change a setting a phase that ran read, edit `job.json` by hand and run that phase
+again (`fo phase <run> <phase>`): it and the phases after it show stale until they run again. A new run is often
+simpler.
 
 ### Watching and steering a factory run
 
@@ -1067,8 +1106,9 @@ values it used as `tuning.json` in its run folder. The ones that matter most:
 | `planner.access_share` | 0.75 | Share of the tiles around a machine its inserters may take; a recipe that would need more gets extra machines (fast Space Age machines with productivity hit this). |
 | `planner.max_utilization` | 0.97 | The most of its full speed a machine is planned to run: machine counts round up past it, and block rebalancing stops there. A chain of machines planned at exactly 100% loses for good whatever one inserter swing costs (green science 1/s from plates made 0.92/s in game at 1; the 2/s six-science factory's rail and stick machines at 100% left production science 10% short). 1 plans the fewest machines. |
 | `planner.headroom_check` | false | The validator lets a machine making an intermediate fill a belt at no more than `max_utilization` of its speed, so a belt only producers flat out can fill is rejected (a gear belt fed by two assemblers flat out left automation science 7% short in game). Off by default: where a block sends one item out on several belts, its whole machines may not divide between them at that speed (19 advanced-circuit assemblers for 8.79/s and 4.76/s need 20), and such a block never gets a layout. Targets are exempt. |
-| `planner.fixed_charge_nodes` | 5000 | How hard the planner looks for the plan with the fewest whole machines when a job has over 1000 recipes to choose from (Pyanodon): SCIP's branch-and-bound nodes for each of its searches (`planner.fixed_charge_rounds`). A work limit, so a job plans the same however busy the machine is. More nodes find cheaper plans and take longer: Py science 1's first search on an Apple M5 took 39 s at 5000 nodes (cost 302) and 107 s at 20 000 (295); its whole plan at 5000, 29 machines, took under 10 minutes on a shared 4-core cloud machine. |
-| `planner.fixed_charge_rounds` | 3 | Searches of that program at most. Each after the first starts from the best plan so far, which bounds every recipe's machine count far more tightly, and adds recipes that could replace part of its chain (one sap extractor for Py science 1's four-recipe tree farm); a reformulation the solver cannot make by itself. The rounds stop early once one finds nothing cheaper. 1: one search. |
+| `planner.fixed_charge_nodes` | 5000 | How hard the planner looks for the plan with the fewest whole machines when a job has over 1000 recipes to choose from (Pyanodon): SCIP's branch-and-bound nodes for each of its searches (`planner.fixed_charge_searches` in each of `planner.fixed_charge_rounds`). A work limit, so a job plans the same however busy the machine is. More nodes find cheaper plans and take longer: Py science 1's first search on an Apple M5 took 39 s at 5000 nodes (cost 302) and 107 s at 20 000 (295); its whole plan at 5000 with one search, 29 machines, took about 10 minutes on a shared 4-core cloud machine. |
+| `planner.fixed_charge_rounds` | 3 | Rounds of that program at most. Each after the first starts from the best plan so far, which bounds every recipe's machine count far more tightly, and adds recipes that could replace part of its chain (one sap extractor for Py science 1's four-recipe tree farm); a reformulation the solver cannot make by itself. The rounds stop early once one finds nothing cheaper. 1: one search. |
+| `planner.fixed_charge_searches` | 4 | Searches of that program in each round, each with its own random seed; the cheapest plan is kept (the lowest seed on a tie). The plan phase runs as many side by side as it has threads (the job's `search.threads`, at most this many); each search is limited by nodes alone, so the plan is the same however many run at once. Different seeds find different plans: Py science 1 planned with 4 to 157.3 (27 machines) in 661 s on a shared 4-core cloud machine, against 163.6 (29 machines) in 622 s with 1. |
 | `route.weave_belt_share` | 0.98 | A chain may weave through the second underground tier while its flow fits this share of one of that tier's lanes. |
 | `planner.upstream_utilization` | 1 | A further factor per level up the production chain (0.98: targets at 0.97, plates at 0.88), so suppliers flat out more than cover consumers flat out. Being tried on the 2/s six-science factory, whose remaining shortfalls are suppliers at 100% while the same recipe stands idle in other blocks. |
 | `place.duos` | true | Cable into circuits by direct insertion: a consumer that needs one to two producers' output gets two of its own and sits between them (cable, circuit, cable). Electronic circuits 30/s: 47 x 46 instead of 53 x 52, 517 belt tiles instead of 919, 2 inserters per machine instead of 3.9. Changes nothing where no consumer needs it (science). |
