@@ -6,7 +6,12 @@
 //!  * params.self_exit_built (L1): an exit carrying an item its machine gives back works only while it holds two
 //!    crafts' worth;
 //!  * params.relief_exits (L1, L1c): an inserter, a chest and deciders at each machine with a product that could stop
-//!    it and another used product.
+//!    it and another used product;
+//!  * params.reserve_built (L1): gates past a loop's last user on each belt, which the check sets from the tenth
+//!    second of its run on (reserve.rs: here from the start, unless [super::Options::reserve_gates] is off).
+//!
+//! The check's helper poles (medium poles set toward the factory's poles where a port's belt reaches none) are set
+//! where find_non_colliding_position puts them (game.rs).
 //!
 //! Each part places its entities where the game does (ring searches around the machine, tried in the game's order,
 //! each trial taking a unit number), wires them as the game lets it (game.rs: wire reach, power) and walks the check's
@@ -15,6 +20,7 @@
 
 mod circuit;
 mod exits;
+mod reserve;
 
 use super::check::{Builder, CRAFTERS};
 use super::game::{LuaMap, LuaSet};
@@ -88,8 +94,14 @@ pub(super) struct Prod {
 /// The relief/pull/circuit build's state (the check's `rb` and its locals).
 pub(super) struct Rb {
     with_demand: bool,
+    /// Every pole, in the game's order (a search of the surface; helper poles join as they are set).
     poles: Vec<usize>,
+    /// The poles there were when the build began (the check's `poles`): a helper chain heads for the nearest.
+    first_poles: Vec<usize>,
+    /// Helper poles not yet joined to a pole of the factory (a chain still looking): no wire ends on them.
     loose: BTreeSet<usize>,
+    /// The helper poles set (rb.helper_poles).
+    helper_poles: usize,
     pool: Vec<Sig>,
     next_name: usize,
     used_by: LuaMap<String, LuaSet<u64>>,
@@ -150,13 +162,19 @@ impl Builder<'_> {
         self.s.ents[m.e].recipe.as_deref().or(m.plan_recipe.as_deref()).and_then(|r| self.data.recipes.get(r))
     }
 
-    /// A circuit wire between two connectors (LuaWireConnector::connect_to); false where it is there already.
+    /// A circuit wire between two connectors (LuaWireConnector::connect_to); false where it is there already. A belt's
+    /// connector, asked for with or_create, gives it a control behaviour (reading in pulses until set).
     pub fn connect(&mut self, a: usize, ca: &'static str, b: usize, cb: &'static str) -> bool {
         if self.s.ents[a].wires.iter().any(|w| w.0 == ca && w.1 == (b, cb)) {
             return false;
         }
         self.s.ents[a].wires.push((ca, (b, cb)));
         self.s.ents[b].wires.push((cb, (a, ca)));
+        for x in [a, b] {
+            if BELTS.contains(&self.kind(x)) {
+                self.control(x);
+            }
+        }
         true
     }
 
@@ -292,6 +310,9 @@ impl Builder<'_> {
         if self.param("relief_exits").is_some() {
             self.relief_exits()?;
         }
+        if self.opts.reserve_gates && self.param("reserve_built").is_some() {
+            self.reserve_gates();
+        }
         Ok(())
     }
 
@@ -301,7 +322,12 @@ impl Builder<'_> {
 
     /// The pole nearest [e] that its connector reaches (the check's to_pole), wired to [e]'s [conn] on the pole's
     /// [color] connector when [wire].
-    fn to_pole(&mut self, rb: &Rb, e: usize, conn: &'static str, color: &'static str, wire: bool) -> bool {
+    fn wire_to_pole(&mut self, rb: &Rb, e: usize, conn: &'static str, color: &'static str, wire: bool) -> bool {
+        // (The check asks for the connector with or_create: a belt has a control behaviour from then on, wired or
+        // not. Measured: a port's belt no pole or helper pole reached reads back with one, reading in pulses.)
+        if BELTS.contains(&self.kind(e)) {
+            self.control(e);
+        }
         let pe = self.s.ents[e].pos;
         let mut best: Option<(usize, f64)> = None;
         for &p in &rb.poles {
@@ -317,30 +343,75 @@ impl Builder<'_> {
                 best = Some((p, d));
             }
         }
+        // (Wired, the answer is connect_to's: false where that wire was there already.)
         match best {
-            Some((p, _)) => {
-                if wire {
-                    self.connect(e, conn, p, color);
-                }
-                true
-            }
+            Some((p, _)) if wire => self.connect(e, conn, p, color),
+            Some(_) => true,
             None => false,
         }
     }
 
     /// The check's wire_to_network: [e] wired to the nearest pole it reaches. Where none does (a port's belt at the
-    /// factory's edge), the check sets medium poles towards the nearest pole until one reaches; that helper chain is
-    /// not built here (it needs the game's find_non_colliding_position), and the wire is reported missing.
+    /// factory's edge is often out of reach: a belt's wire spans 9 tiles), medium poles are set toward the nearest of
+    /// the poles there were at the start, 7 tiles at a time (each where find_non_colliding_position puts it, within
+    /// 2.5 tiles), up to six, each wired on from the last, until one reaches a pole of the factory.
     fn wire_to_network(&mut self, rb: &mut Rb, e: usize, conn: &'static str, color: &'static str) -> bool {
-        if self.to_pole(rb, e, conn, color, true) {
+        if self.wire_to_pole(rb, e, conn, color, true) {
             return true;
         }
-        self.warnings.push(format!(
-            "{} at {:?}: no pole within a wire's reach (the check's helper poles are not built)",
-            self.s.ents[e].name,
-            self.bp_pos(self.s.ents[e].pos)
-        ));
+        let pe = self.s.ents[e].pos;
+        let mut target: Option<(usize, f64)> = None;
+        for &p in &rb.first_poles {
+            if !self.s.ents[p].valid {
+                continue;
+            }
+            let pp = self.s.ents[p].pos;
+            let d = (pp.0 - pe.0).powi(2) + (pp.1 - pe.1).powi(2);
+            if target.is_none_or(|(_, td)| d < td) {
+                target = Some((p, d));
+            }
+        }
+        let Some((target, _)) = target else { return false };
+        let tp = self.s.ents[target].pos;
+        let (mut prev, mut prev_conn, mut at) = (e, conn, pe);
+        let mut chain = vec![];
+        for _ in 0..6 {
+            let (dx, dy) = (tp.0 - at.0, tp.1 - at.1);
+            let len = (dx * dx + dy * dy).sqrt();
+            let hop = len.min(7.0);
+            let centre = (at.0 + dx / len * hop, at.1 + dy / len * hop);
+            let Some(spot) = self.find_non_colliding_position("medium-electric-pole", centre, 2.5, 0.5) else { break };
+            let Ok(np) = self.create("medium-electric-pole", spot, 0) else { break };
+            self.helper_pole(rb, np);
+            chain.push(np);
+            rb.loose.insert(np);
+            if !self.connect(prev, prev_conn, np, color) {
+                break;
+            }
+            if self.wire_to_pole(rb, np, color, color, true) {
+                for q in &chain {
+                    rb.loose.remove(q);
+                }
+                return true;
+            }
+            (prev, prev_conn, at) = (np, color, self.s.ents[np].pos);
+        }
+        // (No chain reached: the check leaves the wire out too, and counts the part unwired.)
         false
+    }
+
+    /// A pole set by script joins the poles within its copper wire's reach (as one a player places does), and so
+    /// their electric network: it powers its supply area from then on.
+    fn helper_pole(&mut self, rb: &mut Rb, np: usize) {
+        for q in self.poles_in_order() {
+            if q != np && self.can_wire_reach(np, q) {
+                self.s.ents[np].copper.push(q);
+                self.s.ents[q].copper.push(np);
+            }
+        }
+        rb.poles = self.poles_in_order();
+        rb.areas = self.powered_areas();
+        rb.helper_poles += 1;
     }
 
     /// A combinator of [name] placed by script where the game puts it, with a unit number of its own (a trial one
@@ -393,17 +464,17 @@ impl Builder<'_> {
                     let Some(d) = self.try_place("decider-combinator", pos, dir) else { continue };
                     let ok = self.powered(d, &rb.areas)
                         && self.can_wire_reach(d, m)
-                        && (to_machine || self.to_pole(rb, d, out_conn, out_color, false))
-                        && (!green_in || self.to_pole(rb, d, "combinator_input_green", "circuit_green", false));
+                        && (to_machine || self.wire_to_pole(rb, d, out_conn, out_color, false))
+                        && (!green_in || self.wire_to_pole(rb, d, "combinator_input_green", "circuit_green", false));
                     if ok {
                         self.connect(d, "combinator_input_red", m, "circuit_red");
                         if to_machine {
                             self.connect(d, "combinator_output_red", m, "circuit_red");
                         } else {
-                            self.to_pole(rb, d, out_conn, out_color, true);
+                            self.wire_to_pole(rb, d, out_conn, out_color, true);
                         }
                         if green_in {
-                            self.to_pole(rb, d, "combinator_input_green", "circuit_green", true);
+                            self.wire_to_pole(rb, d, "combinator_input_green", "circuit_green", true);
                         }
                         let with_demand = rb.with_demand;
                         let c = self.control(m);
@@ -648,8 +719,10 @@ impl Builder<'_> {
         }
         let mut rb = Rb {
             with_demand,
+            first_poles: poles.clone(),
             poles,
             loose: BTreeSet::new(),
+            helper_poles: 0,
             pool,
             next_name: 0,
             used_by,

@@ -62,8 +62,9 @@ fn fixture(name: &str) -> Fixture {
 fn build(f: &Fixture, bp: &Value) -> Built {
     let data = model::raw_root_data(&f.data).unwrap();
     let protos = Protos::built_in(&model::mods_of(&f.data)).unwrap();
-    model::model_from_blueprint(bp, &data, &protos, &f.params, &Options { tick: f.tick, first_unit: f.first_unit })
-        .unwrap()
+    // (As the game's export right after the build has it: without the reserve gates the check sets later.)
+    let opts = Options { tick: f.tick, first_unit: f.first_unit, reserve_gates: false };
+    model::model_from_blueprint(bp, &data, &protos, &f.params, &opts).unwrap()
 }
 
 fn sim(m: &Value, hours: f64) -> Report {
@@ -87,10 +88,7 @@ fn sim_for(m: &Value, hours: Option<f64>) -> Report {
 fn calibrate(name: &str, hours: f64) {
     let f = fixture(name);
     let built = build(&f, &Value::String(f.blueprint.clone()));
-    // (params.reserve_built's gates come in the game from the tenth second of the run on: neither the game's export
-    // nor the model has them.)
-    let warnings: Vec<&String> = built.warnings.iter().filter(|w| !w.contains("params.reserve_built")).collect();
-    assert!(warnings.is_empty(), "{}: {:?}", name, warnings);
+    assert!(built.warnings.is_empty(), "{}: {:?}", name, built.warnings);
     let d = compare::compare(&built.model, &f.game);
     assert!(
         d.is_empty(),
@@ -167,6 +165,74 @@ fn calibration_py_science_1() {
     calibrate("py_science_1", 2.0);
 }
 
+/// Level L1c on a Py automation science layout (solves/auto_c1): besides the cells, the molten-salt port ended in a
+/// real void (a pipe, Py's overflow valve and a sinkhole, which faced south before its fluid box joined the valve),
+/// helper poles set toward the poles where a port's belt reaches none (one belt no chain reached keeps an unwired
+/// control behaviour), as the game check builds them.
+#[test]
+fn calibration_py_automation_circuit() {
+    calibrate("py_automation_L1c", 2.0);
+}
+
+/// Level L1 on a Py automation science layout (solves/auto_L1): the real void, the demand and pull deciders.
+#[test]
+fn calibration_py_automation_built() {
+    calibrate("py_automation_L1", 2.0);
+}
+
+/// params.reserve_built's gates, which the check sets ten seconds into its run (after its export at the build): on
+/// the same Py layout with params.reserve_items (a gate past the last user of every item on each belt network), the
+/// belts' circuit settings and wires as the game's export 1,481 ticks into the run has them (live_belts.json.gz, its
+/// belts only): eleven gates, each moving while the sensor tile up the belt from it holds 4 or more, the sensors
+/// reading what they hold.
+#[test]
+fn reserve_gates_as_the_game_sets_them() {
+    let mut f = fixture("py_automation_L1");
+    f.params["reserve_items"] = json!(true);
+    let data = model::raw_root_data(&f.data).unwrap();
+    let protos = Protos::built_in(&model::mods_of(&f.data)).unwrap();
+    let bp = Value::String(f.blueprint.clone());
+    let opts = Options { tick: f.tick, first_unit: f.first_unit, reserve_gates: true };
+    let built = model::model_from_blueprint(&bp, &data, &protos, &f.params, &opts).unwrap();
+    assert!(built.warnings.is_empty(), "{:?}", built.warnings);
+    let belts = |m: &Value| -> Value {
+        let keep = ["transport-belt", "underground-belt", "splitter"];
+        let ents: Vec<Value> = m["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| keep.contains(&e["type"].as_str().unwrap_or("")))
+            .map(|e| {
+                let o = e.as_object().unwrap();
+                let fields = ["id", "name", "type", "pos", "control", "nets"];
+                Value::Object(
+                    o.iter()
+                        .filter(|(k, _)| fields.contains(&k.as_str()))
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect(),
+                )
+            })
+            .collect();
+        json!({ "entities": ents })
+    };
+    let live = read_gz(&fixture_dir("py_automation_L1").join("live_belts.json.gz"));
+    let d = compare::compare(&belts(&built.model), &live);
+    assert!(d.is_empty(), "{}\n{}", d.summary(), d.lines().iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+    let gates = |m: &Value| {
+        m["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["control"]["condition"]["first"]["name"] == "signal-anything")
+            .count()
+    };
+    assert_eq!(gates(&built.model), 11);
+    // (Without them, the model is the factory as the export right after the build has it.)
+    let opts = Options { reserve_gates: false, ..opts };
+    let at_build = model::model_from_blueprint(&bp, &data, &protos, &f.params, &opts).unwrap();
+    assert_eq!(gates(&at_build.model), 0);
+}
+
 /// From the optimizer's own Layout (the base-game blueprints read back into fo-core Layouts, which write them out
 /// again): the same model as the game's export.
 #[test]
@@ -177,7 +243,7 @@ fn calibration_from_layout() {
         let layout = fo_core::emit::blueprint::to_layout(&bp, 1, 1).unwrap();
         let data = model::raw_root_data(&f.data).unwrap();
         let protos = Protos::built_in(&model::mods_of(&f.data)).unwrap();
-        let opts = Options { tick: f.tick, first_unit: f.first_unit };
+        let opts = Options { tick: f.tick, first_unit: f.first_unit, reserve_gates: false };
         let built =
             model::model_from_layout(&layout, &BuildQuality::default(), &data, &protos, &f.params, &opts).unwrap();
         let d = compare::compare(&built.model, &f.game);

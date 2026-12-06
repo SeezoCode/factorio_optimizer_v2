@@ -275,9 +275,14 @@ pub fn links(s: &Surface, protos: &Protos) -> BTreeMap<(usize, usize), Vec<Link>
     out
 }
 
-/// Whether a box joins a fluid segment: every connection of it both ways.
+/// Whether a box joins a fluid segment: every connection of it both ways; a valve's joins the segment on its
+/// two-way side (measured: Py's overflow valve after a pipe reads back in the pipe's segment, and its one-way
+/// output side, into a sinkhole, in none).
 pub fn in_segment(p: &EntityProto, b: &BoxState) -> bool {
     let bp = &p.fluidboxes[b.proto];
+    if p.kind == "valve" {
+        return bp.connections.iter().any(|c| c.flow == "input-output");
+    }
     bp.connections.iter().all(|c| c.flow == "input-output")
 }
 

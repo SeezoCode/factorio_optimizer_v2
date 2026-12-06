@@ -344,13 +344,13 @@ impl Builder<'_> {
                     let Some(d) = self.try_place("flow-combinator", pos, dir) else { continue };
                     let ok = self.powered(d, &rb.areas)
                         && self.can_wire_reach(d, e)
-                        && self.to_pole(rb, d, "combinator_input_green", "circuit_green", false)
-                        && self.to_pole(rb, d, "combinator_output_green", "circuit_green", false);
+                        && self.wire_to_pole(rb, d, "combinator_input_green", "circuit_green", false)
+                        && self.wire_to_pole(rb, d, "combinator_output_green", "circuit_green", false);
                     if ok {
                         self.connect(d, "combinator_input_red", e, "circuit_red");
                         self.connect(d, "combinator_output_red", e, "circuit_red");
-                        self.to_pole(rb, d, "combinator_input_green", "circuit_green", true);
-                        self.to_pole(rb, d, "combinator_output_green", "circuit_green", true);
+                        self.wire_to_pole(rb, d, "combinator_input_green", "circuit_green", true);
+                        self.wire_to_pole(rb, d, "combinator_output_green", "circuit_green", true);
                         return Some(d);
                     }
                     self.s.destroy(d);

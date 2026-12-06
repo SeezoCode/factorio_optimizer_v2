@@ -81,7 +81,7 @@ impl Builder<'_> {
     }
 
     /// Whether a tile is one a machine places its results on itself (on_drop_tile: vector_to_place_result).
-    fn on_drop_tile(&self, x: f64, y: f64) -> bool {
+    pub(in crate::model) fn on_drop_tile(&self, x: f64, y: f64) -> bool {
         self.s.ents.iter().any(|m| {
             if !m.valid || !["assembling-machine", "furnace", "mining-drill"].contains(&m.kind.as_str()) {
                 return false;

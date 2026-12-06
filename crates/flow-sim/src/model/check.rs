@@ -18,11 +18,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const CRAFTERS: [&str; 3] = ["assembling-machine", "furnace", "rocket-silo"];
 
 /// The check's params for parts a model built from a layout does not have (a model asked for with one says so in
-/// its warnings): belt_hold's sensors and deciders (no level asks for it); the script rules of params.flow and the
-/// robots of params.bots, which the simulator does not run from params either; and params.reserve_built's gates,
-/// which the check builds from the tenth second of its run on, after the export. (params.real_voids is reported
-/// where it would change a port: check_records.)
-pub const NOT_BUILT: &[&str] = &["belt_hold", "flow", "bots", "robots_per_roboport", "reserve_built"];
+/// its warnings): belt_hold's sensors and deciders (no level asks for it); and the script rules of params.flow and
+/// the robots of params.bots, which the simulator does not run from params either (and the factories have no robots).
+pub const NOT_BUILT: &[&str] = &["belt_hold", "flow", "bots", "robots_per_roboport"];
 
 /// The check's record of a machine (run.machines).
 #[derive(Clone, Debug)]
@@ -427,18 +425,7 @@ impl<'a> Builder<'a> {
     /// pipe's place (Py's pipes do not join the base game's).
     fn port_to_pipe_end(&mut self, i: usize) -> Result<()> {
         let pos = self.s.ents[i].pos;
-        let mut kind = "pipe".to_string();
-        for x in self.s.within(pos, 1.2) {
-            let e = &self.s.ents[x];
-            if e.kind == "pipe" {
-                kind = e.name.clone();
-            } else if e.kind == "pipe-to-ground" && kind == "pipe" {
-                let plain = e.name.replace("-to-ground", "");
-                if self.protos.entities.contains_key(&plain) {
-                    kind = plain;
-                }
-            }
-        }
+        let kind = self.pipe_kind_near(pos);
         let fluid = self.s.ents[i].infinity_pipe.as_ref().map(|f| f.name.clone()).unwrap_or_default();
         self.s.destroy(i);
         let np = self.create(&kind, pos, 0)?;
@@ -771,16 +758,10 @@ impl<'a> Builder<'a> {
                 let Some(f) = self.s.ents[i].infinity_pipe.clone() else { continue };
                 let out_port =
                     f.mode == "remove" || f.mode == "at-most" || (f.mode == "exactly" && f.percentage == 0.0);
-                if out_port && self.param("real_voids").is_some() && self.has_real_void(&f.name) {
-                    // (params.real_voids: the check would end this port in Py's own void, an overflow valve and a
-                    // gas vent or sinkhole; not built here, the port stays the test copy's.)
-                    self.warnings.push(format!(
-                        "params.real_voids is not built from the layout: the {} port at {:?} stays an infinity pipe",
-                        f.name,
-                        self.bp_pos(self.s.ents[i].pos)
-                    ));
-                }
-                if relief_any && out_port {
+                if out_port && self.param("real_voids").is_some() && self.real_void(i, &f)? {
+                    // (params.real_voids: the port ends in the game's own void, see voids.rs.)
+                    pipes_changed = true;
+                } else if relief_any && out_port {
                     self.port_to_pipe_end(i)?;
                     pipes_changed = true;
                 } else if f.mode == "remove" || ((f.mode == "exactly" || f.mode == "at-most") && f.percentage == 0.0) {
@@ -867,24 +848,6 @@ impl<'a> Builder<'a> {
             }
         }
         Ok(())
-    }
-
-    /// Whether params.real_voids has a void for [fluid] (real_void: a one-ingredient recipe of Py's venting or runoff
-    /// category taking it, with the gas vent or sinkhole and the overflow valve in the game).
-    fn has_real_void(&self, fluid: &str) -> bool {
-        let has = |n: &str| self.protos.entities.contains_key(n);
-        if !has("py-overflow-valve") {
-            return false;
-        }
-        [("py-venting", "py-gas-vent"), ("py-runoff", "py-sinkhole")].iter().any(|(cat, ent)| {
-            has(ent)
-                && self.data.recipes.values().any(|r| {
-                    r.category == *cat
-                        && r.ingredients.len() == 1
-                        && r.ingredients[0].type_ == "fluid"
-                        && r.ingredients[0].name == fluid
-                })
-        })
     }
 
     /// The blueprint's entities' positions (blueprint coordinates) and tags, from what was built.

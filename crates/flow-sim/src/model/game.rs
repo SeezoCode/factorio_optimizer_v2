@@ -173,4 +173,45 @@ impl Builder<'_> {
         let b = &self.s.ents[i].bbox;
         areas.iter().any(|a| super::geom::overlaps(a, b))
     }
+
+    /// LuaSurface::find_non_colliding_position(name, centre, radius, precision): the first position, in the game's
+    /// search order, where the entity's collision box (at that very position, not snapped to the grid) meets nothing
+    /// it collides with. Measured: the centre itself when free; else rings at distance d = precision, 2 precision, ...
+    /// up to the radius, each walked as (-d,-d), (-d,+d), (+d,-d), then for i from -d+precision to d-precision:
+    /// (i,-d), (i,+d), (-d,i), (+d,i), and last (+d,+d). Positions are the game's fixed point (1/256 of a tile).
+    pub fn find_non_colliding_position(
+        &self,
+        name: &str,
+        centre: (f64, f64),
+        radius: f64,
+        precision: f64,
+    ) -> Option<(f64, f64)> {
+        let p = self.protos.entities.get(name)?;
+        let fix = |v: f64| (v * 256.0).round() / 256.0;
+        let c = (fix(centre.0), fix(centre.1));
+        let free = |o: (f64, f64)| {
+            let at = (c.0 + o.0, c.1 + o.1);
+            self.s.can_place(self.protos, p, at, 0).then_some(at)
+        };
+        if let Some(at) = free((0.0, 0.0)) {
+            return Some(at);
+        }
+        let mut k = 1;
+        loop {
+            let d = k as f64 * precision;
+            if d > radius + 1e-9 {
+                return None;
+            }
+            let mut ring = vec![(-d, -d), (-d, d), (d, -d)];
+            for j in 1..2 * k {
+                let i = -d + j as f64 * precision;
+                ring.extend([(i, -d), (i, d), (-d, i), (d, i)]);
+            }
+            ring.push((d, d));
+            if let Some(at) = ring.into_iter().find_map(free) {
+                return Some(at);
+            }
+            k += 1;
+        }
+    }
 }
