@@ -431,7 +431,7 @@ fn furnace_ambiguous(data: &RootData, r: &Recipe, machine: &str) -> bool {
 }
 
 /// The program's values: crafts per choice, supply and output per item.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Sol {
     x: Vec<f64>,
     s: IndexMap<String, f64>,
@@ -930,6 +930,25 @@ struct FixedCharge<'s, 'a> {
 /// it is used at all, x <= big * y, at a cost of one machine's area for y. The best solution found within the node
 /// limit (a work limit, not a clock: the same plan whatever else the machine is doing), or none.
 fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
+    // (FO_FC_CACHE=<file.json>: the solution read from the file when it is there, else written to it: to try what
+    // comes after the program without solving it again. Only for the same job and version.)
+    let cache = std::env::var("FO_FC_CACHE").ok();
+    if let Some(c) = &cache {
+        if let Some(sol) = std::fs::read_to_string(c).ok().and_then(|t| serde_json::from_str::<FixedChargeSol>(&t).ok()) {
+            if sol.on.x.len() == f.choices.len() {
+                eprintln!("planner: the fixed-charge solution from {c}");
+                return Some(sol);
+            }
+        }
+    }
+    let sol = fixed_charge_solved(f);
+    if let (Some(c), Some(s)) = (&cache, &sol) {
+        let _ = std::fs::write(c, serde_json::to_string(s).unwrap_or_default());
+    }
+    sol
+}
+
+fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     let mut p = Program::new();
     let x: Vec<usize> = f.cands.iter().map(|&k| p.add_col(0.0, INF, (f.area)(&f.choices[k]))).collect();
     let y: Vec<usize> = f
@@ -1041,6 +1060,7 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
 
 /// The fixed-charge program's solution, read two ways: [on] the recipes it switched on (y = 1), [all] every recipe it
 /// ran, the slivers it left switched off included.
+#[derive(serde::Serialize, serde::Deserialize)]
 struct FixedChargeSol {
     on: Sol,
     all: Sol,
@@ -1123,6 +1143,21 @@ fn balance_exactly(
     }
     let before = (0..choices.len()).filter(|&k| from.x[k] > EPS).count();
     let sol = snapshot(&st);
+    if std::env::var("FO_PLAN_TRACE").is_ok() {
+        // Each recipe the balance changed: its machines (crafts x machine time) before and after.
+        for k in 0..choices.len() {
+            let (a, b) = (from.x[k] * choices[k].machine_time(), sol.x[k] * choices[k].machine_time());
+            if (a > EPS || b > EPS) && ((a - 1e-6).ceil() != (b - 1e-6).ceil() || (a > EPS) != (b > EPS)) {
+                eprintln!("  balance: {} {:.4} -> {:.4} machines", choices[k].recipe.name, a, b);
+            }
+        }
+        for (i, v) in &sol.s {
+            let was = from.s.get(i).copied().unwrap_or(0.0);
+            if (v - was).abs() > 1e-6 {
+                eprintln!("  balance: supply {i} {was:.6} -> {v:.6}/s");
+            }
+        }
+    }
     let mut notes = Vec::new();
     let added: Vec<&str> =
         (0..choices.len()).filter(|k| sol.x[*k] > EPS && !chosen.contains(k)).map(|k| choices[k].recipe.name.as_str()).collect();
