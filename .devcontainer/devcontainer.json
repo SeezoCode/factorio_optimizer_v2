@@ -9,5 +9,5 @@
     }
   },
   "hostRequirements": { "cpus": 4, "memory": "8gb" },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake g++ libclang-dev && cargo build --release"
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake g++ libclang-dev libgfortran5 && cargo build --release"
 }

@@ -3,8 +3,9 @@
 //! Handles recipes with several products (oil processing, cracking, Kovarex) and several recipes per item.
 //!
 //! The Kotlin version solved with OR-Tools (GLOP, and SCIP for the fixed-charge integer program); this one with HiGHS
-//! ([crate::plan::solver]). Where a program has several optimal solutions the two may pick different ones: plans are
-//! compared by cost and validity, not recipe by recipe (docs/RUST_PORT.md).
+//! for the linear programs and SCIP for the integer one ([crate::plan::solver]). Where a program has several optimal
+//! solutions the two may pick different ones: plans are compared by cost and validity, not recipe by recipe
+//! (docs/RUST_PORT.md).
 
 use crate::config::{PlannerTuning, RunConfiguration, AUTO_MACHINES};
 use crate::data::data_model::{Recipe, RootData};
@@ -1076,8 +1077,9 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     // positive or zero, so a recipe of a better solution costs (its crafts and its fixed charge) no more than the start's
     // whole objective. At most 500 machines all the same. The smaller big is, the closer the relaxation the solver
     // branches on is to whole machines (at 500 machines for every recipe, a recipe's fixed charge in the relaxation was
-    // 1/500 of a machine for each machine it ran). Py science 1's first search, 5000 nodes: 515.8 with 500, 339.9 with
-    // this bound; the next from there 303.7 (Kotlin's SCIP at 20000 nodes: 278.7, with sap-01 among its recipes).
+    // 1/500 of a machine for each machine it ran). Py science 1's first search (HiGHS, 5000 nodes): 515.8 with 500,
+    // 339.9 with this bound; the next from there 303.7 (Kotlin's SCIP at 20000 nodes: 278.7, with sap-01 among its
+    // recipes).
     let start_cost: f64 = start.iter().enumerate().map(|(c, v)| p.cost(c) * v).sum();
     for (j, &k) in f.cands.iter().enumerate() {
         let mt = f.choices[k].machine_time();
@@ -1112,14 +1114,22 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
         }
         let _ = std::fs::write(format!("{dump}.names"), names.join("\n") + "\n");
     }
-    // The clock stays only as a safety net. Whole means within 1e-9: at HiGHS's 1e-6 the program ran Py logistic
-    // science's 424 recipes at y below 1e-6, 0.03 machines' worth that each cost a whole machine in the plan (objective
-    // 1321, its recipes' whole machines 4376; at 1e-9: 2097 and 2088).
+    // The clock stays only as a safety net. Whole means within 1e-9: at the solvers' default of 1e-6 (HiGHS's then)
+    // the program ran Py logistic science's 424 recipes at y below 1e-6, 0.03 machines' worth that each cost a whole
+    // machine in the plan (objective 1321, its recipes' whole machines 4376; at 1e-9: 2097 and 2088).
+    // The solver is given the start's crafts and switches (as the Kotlin version hinted them) and completes the rest.
+    // Py science 1's first search at 5000 nodes (SCIP, an Apple M5): 302.0 so; with the switches alone 382.7, with no
+    // start 358.0; the whole start (a hair off somewhere under 1e-9) it dropped.
+    let mut hint = vec![f64::NAN; start.len()];
+    for (&xj, &yj) in x.iter().zip(&y) {
+        hint[xj] = start[xj];
+        hint[yj] = start[yj];
+    }
     let sol = p.solve(&Options {
         time_limit: Some(1800.0),
         mip_nodes: Some(f.nodes),
         mip_integrality: Some(1e-9),
-        start: Some(start),
+        start: Some(hint),
         // (FO_MIP_DUMP=<file.mps>: the program written out, to try solver settings on it outside.)
         write_mps: std::env::var("FO_MIP_DUMP").ok(),
         ..Default::default()
@@ -1136,7 +1146,7 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     if !sol.status.has_solution() {
         return None;
     }
-    // A recipe the program left off (y = 0 within the solver's integrality tolerance, which HiGHS fills: y = 1e-10)
+    // A recipe the program left off (y = 0 within the solver's integrality tolerance, which solvers fill: y = 1e-10)
     // can still carry crafts of up to 500 machines times that y, a sliver it paid nothing for, that would cost a whole
     // machine in the plan (Pyanodon's chem_margin: 45 of them, 380 tiles of machines). So the solution is read both
     // ways, without them (what they made then made up by the exact balance) and with them, and both are balanced

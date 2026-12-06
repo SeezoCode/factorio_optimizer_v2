@@ -1,10 +1,13 @@
-//! Linear and mixed-integer programs, solved by HiGHS (the Kotlin version used OR-Tools: GLOP for linear programs,
-//! SCIP for the fixed-charge integer program).
+//! Linear programs, solved by HiGHS, and mixed-integer programs (the planner's fixed charge), solved by SCIP (as the
+//! Kotlin version did through OR-Tools). On Py science 1's integer program HiGHS took 334 s for a plan of cost 350, SCIP
+//! 21 s for 323 (an Apple M5, one core each): SCIP searches about seven times as many nodes a second and finds good
+//! solutions from the start, where HiGHS kept its first one for minutes.
 //!
 //! A [Program] is plain data (columns with bounds and costs, rows with bounds and coefficients); every [Program::solve]
-//! hands the whole program to a fresh HiGHS instance, so changing costs or bounds between solves is just changing the
-//! data (the Kotlin version reset the solver before each solve as well: a warm start stalled GLOP on Py's programs).
-//! HiGHS runs serially here, so the same program gives the same answer whatever else the machine is doing.
+//! hands the whole program to a fresh solver, so changing costs or bounds between solves is just changing the data
+//! (the Kotlin version reset the solver before each solve as well: a warm start stalled GLOP on Py's programs). Both
+//! run serially, and an integer program's search is bounded by nodes, not the clock, so the same program gives the
+//! same answer whatever else the machine is doing.
 
 use highs_sys::*;
 use std::ffi::CString;
@@ -67,7 +70,7 @@ impl Status {
 #[derive(Clone, Debug)]
 pub struct Solution {
     pub status: Status,
-    /// HiGHS's own model status (kHighsModelStatus), for messages.
+    /// The solver's own status code (HiGHS's kHighsModelStatus, SCIP's SCIP_STATUS), for messages.
     pub model_status: i32,
     /// Column values (empty without a solution).
     pub values: Vec<f64>,
@@ -87,10 +90,13 @@ pub struct Options {
     pub time_limit: Option<f64>,
     /// Branch-and-bound nodes an integer program may search (a work limit: the same result on a busy machine).
     pub mip_nodes: Option<i64>,
-    /// How far from whole an integer column's value may be and still count as whole (HiGHS: 1e-6). Where an integer
-    /// column switches a continuous one on (x <= big * y), y = 1e-6 lets x run at big * 1e-6 for a sixth of y's cost.
+    /// How far from whole an integer column's value may be and still count as whole (SCIP and HiGHS: 1e-6; for SCIP
+    /// this is its feasibility tolerance, rows included). Where an integer column switches a continuous one on
+    /// (x <= big * y), y = 1e-6 lets x run at big * 1e-6 for a sixth of y's cost.
     pub mip_integrality: Option<f64>,
-    /// A solution to start from (an integer program's incumbent), one value per column.
+    /// A solution to start from (an integer program's incumbent), one value per column; NaN: not given. SCIP takes it
+    /// as a partial solution and completes the columns not given itself (a full start a hair off somewhere, 1e-7 on a
+    /// row under a 1e-9 tolerance, it would drop).
     pub start: Option<Vec<f64>>,
     /// The interior point method instead of the (dual) simplex: a second try at a program the simplex gave up on.
     pub ipm: bool,
@@ -151,8 +157,133 @@ impl Program {
         self.cols.iter().any(|c| c.integer)
     }
 
-    /// Solves the program from scratch.
+    /// Solves the program from scratch: an integer program with SCIP, a linear one with HiGHS.
     pub fn solve(&self, opts: &Options) -> Solution {
+        if let Some(path) = &opts.write_mps {
+            self.write_mps(path, opts.start.as_deref());
+        }
+        if self.is_mip() {
+            self.solve_scip(opts)
+        } else {
+            self.solve_highs(opts)
+        }
+    }
+
+    /// Writes the program as MPS (through HiGHS) and the start beside it (<path>.start, one value a line).
+    fn write_mps(&self, path: &str, start: Option<&[f64]>) {
+        if let (Some(h), Ok(c)) = (self.to_highs(), CString::new(path)) {
+            unsafe { Highs_writeModel(h.0, c.as_ptr()) };
+        }
+        if let Some(s) = start {
+            let text: String = s.iter().map(|v| format!("{v}\n")).collect();
+            let _ = std::fs::write(format!("{path}.start"), text);
+        }
+    }
+
+    /// Each row's coefficients, those on one column summed and zeros dropped, by column.
+    fn merged_rows(&self) -> Vec<Vec<(usize, f64)>> {
+        self.rows
+            .iter()
+            .map(|row| {
+                let mut coefs = row.coefs.clone();
+                coefs.sort_by_key(|e| e.0);
+                let mut merged: Vec<(usize, f64)> = Vec::with_capacity(coefs.len());
+                for (c, v) in coefs {
+                    match merged.last_mut() {
+                        Some(last) if last.0 == c => last.1 += v,
+                        _ => merged.push((c, v)),
+                    }
+                }
+                merged.retain(|e| e.1 != 0.0);
+                merged
+            })
+            .collect()
+    }
+
+    fn solve_scip(&self, opts: &Options) -> Solution {
+        use russcip::{Model, ObjSense, ProblemCreated, ProblemOrSolving, Retcode, VarType, Variable, WithSolutions};
+        static MUTE: std::sync::Once = std::sync::Once::new();
+        MUTE.call_once(|| unsafe { fo_mute_cxx_stderr() });
+        let failed = |code: i32| Solution { status: Status::Failed, model_status: code, values: vec![], objective: f64::NAN };
+        // SCIP's infinity is 1e20 (anything beyond counts as infinite); f64's own would turn into NaNs in its sums.
+        let finite = |v: f64| v.clamp(-1e20, 1e20);
+        let mut m = Model::new()
+            .hide_output()
+            .include_default_plugins()
+            .create_prob("program")
+            .set_obj_sense(ObjSense::Minimize);
+        let vars: Vec<Variable> = self
+            .cols
+            .iter()
+            .enumerate()
+            .map(|(j, c)| {
+                let ty = match (c.integer, c.lo >= 0.0 && c.hi <= 1.0) {
+                    (true, true) => VarType::Binary,
+                    (true, false) => VarType::Integer,
+                    (false, _) => VarType::Continuous,
+                };
+                m.add_var(finite(c.lo), finite(c.hi), c.cost, &format!("c{j}"), ty)
+            })
+            .collect();
+        for (i, (row, coefs)) in self.rows.iter().zip(self.merged_rows()).enumerate() {
+            let vs: Vec<&Variable> = coefs.iter().map(|&(c, _)| &vars[c]).collect();
+            let cs: Vec<f64> = coefs.iter().map(|&(_, v)| v).collect();
+            m.add_cons(vs, &cs, finite(row.lo), finite(row.hi), &format!("r{i}"));
+        }
+        let configured = (|| -> Result<Model<ProblemCreated>, Retcode> {
+            let mut m = m.set_int_param("randomization/randomseedshift", 0)?;
+            if let Some(t) = opts.time_limit {
+                m = m.set_real_param("limits/time", t)?;
+            }
+            if let Some(n) = opts.mip_nodes {
+                m = m.set_longint_param("limits/nodes", n.max(1))?;
+            }
+            if let Some(t) = opts.mip_integrality {
+                m = m.set_real_param("numerics/feastol", t)?;
+            }
+            Ok(m)
+        })();
+        let Ok(m) = configured else { return failed(-1) };
+        if let Some(s) = &opts.start {
+            if s.len() == vars.len() {
+                let sol = m.create_partial_sol();
+                for ((c, v), &x) in self.cols.iter().zip(&vars).zip(s) {
+                    if !x.is_nan() {
+                        let x = x.clamp(c.lo, c.hi);
+                        sol.set_val(v, if c.integer { x.round() } else { x });
+                    }
+                }
+                // Refused (it cannot be completed to a solution): the search starts without it.
+                let _ = m.add_sol(sol);
+            }
+        }
+        // (SCIP's concurrent mode, deterministic, 4 threads on Py science 1: 20 000 nodes in 204 s for 290.4, the
+        // serial search 107 s for 295.3; the start did not reach its searches.)
+        let Ok(m) = m.try_solve() else { return failed(-1) };
+        let st = m.status();
+        let status = match st {
+            russcip::Status::Optimal => Status::Optimal,
+            russcip::Status::Infeasible => Status::Infeasible,
+            russcip::Status::Unbounded | russcip::Status::Inforunbd => Status::Unbounded,
+            // A limit (nodes, time) with a solution in hand.
+            _ if m.n_sols() > 0 => Status::Feasible,
+            _ => Status::Failed,
+        };
+        let (mut values, mut objective) = (Vec::new(), f64::NAN);
+        if status.has_solution() {
+            if let Some(best) = m.best_sol() {
+                values = vars.iter().map(|v| best.val(v)).collect();
+                objective = m.obj_val();
+            }
+        }
+        if values.is_empty() && status.has_solution() {
+            return failed(st as i32);
+        }
+        Solution { status, model_status: st as i32, values, objective }
+    }
+
+    /// The program passed to a new HiGHS instance (quiet, serial, seed 0); none if HiGHS refuses it.
+    fn to_highs(&self) -> Option<Highs> {
         let n = self.cols.len();
         let m = self.rows.len();
         // Column-wise matrix, coefficients of one column in one row summed.
@@ -189,26 +320,13 @@ impl Program {
         let row_upper: Vec<f64> = self.rows.iter().map(|r| r.hi).collect();
         let integrality: Vec<HighsInt> =
             self.cols.iter().map(|c| if c.integer { kHighsVarTypeInteger } else { kHighsVarTypeContinuous }).collect();
-        let mip = self.is_mip();
         let h = Highs::new();
         h.set_bool("output_flag", false);
         h.set_string("parallel", "off");
         h.set_int("threads", 1);
         h.set_int("random_seed", 0);
-        if let Some(t) = opts.time_limit {
-            h.set_double("time_limit", t);
-        }
-        if let Some(nodes) = opts.mip_nodes {
-            h.set_int("mip_max_nodes", nodes.clamp(0, i32::MAX as i64) as i32);
-        }
-        if let Some(t) = opts.mip_integrality {
-            h.set_double("mip_feasibility_tolerance", t);
-        }
-        if opts.ipm {
-            h.set_string("solver", "ipm");
-        }
         let pass = unsafe {
-            if mip {
+            if self.is_mip() {
                 Highs_passMip(
                     h.0,
                     n as HighsInt,
@@ -247,35 +365,27 @@ impl Program {
                 )
             }
         };
-        if pass == kHighsStatusError {
+        (pass != kHighsStatusError).then_some(h)
+    }
+
+    /// A linear program with HiGHS (the simplex, or with [Options::ipm] the interior point method).
+    fn solve_highs(&self, opts: &Options) -> Solution {
+        let (n, m) = (self.cols.len(), self.rows.len());
+        let Some(h) = self.to_highs() else {
             return Solution { status: Status::Failed, model_status: -1, values: vec![], objective: f64::NAN };
+        };
+        if let Some(t) = opts.time_limit {
+            h.set_double("time_limit", t);
         }
-        if let Some(path) = &opts.write_mps {
-            if let Ok(c) = CString::new(path.as_str()) {
-                unsafe { Highs_writeModel(h.0, c.as_ptr()) };
-            }
-            // The start, one value per column, beside it.
-            if let Some(s) = &opts.start {
-                let text: String = s.iter().map(|v| format!("{v}\n")).collect();
-                let _ = std::fs::write(format!("{path}.start"), text);
-            }
+        if opts.ipm {
+            h.set_string("solver", "ipm");
         }
-        if let Some(s) = &opts.start {
-            if s.len() == n {
-                unsafe {
-                    Highs_setSolution(h.0, s.as_ptr(), std::ptr::null(), std::ptr::null(), std::ptr::null());
-                }
-            }
-        }
-        let run = unsafe { Highs_run(h.0) };
+        unsafe { Highs_run(h.0) };
         let ms = unsafe { Highs_getModelStatus(h.0) };
-        let primal = h.int_info("primal_solution_status");
         let status = match ms {
             x if x == kHighsModelStatusOptimal => Status::Optimal,
             x if x == kHighsModelStatusInfeasible => Status::Infeasible,
             x if x == kHighsModelStatusUnbounded || x == kHighsModelStatusUnboundedOrInfeasible => Status::Unbounded,
-            // A limit (time, iterations, nodes) with a feasible solution in hand.
-            _ if run != kHighsStatusError && primal == Some(kHighsSolutionStatusFeasible) && mip => Status::Feasible,
             _ => Status::Failed,
         };
         let mut values = Vec::new();
@@ -300,6 +410,11 @@ impl Program {
     }
 }
 
+extern "C" {
+    /// Mutes C++'s std::cerr, where SoPlex writes its warnings (src/plan/quiet.cpp).
+    fn fo_mute_cxx_stderr();
+}
+
 /// One HiGHS instance, destroyed when dropped.
 struct Highs(*mut c_void);
 
@@ -322,12 +437,6 @@ impl Highs {
     fn set_string(&self, k: &str, v: &str) {
         let (k, v) = (CString::new(k).unwrap(), CString::new(v).unwrap());
         unsafe { Highs_setStringOptionValue(self.0, k.as_ptr(), v.as_ptr()) };
-    }
-    fn int_info(&self, k: &str) -> Option<i32> {
-        let k = CString::new(k).unwrap();
-        let mut v: HighsInt = 0;
-        let s = unsafe { Highs_getIntInfoValue(self.0, k.as_ptr(), &mut v) };
-        (s != kHighsStatusError).then_some(v)
     }
 }
 
@@ -369,5 +478,26 @@ mod tests {
         let x = r.add_col(0.0, f64::INFINITY, 1.0);
         r.add_row(4.0, 4.0, vec![(x, 1.0), (x, 1.0)]);
         assert!((r.solve(&Options::default()).value(x) - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn integer_programs() {
+        // min 3a + 2b - z with a, b whole: 2a + 2b + 2b >= 7 (b's coefficient given twice), z free above -inf but
+        // z <= a + b. Best: a = 0, b = 2 (4 >= 3.5), z = 2: cost 4 - 2 = 2.
+        let mut p = Program::new();
+        let a = p.add_int_col(0.0, f64::INFINITY, 3.0);
+        let b = p.add_int_col(0.0, 10.0, 2.0);
+        let z = p.add_col(f64::NEG_INFINITY, f64::INFINITY, -1.0);
+        p.add_row(7.0, f64::INFINITY, vec![(a, 2.0), (b, 2.0), (b, 2.0)]);
+        p.add_row(f64::NEG_INFINITY, 0.0, vec![(z, 1.0), (a, -1.0), (b, -1.0)]);
+        let s = p.solve(&Options { mip_nodes: Some(100), ..Default::default() });
+        assert_eq!(s.status, Status::Optimal);
+        assert!((s.value(a)).abs() < 1e-9 && (s.value(b) - 2.0).abs() < 1e-9 && (s.objective - 2.0).abs() < 1e-9);
+        // A start that is no solution (a = b = 0 breaks the first row) is dropped, not trusted.
+        let bad = Options { mip_nodes: Some(100), start: Some(vec![0.0, 0.0, 0.0]), ..Default::default() };
+        assert!((p.solve(&bad).objective - 2.0).abs() < 1e-9);
+        // An infeasible program says so.
+        p.add_row(f64::NEG_INFINITY, 1.0, vec![(b, 1.0), (a, 1.0)]);
+        assert_eq!(p.solve(&Options::default()).status, Status::Infeasible);
     }
 }

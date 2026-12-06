@@ -14,4 +14,12 @@ flate2.workspace = true
 base64.workspace = true
 sha2.workspace = true
 highs-sys.workspace = true
+russcip.workspace = true
 serde_path_to_error.workspace = true
+
+[build-dependencies]
+cc = "1"
+# Not used by build.rs: it switches on the system's certificates in the HTTP client that scip-sys's build downloads
+# SCIP with (features add up across the build), so the download also works behind a proxy that re-signs TLS (its own
+# certificate list knows only the public authorities).
+ureq = { version = "2", default-features = false, features = ["native-certs"] }

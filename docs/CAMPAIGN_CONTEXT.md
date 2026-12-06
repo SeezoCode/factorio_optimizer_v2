@@ -75,7 +75,8 @@ sunday 20:00 to next sunday 6.12 20:00"
 
 Set up as in [CLOUD_SETUP.md](CLOUD_SETUP.md); the container is lost when the session ends, so redo it there.
 
-- Build: `cargo build --release -j 2` (HiGHS and LuaJIT need cmake, g++ and libclang-dev) gives
+- Build: `cargo build --release -j 2` (HiGHS and LuaJIT need cmake, g++ and libclang-dev; SCIP, downloaded prebuilt,
+  libgfortran5) gives
   `target/release/{fo,fo-check,flow-sim,plan-sim}`. Keep `-j 2` while game checks run: the cores are shared.
 - Factorio 2.1.24 headless `/opt/factorio`, mods `/opt/factorio-user/mods` (23 Py mods; graphics mods without
   images from branch `mods-upload`), `/usr/share/factorio -> /opt/factorio/data`.

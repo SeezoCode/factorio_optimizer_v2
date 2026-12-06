@@ -5,13 +5,18 @@ survives the container; redo it in a new one (or turn it into the environment's 
 
 ## 1. The build
 
-The optimizer is a Rust workspace; HiGHS (the planner's solver) and LuaJIT (the flow model's combinator programs) are
-built from source on the way and need CMake, a C++ compiler and libclang:
+The optimizer is a Rust workspace; HiGHS (the planner's linear programs) and LuaJIT (the flow model's combinator
+programs) are built from source on the way and need CMake, a C++ compiler and libclang. SCIP (the planner's integer
+program) is downloaded prebuilt by the build, from github.com's release downloads (release-assets.githubusercontent.com),
+which the container's network allows; it needs libgfortran5 (already in the image on 2026-12-06):
 
 ```bash
-apt-get install -y --no-install-recommends cmake g++ libclang-dev
+apt-get install -y --no-install-recommends cmake g++ libclang-dev libgfortran5
 cargo build --release -j 2          # target/release/fo, fo-check, flow-sim, plan-sim
 ```
+
+The download goes through the container's TLS-inspecting proxy; it works because fo-core switches on the system's
+certificates for the downloader (`ureq`'s `native-certs`, see crates/fo-core/Cargo.toml).
 
 (Until 2026-12-06 the optimizer was a Kotlin program built with Gradle on a JDK 25 downloaded here; see the history
 up to commit a1f46bc.)

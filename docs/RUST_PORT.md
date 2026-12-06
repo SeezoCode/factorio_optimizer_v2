@@ -123,8 +123,9 @@ Nothing is ported until it matches. Levels:
 1. **Exact**: game data loading (every recipe, item, entity, fluid temperature split), blueprint JSON (decode → encode
    gives the Kotlin JSON), tuning and job parsing (same values, same errors), validator verdicts on saved layouts.
 2. **Exact where deterministic**: router and placer runs given the same inputs and seed (single-threaded).
-3. **Equivalent**: planner (HiGHS instead of OR-Tools GLOP/SCIP; an LP's optimum need not be unique: compare objective,
-   machine counts and validity), searches and factories (same success rate and sizes within noise on the benchmark jobs).
+3. **Equivalent**: planner (HiGHS instead of OR-Tools GLOP, SCIP itself instead of SCIP through OR-Tools; an LP's
+   optimum need not be unique: compare objective, machine counts and validity), searches and factories (same success
+   rate and sizes within noise on the benchmark jobs).
 
 Golden outputs came from the Kotlin build (`build/install/factorio_optimizer_v2`, JDK 25 here: `apt-get install
 openjdk-25-jdk-headless`, then `./gradlew installDist`) and live in `tests/golden/`; `tests/golden/make.sh` regenerated
@@ -176,7 +177,9 @@ make.sh's line needed them in the checkout it ran in, or their folder as a third
 - Fluids split by temperature are added to the fluid map in name order (Kotlin: hash order). Lookups are unaffected.
 - The verification kit is data (resources/verify_kit.json, written from the Kotlin cases) instead of code.
 - Blueprints: zlib output may differ byte for byte (another deflate implementation); the decoded JSON is the same.
-- Planner: HiGHS instead of OR-Tools (GLOP, SCIP). Every base, Space Age and Krastorio plan in the repository comes out
+- Planner: HiGHS for the linear programs instead of OR-Tools' GLOP, and SCIP 10 (through russcip, prebuilt) for the
+  fixed-charge integer program instead of SCIP 9 through OR-Tools (until 2026-12-06 HiGHS solved that one as well, ten
+  times slower on Py's programs). Every base, Space Age and Krastorio plan in the repository comes out
   the same; where a program has several optimal solutions (Pyanodon) the two may pick different ones, and the
   fixed-charge integer program stops at a node limit, so its incumbent can differ. Plans are then compared by
   whole-machine cost and balance. The fallback after a failed simplex is HiGHS's interior point method (Kotlin: GLOP's
@@ -994,3 +997,22 @@ sandbox's mod-list also names the recycler, off).
   `cargo build --workspace` has no warnings; `cargo test --workspace`: 278 passed, 3 ignored, and 3 failed in a
   checkout without the local solves/ (config_parity, blueprint_parity and split_parity read untracked job files and
   layouts there, as before); with those files present all three pass.
+- 2026-12-06 10:45 UTC: the planner's fixed-charge integer program is solved by SCIP (russcip 0.11 with `bundled`: the
+  build downloads SCIP 10.0.2 prebuilt) instead of HiGHS, which keeps the linear programs (`plan::solver`). Measured on
+  Py science 1's dumped first-search program (an Apple M5, one core each): HiGHS 5000 nodes in 334 s for 350.5; SCIP
+  through OR-Tools as the Kotlin version ran it (hint, 20 000 nodes) 190 s for 328.7, on one core (CPU/wall 1.00: its
+  speed was SCIP's, not threads); SCIP 10 at the planner's 1e-9 tolerance 5000 nodes in 39 s for 302.0, 20 000 in 107 s
+  for 295.3 (at SCIP's default 1e-6, 209 s for 314.7). The start goes in as the recipes' crafts and switches, SCIP
+  completing the rest: switches alone gave 382.7, no start 358.0, and the whole start it dropped (a hair off under
+  1e-9). SCIP's deterministic concurrent mode (4 threads) took 204 s for 20 000 nodes (290.4), and the start did not
+  reach it: not offered. Py science 1 planned from scratch in the cloud container at 5000 nodes: 29 machines, cost
+  163.6, 573 s (with HiGHS: 27, 157.3, about 53 minutes; Kotlin: 50, 278.7, 644 s). Build: fo-core's `ureq`
+  build-dependency with `native-certs` lets the download through the container's TLS-re-signing proxy (features add up
+  across the build), and the four programs' build.rs put SCIP's folder in their rpath (without it only `cargo run` and
+  `cargo test` find the library). Py logistic science in the container: 137 machines, cost 821.2, 1225 s (HiGHS: 350,
+  2099.0, 5231 s; Kotlin: 386, 2482.5). SoPlex, SCIP's LP solver, wrote "Cannot set feasibility tolerance to small value
+  1e-12 without GMP" 924 times on that plan (SCIP tightening the 1e-9 tolerance a thousandfold on hard LPs; SoPlex uses
+  1e-10 then). A 1e-7 tolerance avoids it but plans worse, and so does rescaling the floor slack, so C++'s std::cerr,
+  which only SoPlex writes to, is muted before the first solve (`src/plan/quiet.cpp`). Found on the way: the same commit
+  gave Py science 1's first search 1331 candidate recipes on the Mac and 1293 here; the candidates come from
+  linear-program rounds that each stop at a 120 s clock.

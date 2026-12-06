@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 fo-core = { path = "../fo-core" }
+# For DEP_SCIP_LIBDIR in build.rs.
+scip-sys.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

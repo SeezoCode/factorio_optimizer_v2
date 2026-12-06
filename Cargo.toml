@@ -16,6 +16,11 @@ flate2 = "1"
 base64 = "0.22"
 sha2 = "0.10"
 highs-sys = "1"
+# SCIP for the planner's integer program. "bundled": the build downloads a prebuilt SCIP (10.0.2) for the platform, so
+# there is nothing to install; it is a shared library, which the binaries find through their rpath (see their build.rs).
+russcip = { version = "0.11", default-features = false, features = ["bundled"] }
+# Only for its link metadata: a package that depends on it directly gets DEP_SCIP_LIBDIR in its build script.
+scip-sys = { version = "0.1.28", default-features = false }
 serde_path_to_error = "0.1"
 
 [profile.release]

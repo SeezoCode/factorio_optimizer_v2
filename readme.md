@@ -176,10 +176,13 @@ of time its rate needs, peak with every machine running flat out.
 ## How to run
 
 The optimizer is a Rust workspace (`crates/`). It builds with a recent stable Rust ([rustup](https://rustup.rs)) on
-macOS, Linux and Windows. Two libraries are built from source on the way: HiGHS, the planner's linear and integer
-program solver, and LuaJIT, which runs the flow combinators' programs in the flow model. They need CMake, a C and C++
+macOS, Linux and Windows. Two libraries are built from source on the way: HiGHS, the planner's linear program
+solver, and LuaJIT, which runs the flow combinators' programs in the flow model. They need CMake, a C and C++
 compiler and libclang (Debian/Ubuntu: `sudo apt-get install -y cmake g++ libclang-dev`; macOS: the Xcode command line
-tools and `brew install cmake`).
+tools and `brew install cmake`). A third, SCIP, the planner's integer program solver, comes prebuilt: the build
+downloads it (45 MB, from the SCIP project's GitHub releases) into `target/`, and the programs find it there, so after
+`cargo clean` they need building again. It needs the Fortran runtime (Debian/Ubuntu: `sudo apt-get install -y
+libgfortran5`; macOS: `brew install gcc`).
 
 ```sh
 cargo build --release          # -j 2 to keep it to two cores
@@ -1009,6 +1012,7 @@ values it used as `tuning.json` in its run folder. The ones that matter most:
 | `planner.access_share` | 0.75 | Share of the tiles around a machine its inserters may take; a recipe that would need more gets extra machines (fast Space Age machines with productivity hit this). |
 | `planner.max_utilization` | 0.97 | The most of its full speed a machine is planned to run: machine counts round up past it, and block rebalancing stops there. A chain of machines planned at exactly 100% loses for good whatever one inserter swing costs (green science 1/s from plates made 0.92/s in game at 1; the 2/s six-science factory's rail and stick machines at 100% left production science 10% short). 1 plans the fewest machines. |
 | `planner.headroom_check` | false | The validator lets a machine making an intermediate fill a belt at no more than `max_utilization` of its speed, so a belt only producers flat out can fill is rejected (a gear belt fed by two assemblers flat out left automation science 7% short in game). Off by default: where a block sends one item out on several belts, its whole machines may not divide between them at that speed (19 advanced-circuit assemblers for 8.79/s and 4.76/s need 20), and such a block never gets a layout. Targets are exempt. |
+| `planner.fixed_charge_nodes` | 5000 | How hard the planner looks for the plan with the fewest whole machines when a job has over 1000 recipes to choose from (Pyanodon): SCIP's branch-and-bound nodes for each of its up to three searches. A work limit, so a job plans the same however busy the machine is. More nodes find cheaper plans and take longer: Py science 1's first search on an Apple M5 took 39 s at 5000 nodes (cost 302) and 107 s at 20 000 (295); its whole plan at 5000, 29 machines, took under 10 minutes on a shared 4-core cloud machine. |
 | `route.weave_belt_share` | 0.98 | A chain may weave through the second underground tier while its flow fits this share of one of that tier's lanes. |
 | `planner.upstream_utilization` | 1 | A further factor per level up the production chain (0.98: targets at 0.97, plates at 0.88), so suppliers flat out more than cover consumers flat out. Being tried on the 2/s six-science factory, whose remaining shortfalls are suppliers at 100% while the same recipe stands idle in other blocks. |
 | `place.duos` | true | Cable into circuits by direct insertion: a consumer that needs one to two producers' output gets two of its own and sits between them (cable, circuit, cable). Electronic circuits 30/s: 47 x 46 instead of 53 x 52, 517 belt tiles instead of 919, 2 inserters per machine instead of 3.9. Changes nothing where no consumer needs it (science). |
