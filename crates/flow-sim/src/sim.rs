@@ -262,16 +262,18 @@ impl World {
             let mut cnt = Inv::default();
             if mode == 2 {
                 let line = be.line;
-                if !line_counts.contains_key(&line) {
-                    let mut lc = Inv::default();
-                    for bj in 0..self.belts.ents.len() {
-                        if self.belts.ents[bj].line == line {
-                            self.belts.count_on(bj, &mut lc);
+                cnt = line_counts
+                    .entry(line)
+                    .or_insert_with(|| {
+                        let mut lc = Inv::default();
+                        for bj in 0..self.belts.ents.len() {
+                            if self.belts.ents[bj].line == line {
+                                self.belts.count_on(bj, &mut lc);
+                            }
                         }
-                    }
-                    line_counts.insert(line, lc);
-                }
-                cnt = line_counts[&line].clone();
+                        lc
+                    })
+                    .clone();
             } else {
                 self.belts.count_on(bi, &mut cnt);
             }
@@ -360,8 +362,12 @@ impl World {
                     Some(SigRef::One(s)) => q.cmp.eval(val(&self.nets, s, q.first_red, q.first_green), rhs),
                     Some(SigRef::Anything) => {
                         let mut any = false;
-                        for n in [if q.first_red { c.in_red } else { None }, if q.first_green { c.in_green } else { None }].iter().flatten() {
-                            for (_, &v) in self.nets[*n].held.iter() {
+                        for n in
+                            [if q.first_red { c.in_red } else { None }, if q.first_green { c.in_green } else { None }]
+                                .iter()
+                                .flatten()
+                        {
+                            for &v in self.nets[*n].held.values() {
                                 if v != 0 && q.cmp.eval(v, rhs) {
                                     any = true;
                                 }

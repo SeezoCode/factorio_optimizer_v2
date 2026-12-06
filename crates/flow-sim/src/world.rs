@@ -38,7 +38,7 @@ impl Signals {
     /// The bare item or fluid name of a key ("item/iron-plate" -> "iron-plate").
     pub fn bare(&self, s: Sig) -> &str {
         let n = self.name(s);
-        n.splitn(2, '/').nth(1).unwrap_or(n)
+        n.split_once('/').map(|x| x.1).unwrap_or(n)
     }
 }
 
@@ -137,9 +137,7 @@ pub struct Cond {
 impl Cond {
     /// Whether the condition holds on the signals of networks `a` and `b` (either may be absent).
     pub fn holds(&self, nets: &[Net], a: Option<usize>, b: Option<usize>) -> bool {
-        let get = |s: Sig| -> i64 {
-            a.map(|i| nets[i].get(s)).unwrap_or(0) + b.map(|i| nets[i].get(s)).unwrap_or(0)
-        };
+        let get = |s: Sig| -> i64 { a.map(|i| nets[i].get(s)).unwrap_or(0) + b.map(|i| nets[i].get(s)).unwrap_or(0) };
         let rhs = match self.second {
             Some(SigRef::One(s)) => get(s),
             _ => self.constant,
@@ -150,7 +148,7 @@ impl Cond {
             Some(SigRef::Anything) => {
                 let mut any = false;
                 for n in [a, b].iter().flatten() {
-                    for (_, &v) in nets[*n].held.iter() {
+                    for &v in nets[*n].held.values() {
                         if v != 0 && self.cmp.eval(v, rhs) {
                             any = true;
                         }
@@ -160,7 +158,7 @@ impl Cond {
             }
             Some(SigRef::Everything) => {
                 for n in [a, b].iter().flatten() {
-                    for (_, &v) in nets[*n].held.iter() {
+                    for &v in nets[*n].held.values() {
                         if v != 0 && !self.cmp.eval(v, rhs) {
                             return false;
                         }
@@ -414,7 +412,10 @@ pub struct Container {
 #[derive(Clone, Debug)]
 pub enum CombKind {
     Constant(Vec<(Sig, i64)>),
-    Decider { conds: Vec<DCond>, outputs: Vec<DOut> },
+    Decider {
+        conds: Vec<DCond>,
+        outputs: Vec<DOut>,
+    },
     Arithmetic,
     /// A flow combinator: its program runs in Lua (cells.rs); its output is set from there.
     Flow,

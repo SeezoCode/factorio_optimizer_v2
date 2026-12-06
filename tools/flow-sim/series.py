@@ -19,7 +19,7 @@ G = [g for g in G if 'pf' in g and 't' in g]
 G.sort(key=lambda g: g['t'])
 hours = G[-1]['t'] / 216000 + 0.01
 rep = f"/tmp/series_{run}.json" if not os.environ.get('FLOW_SIM_SCRATCH') else os.path.join(os.environ['FLOW_SIM_SCRATCH'], f"series_{run}.json")
-r = subprocess.run(['tools/flow-sim/target/release/flow-sim', model, '--hours', f"{hours:.4f}", '--series', str(every), '--quiet', '--report', rep], capture_output=True, text=True)
+r = subprocess.run(['target/release/flow-sim', model, '--hours', f"{hours:.4f}", '--series', str(every), '--quiet', '--report', rep], capture_output=True, text=True)
 if r.returncode:
     print(r.stdout[-1500:], r.stderr[-1500:]); sys.exit(1)
 S = json.load(open(rep))['series']

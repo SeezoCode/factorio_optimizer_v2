@@ -1428,9 +1428,9 @@ The model comes from the game, not from the plan: the check exports the factory 
 part it adds included, so the simulator and the game start from the same thing.
 
 ```bash
-cd tools/flow-sim && cargo build --release && cd ../..
+cargo build --release -p flow-sim
 python3 tools/factorio-verify/verify.py solves/<run> <flags> --export-only    # build, export solves/<run>/flow_sim_model.json, stop
-tools/flow-sim/target/release/flow-sim solves/<run>/flow_sim_model.json --hours 12 --chain --report out.json
+target/release/flow-sim solves/<run>/flow_sim_model.json --hours 12 --chain --report out.json
 python3 tools/flow-sim/compare.py <run> [--hours H]                           # against the game's report or a live run
 python3 tools/flow-sim/replay.py <run> [--hours H]                            # a past run, rebuilt with the code of its day
 ```
@@ -1440,7 +1440,7 @@ decided (`--chain-every H` every H game hours); `--where ITEM[,ITEM]` where item
 `--trace-machine ID` what a machine's flow combinator read and decided each period; `--trace-seg ID` a fluid
 segment; `--dump` every machine, segment and inserter; `--flow ITEM[,ITEM]` each maker and user of an item or fluid against its
 plan; `--seed N` another start for the inserters' shuffle and random products (one seed gives one run: the maps and
-LuaJIT's string hashes have fixed seeds; build in tools/flow-sim so cargo reads its .cargo/config.toml). The report has crafts by game hour, each recipe against plan, what ports took and sources gave, what was
+LuaJIT's string hashes have fixed seeds: .cargo/config.toml at the repository root sets them for the build). The report has crafts by game hour, each recipe against plan, what ports took and sources gave, what was
 voided, relieved, seeded and handed in.
 
 `--diagnose` lists what holds a factory back: machines mostly idle and why their combinators kept them off (waiting

@@ -1,0 +1,69 @@
+{
+ "belt_stack_size": 1,
+ "demand_of": {
+  "automation-science-pack": {
+   "copper-plate": 0.35714285714285715,
+   "iron-gear-wheel": 0.35714285714285715
+  },
+  "copper-cable": {
+   "copper-plate": 1.0932944606413997
+  },
+  "electronic-circuit": {
+   "copper-cable": 3.0612244897959187,
+   "iron-plate": 1.0204081632653061
+  },
+  "inserter": {
+   "electronic-circuit": 1.4285714285714286,
+   "iron-gear-wheel": 1.4285714285714286,
+   "iron-plate": 1.4285714285714286
+  },
+  "iron-gear-wheel": {
+   "iron-plate": 5.102040816326531
+  },
+  "logistic-science-pack": {
+   "inserter": 0.35714285714285715,
+   "transport-belt": 0.35714285714285715
+  },
+  "transport-belt": {
+   "iron-gear-wheel": 0.7142857142857143,
+   "iron-plate": 0.7142857142857143
+  }
+ },
+ "inserter_capacity": 0,
+ "measure_s": 79200,
+ "prime_all": true,
+ "sink_rates": {
+  "automation-science-pack": 2,
+  "logistic-science-pack": 2
+ },
+ "source_rates": [
+  [
+   -0.5,
+   3.5,
+   "copper-plate",
+   2.5218658892128283
+  ],
+  [
+   -0.5,
+   17.5,
+   "iron-plate",
+   8.26530612244898
+  ]
+ ],
+ "speed": 1000,
+ "target_at": [
+  [
+   23.5,
+   13.5
+  ],
+  [
+   23.5,
+   17.5
+  ]
+ ],
+ "targets": [
+  "automation-science-pack",
+  "logistic-science-pack"
+ ],
+ "warmup_s": 7200
+}

@@ -61,14 +61,28 @@ impl Diag {
         }
         for (&a, bs) in next.iter() {
             let on_loop = bs.iter().any(|b| {
-                next.get(b).map(|cs| cs.contains(&a) || cs.iter().any(|c| next.get(c).map(|ds| ds.contains(&a)).unwrap_or(false))).unwrap_or(false)
+                next.get(b)
+                    .map(|cs| {
+                        cs.contains(&a) || cs.iter().any(|c| next.get(c).map(|ds| ds.contains(&a)).unwrap_or(false))
+                    })
+                    .unwrap_or(false)
             });
             if on_loop && !li.contains(&a) {
                 li.push(a);
             }
         }
         li.sort_by_key(|s| w.sig.name(*s).to_string());
-        Diag { loop_stock: vec![], temp_blocked: HashMap::default(), loop_items: li, unheard: HashMap::default(), makers_of: None, user_item: HashMap::default(), short_of: HashMap::default(), queued_past: HashMap::default(), queued_at: HashMap::default() }
+        Diag {
+            loop_stock: vec![],
+            temp_blocked: HashMap::default(),
+            loop_items: li,
+            unheard: HashMap::default(),
+            makers_of: None,
+            user_item: HashMap::default(),
+            short_of: HashMap::default(),
+            queued_past: HashMap::default(),
+            queued_at: HashMap::default(),
+        }
     }
 
     /// Everything of one item in the factory: machines (in, out), belts, chests, hands.
@@ -97,7 +111,16 @@ impl Diag {
 
     /// Items of `sig` on a belt downstream of a point: on path `p` past position `from`, then along its exits (paths and
     /// both sides of splitters), up to `hops` paths. With the machines whose inserters pick from those paths.
-    fn downstream(w: &World, p: usize, from: f32, sig: Sig, hops: usize, seen: &mut HashSet<usize>, users: &mut Vec<usize>, pick_at: &HashMap<usize, Vec<(f32, usize)>>) -> i64 {
+    fn downstream(
+        w: &World,
+        p: usize,
+        from: f32,
+        sig: Sig,
+        hops: usize,
+        seen: &mut HashSet<usize>,
+        users: &mut Vec<usize>,
+        pick_at: &HashMap<usize, Vec<(f32, usize)>>,
+    ) -> i64 {
         if hops == 0 || !seen.insert(p) {
             return 0;
         }
@@ -109,7 +132,9 @@ impl Diag {
             }
         }
         match path.exit {
-            crate::belts::Exit::Path(q, off) => n += Self::downstream(w, q, off - 0.01, sig, hops - 1, seen, users, pick_at),
+            crate::belts::Exit::Path(q, off) => {
+                n += Self::downstream(w, q, off - 0.01, sig, hops - 1, seen, users, pick_at)
+            }
             crate::belts::Exit::Split(si, lane) => {
                 for side in 0..2 {
                     if let Some(q) = w.belts.splitters[si].outs[side][lane] {
@@ -153,7 +178,11 @@ impl Diag {
                 let mut seen = HashSet::default();
                 for &b in bs.iter() {
                     for l in w.belts.ents[b].lanes.iter().flatten() {
-                        at += w.belts.paths[l.0].items.iter().filter(|x| x.0 == ing.sig && x.1 >= l.1 && x.1 <= l.1 + l.2).count();
+                        at += w.belts.paths[l.0]
+                            .items
+                            .iter()
+                            .filter(|x| x.0 == ing.sig && x.1 >= l.1 && x.1 <= l.1 + l.2)
+                            .count();
                         n += Self::downstream(w, l.0, l.1 + l.2, ing.sig, 64, &mut seen, &mut users, &pick_at);
                     }
                 }
@@ -239,7 +268,13 @@ impl Diag {
                     }
                     // (The asker's own recipe gives the item back: a loop of its own, nobody else makes it there.)
                     let own = makers.is_empty()
-                        && w.combinators[rt.comb].conn.in_red.and_then(|red| w.machines.iter().find(|m| m.conn.red == Some(red))).and_then(|m| m.recipe).map(|r| w.recipes[r].products.iter().any(|p| w.sig.name(p.sig) == item.as_str())).unwrap_or(false);
+                        && w.combinators[rt.comb]
+                            .conn
+                            .in_red
+                            .and_then(|red| w.machines.iter().find(|m| m.conn.red == Some(red)))
+                            .and_then(|m| m.recipe)
+                            .map(|r| w.recipes[r].products.iter().any(|p| w.sig.name(p.sig) == item.as_str()))
+                            .unwrap_or(false);
                     let why = if own {
                         "its own return only (a loop of its own)".to_string()
                     } else if makers.is_empty() {
@@ -262,7 +297,11 @@ impl Diag {
             }
             if let Some(r) = m.recipe {
                 for i in w.recipes[r].ingredients.iter() {
-                    let have = if i.fluid { m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, i.sig) as f64 };
+                    let have = if i.fluid {
+                        m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>()
+                    } else {
+                        inv_get(&m.input, i.sig) as f64
+                    };
                     if have + 1e-6 < i.amount {
                         *self.short_of.entry(i.sig).or_insert(0) += 1;
                     }
@@ -284,12 +323,16 @@ impl Diag {
                     .boxes
                     .iter()
                     .filter(|b| b.fluid == Some(ing.sig))
-                    .filter(|b| ing.min_temp.map(|t| b.temp >= t - 1e-6).unwrap_or(true) && ing.max_temp.map(|t| b.temp <= t + 1e-6).unwrap_or(true))
+                    .filter(|b| {
+                        ing.min_temp.map(|t| b.temp >= t - 1e-6).unwrap_or(true)
+                            && ing.max_temp.map(|t| b.temp <= t + 1e-6).unwrap_or(true)
+                    })
                     .map(|b| b.amount)
                     .sum();
                 if have + 1e-6 >= ing.amount && ok + 1e-6 < ing.amount {
                     let temp = m.boxes.iter().find(|b| b.fluid == Some(ing.sig)).map(|b| b.temp).unwrap_or(0.0);
-                    let e = self.temp_blocked.entry((mi, ing.sig)).or_insert((0, temp, ing.min_temp.unwrap_or(f64::NAN)));
+                    let e =
+                        self.temp_blocked.entry((mi, ing.sig)).or_insert((0, temp, ing.min_temp.unwrap_or(f64::NAN)));
                     e.0 += 1;
                     e.1 = temp;
                 }
@@ -310,11 +353,14 @@ impl Diag {
             gaps.entry(what.clone()).or_default().push(*id);
         }
         let mut gv: Vec<(&String, &Vec<u64>)> = gaps.iter().collect();
-        gv.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+        gv.sort_by_key(|a| std::cmp::Reverse(a.1.len()));
         for (what, ids) in gv.iter().take(20) {
             let _ = writeln!(out, "  {} x{} (e.g. #{:?})", what, ids.len(), &ids[..ids.len().min(4)]);
         }
-        js.insert("gaps".into(), serde_json::json!(gv.iter().map(|(k, v)| serde_json::json!({"what": k, "ids": v})).collect::<Vec<_>>()));
+        js.insert(
+            "gaps".into(),
+            serde_json::json!(gv.iter().map(|(k, v)| serde_json::json!({"what": k, "ids": v})).collect::<Vec<_>>()),
+        );
         // 1. machines mostly not working, and why their cells decided so
         let mut cell_of: HashMap<usize, usize> = HashMap::default();
         for (ci, c) in cells.rt.iter().enumerate() {
@@ -345,14 +391,21 @@ impl Diag {
         for &(work, mi) in idle.iter().take(60) {
             let m = &w.machines[mi];
             let tot: f64 = m.status_ticks.iter().sum::<f64>().max(1e-9);
-            let st: Vec<String> = (0..8).filter(|&k| m.status_ticks[k] / tot >= 0.05).map(|k| format!("{} {:.0}%", STATUSES[k].name(), 100.0 * m.status_ticks[k] / tot)).collect();
+            let st: Vec<String> = (0..8)
+                .filter(|&k| m.status_ticks[k] / tot >= 0.05)
+                .map(|k| format!("{} {:.0}%", STATUSES[k].name(), 100.0 * m.status_ticks[k] / tot))
+                .collect();
             let why: String = match cell_of.get(&mi) {
                 Some(&ci) => {
                     let c = &cells.rt[ci];
                     let n: u32 = c.why.values().sum::<u32>().max(1);
                     let mut v: Vec<(&String, &u32)> = c.why.iter().collect();
                     v.sort_by(|a, b| b.1.cmp(a.1));
-                    v.iter().take(4).map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64)).collect::<Vec<_>>().join(", ")
+                    v.iter()
+                        .take(4)
+                        .map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 }
                 None => "no cell".into(),
             };
@@ -361,14 +414,29 @@ impl Diag {
                     .ingredients
                     .iter()
                     .filter(|i| {
-                        let have = if i.fluid { m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, i.sig) as f64 };
+                        let have = if i.fluid {
+                            m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>()
+                        } else {
+                            inv_get(&m.input, i.sig) as f64
+                        };
                         have + 1e-6 < i.amount
                     })
                     .map(|i| name(i.sig))
                     .collect(),
                 None => vec![],
             };
-            let _ = writeln!(out, "  #{} {} [{}] crafts {} working {:.0}% | {} | cell: {} | short now: {:?}", m.id, m.name, rname(m), m.finished, 100.0 * work, st.join(", "), why, short);
+            let _ = writeln!(
+                out,
+                "  #{} {} [{}] crafts {} working {:.0}% | {} | cell: {} | short now: {:?}",
+                m.id,
+                m.name,
+                rname(m),
+                m.finished,
+                100.0 * work,
+                st.join(", "),
+                why,
+                short
+            );
             jidle.push(serde_json::json!({"id": m.id, "recipe": rname(m), "crafts": m.finished, "working": work, "status": st, "cell": why, "short": short}));
         }
         js.insert("idle".into(), serde_json::Value::Array(jidle));
@@ -377,7 +445,10 @@ impl Diag {
         // bringing (or taking) its items swing nearly all the time: too few or too slow inserters, a layout fault;
         // while they mostly wait to pick, the supply is short instead (upstream), and while they wait to drop, the
         // belt past them is full.
-        let _ = writeln!(out, "== inserter-bound machines (behind plan, starved or full 10%+ of the time, its inserters swinging 85%+)");
+        let _ = writeln!(
+            out,
+            "== inserter-bound machines (behind plan, starved or full 10%+ of the time, its inserters swinging 85%+)"
+        );
         let share = |i: &Inserter| -> (f64, f64, f64) {
             let t = (i.t_ready + i.t_swing + i.t_drop + i.t_off).max(1e-9);
             (i.t_swing / t, i.t_ready / t, i.t_drop / t)
@@ -430,7 +501,18 @@ impl Diag {
                     })
                     .collect();
                 let what = if side == "in" { "starved" } else { "full" };
-                let _ = writeln!(out, "  #{} [{}] {} {:.0}%: {} of its {} {} inserters busy: {}", m.id, rname(m), what, 100.0 * frac, busy.len(), list.len(), side, desc.join("; "));
+                let _ = writeln!(
+                    out,
+                    "  #{} [{}] {} {:.0}%: {} of its {} {} inserters busy: {}",
+                    m.id,
+                    rname(m),
+                    what,
+                    100.0 * frac,
+                    busy.len(),
+                    list.len(),
+                    side,
+                    desc.join("; ")
+                );
                 jib.push(serde_json::json!({"id": m.id, "recipe": rname(m), "side": side, "share": frac, "busy": busy.len(), "of": list.len()}));
             }
         }
@@ -460,7 +542,11 @@ impl Diag {
                     let n: u32 = c.why.values().sum::<u32>().max(1);
                     let mut v: Vec<(&String, &u32)> = c.why.iter().collect();
                     v.sort_by(|a, b| b.1.cmp(a.1));
-                    v.iter().take(3).map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64)).collect::<Vec<_>>().join(", ")
+                    v.iter()
+                        .take(3)
+                        .map(|(k, x)| format!("{} {:.0}%", k, 100.0 * **x as f64 / n as f64))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 }
                 None => "no cell".into(),
             };
@@ -469,22 +555,40 @@ impl Diag {
                     .ingredients
                     .iter()
                     .filter(|i| {
-                        let have = if i.fluid { m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, i.sig) as f64 };
+                        let have = if i.fluid {
+                            m.boxes.iter().filter(|b| b.fluid == Some(i.sig)).map(|b| b.amount).sum::<f64>()
+                        } else {
+                            inv_get(&m.input, i.sig) as f64
+                        };
                         have + 1e-6 < i.amount
                     })
                     .map(|i| name(i.sig))
                     .collect(),
                 None => vec![],
             };
-            let last = if lc == 0 { "never".to_string() } else { format!("h {:.2}", (lc.saturating_sub(w.t0)) as f64 / 216000.0) };
-            let _ = writeln!(out, "  last {} #{} [{}] crafts {} now {:?} short {:?} | cell: {}", last, m.id, rname(m), m.finished, m.status, short, why);
+            let last = if lc == 0 {
+                "never".to_string()
+            } else {
+                format!("h {:.2}", (lc.saturating_sub(w.t0)) as f64 / 216000.0)
+            };
+            let _ = writeln!(
+                out,
+                "  last {} #{} [{}] crafts {} now {:?} short {:?} | cell: {}",
+                last,
+                m.id,
+                rname(m),
+                m.finished,
+                m.status,
+                short,
+                why
+            );
             jstall.push(serde_json::json!({"id": m.id, "recipe": rname(m), "last_h": if lc == 0 { serde_json::Value::Null } else { serde_json::json!((lc.saturating_sub(w.t0)) as f64 / 216000.0) }, "crafts": m.finished, "short": short, "cell": why}));
         }
         js.insert("stalled".into(), serde_json::Value::Array(jstall));
         // 1c. unheard waits
         let _ = writeln!(out, "== waits no maker answers (a user asks on a channel; every maker's cell stays off)");
         let mut uh: Vec<(&(usize, String), &(u32, String, String))> = self.unheard.iter().collect();
-        uh.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+        uh.sort_by_key(|a| std::cmp::Reverse(a.1 .0));
         let mut juh = vec![];
         let mach_of_cell = |ci: usize| -> Option<&Machine> {
             let red = w.combinators[cells.rt[ci].comb].conn.in_red?;
@@ -493,13 +597,27 @@ impl Diag {
         // (Makers off by their rate cap while the user is within its own plan: the rule as meant; counted only.)
         let n_cap = uh.iter().filter(|x| x.1 .2.split(", ").all(|w| w == "cap")).count();
         if n_cap > 0 {
-            let _ = writeln!(out, "  ({} waits answered by makers at their rate cap only, the users within their plan: not listed)", n_cap);
+            let _ = writeln!(
+                out,
+                "  ({} waits answered by makers at their rate cap only, the users within their plan: not listed)",
+                n_cap
+            );
         }
         uh.retain(|x| !x.1 .2.split(", ").all(|w| w == "cap"));
         for ((ci, ch), (n, item, why)) in uh.iter().take(30) {
             let m = mach_of_cell(*ci);
             let (mid, mr) = m.map(|m| (m.id, rname(m))).unwrap_or((0, "-".into()));
-            let _ = writeln!(out, "  #{} [{}] asks {} ({}) in {} of {} snapshots; makers: {}", mid, mr, item, ch, n, self.loop_stock.len(), why);
+            let _ = writeln!(
+                out,
+                "  #{} [{}] asks {} ({}) in {} of {} snapshots; makers: {}",
+                mid,
+                mr,
+                item,
+                ch,
+                n,
+                self.loop_stock.len(),
+                why
+            );
             juh.push(serde_json::json!({"id": mid, "recipe": mr, "item": item, "channel": ch, "snapshots": n, "makers": why}));
         }
         js.insert("unheard".into(), serde_json::Value::Array(juh));
@@ -507,7 +625,7 @@ impl Diag {
         let _ = writeln!(out, "== fluid at the wrong temperature (machine holds enough, too cold or hot)");
         let mut jt = vec![];
         let mut tb: Vec<(&(usize, Sig), &(u32, f64, f64))> = self.temp_blocked.iter().collect();
-        tb.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+        tb.sort_by_key(|a| std::cmp::Reverse(a.1 .0));
         for ((mi, s), (n, temp, need)) in tb.iter().take(30) {
             let m = &w.machines[*mi];
             // the temperatures its makers put out
@@ -524,7 +642,18 @@ impl Diag {
             }
             makers.sort();
             makers.dedup();
-            let _ = writeln!(out, "  #{} [{}] {} at {:.0} needs {:.0}+ ({} of {} snapshots); makers {:?}", m.id, rname(m), name(*s), temp, need, n, self.loop_stock.len(), makers);
+            let _ = writeln!(
+                out,
+                "  #{} [{}] {} at {:.0} needs {:.0}+ ({} of {} snapshots); makers {:?}",
+                m.id,
+                rname(m),
+                name(*s),
+                temp,
+                need,
+                n,
+                self.loop_stock.len(),
+                makers
+            );
             jt.push(serde_json::json!({"id": m.id, "recipe": rname(m), "fluid": name(*s), "temp": temp, "min": need, "snapshots": n, "makers": makers}));
         }
         js.insert("temperature".into(), serde_json::Value::Array(jt));
@@ -563,7 +692,8 @@ impl Diag {
                 continue;
             }
             let tail = prev.unwrap_or(0.0);
-            let picked_here = pick_paths.get(&pi).map(|v| v.iter().any(|&(a, z)| z > tail && a < p.len)).unwrap_or(false);
+            let picked_here =
+                pick_paths.get(&pi).map(|v| v.iter().any(|&(a, z)| z > tail && a < p.len)).unwrap_or(false);
             if picked_here {
                 continue;
             }
@@ -604,7 +734,11 @@ impl Diag {
                     }
                 }
             }
-            let end = ["users downstream", "a port", "a splitter", "loop", "dead end"].iter().find(|e| ends.contains(**e)).unwrap_or(&"dead end").to_string();
+            let end = ["users downstream", "a port", "a splitter", "loop", "dead end"]
+                .iter()
+                .find(|e| ends.contains(**e))
+                .unwrap_or(&"dead end")
+                .to_string();
             if end == "users downstream" {
                 continue;
             }
@@ -612,20 +746,37 @@ impl Diag {
             for &(s, _) in p.items.iter() {
                 *what.entry(s).or_insert(0) += 1;
             }
-            let ents: Vec<u64> = w.belts.ents.iter().filter(|b| b.lanes.iter().any(|l| l.map(|x| x.0 == pi).unwrap_or(false))).map(|b| b.id).collect();
+            let ents: Vec<u64> = w
+                .belts
+                .ents
+                .iter()
+                .filter(|b| b.lanes.iter().any(|l| l.map(|x| x.0 == pi).unwrap_or(false)))
+                .map(|b| b.id)
+                .collect();
             st.push((q, pi, end, what, ents.first().cloned(), ents.last().cloned()));
         }
-        st.sort_by(|a, b| b.0.cmp(&a.0));
+        st.sort_by_key(|a| std::cmp::Reverse(a.0));
         // (A queue in front of a port's closed gate is the normal case: counted, not listed.)
-        let (ports, n_port): (i64, usize) = st.iter().filter(|x| x.2 == "a port").fold((0, 0), |(a, n), x| (a + x.0 as i64, n + 1));
+        let (ports, n_port): (i64, usize) =
+            st.iter().filter(|x| x.2 == "a port").fold((0, 0), |(a, n), x| (a + x.0 as i64, n + 1));
         if n_port > 0 {
-            let _ = writeln!(out, "  ({} queues at ports' closed gates hold {} items: normal, not listed)", n_port, ports);
+            let _ =
+                writeln!(out, "  ({} queues at ports' closed gates hold {} items: normal, not listed)", n_port, ports);
         }
         st.retain(|x| x.2 != "a port");
         let mut js_st = vec![];
         for (q, pi, end, what, a, z) in st.iter().take(25) {
             let items: Vec<String> = what.iter().map(|(&s, &n)| format!("{} {}", name(s), n)).collect();
-            let _ = writeln!(out, "  path P{} ({} queued) belts #{:?}..#{:?} ends in {}: {}", pi, q, a, z, end, items.join(", "));
+            let _ = writeln!(
+                out,
+                "  path P{} ({} queued) belts #{:?}..#{:?} ends in {}: {}",
+                pi,
+                q,
+                a,
+                z,
+                end,
+                items.join(", ")
+            );
             js_st.push(serde_json::json!({"path": pi, "queued": q, "from": a, "to": z, "end": end, "items": items}));
         }
         js.insert("stranded".into(), serde_json::Value::Array(js_st));
@@ -644,14 +795,24 @@ impl Diag {
                 .iter()
                 .filter(|i| i.pickup == Target::Machine(mi))
                 .map(|i| match &i.drop {
-                    Target::Belt(b) => format!("belt #{}{}", w.belts.ents[*b].id, if i.disabled_cb { " (held)" } else { "" }),
+                    Target::Belt(b) => {
+                        format!("belt #{}{}", w.belts.ents[*b].id, if i.disabled_cb { " (held)" } else { "" })
+                    }
                     Target::Machine(t) => format!("machine #{}", w.machines[*t].id),
                     Target::Container(c) => format!("chest #{}", w.containers[*c].id),
                     Target::None => "-".into(),
                 })
                 .collect();
             let outv: Vec<String> = m.output.iter().map(|(&s, &n)| format!("{} {}", name(s), n)).collect();
-            let _ = writeln!(out, "  #{} [{}] full {:.0}% out {:?} takers {:?}", m.id, rname(m), 100.0 * full, outv, takers);
+            let _ = writeln!(
+                out,
+                "  #{} [{}] full {:.0}% out {:?} takers {:?}",
+                m.id,
+                rname(m),
+                100.0 * full,
+                outv,
+                takers
+            );
             jb.push(serde_json::json!({"id": m.id, "recipe": rname(m), "full": full, "out": outv, "takers": takers}));
         }
         js.insert("blocked".into(), serde_json::Value::Array(jb));
@@ -668,13 +829,19 @@ impl Diag {
             }
             let first_full = row.iter().position(|&x| x > 0).unwrap_or(0);
             let dry = if *row.last().unwrap_or(&1) == 0 {
-                row.iter().enumerate().skip(first_full).find(|(i, _)| row[*i..].iter().all(|&x| x == 0)).map(|(i, _)| self.loop_stock[i].0)
+                row.iter()
+                    .enumerate()
+                    .skip(first_full)
+                    .find(|(i, _)| row[*i..].iter().all(|&x| x == 0))
+                    .map(|(i, _)| self.loop_stock[i].0)
             } else {
                 None
             };
             rows.push((dry, s, row));
         }
-        rows.sort_by(|a, b| b.0.is_some().cmp(&a.0.is_some()).then(a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal)));
+        rows.sort_by(|a, b| {
+            b.0.is_some().cmp(&a.0.is_some()).then(a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        });
         for (dry, s, row) in rows.iter() {
             let tag = dry.map(|h| format!("  RAN DRY at h {:.1}", h)).unwrap_or_default();
             let _ = writeln!(out, "  {:32} {:?}{}", name(*s), row, tag);
@@ -683,7 +850,10 @@ impl Diag {
         js.insert("loop_stock".into(), serde_json::Value::Object(jl));
 
         // 6. item balance
-        let _ = writeln!(out, "== item balance over the run (made, used, ports took, sources gave, relieved, seeded+kit, now)");
+        let _ = writeln!(
+            out,
+            "== item balance over the run (made, used, ports took, sources gave, relieved, seeded+kit, now)"
+        );
         let mut made: HashMap<Sig, f64> = HashMap::default();
         let mut used: HashMap<Sig, f64> = HashMap::default();
         for m in w.machines.iter() {
@@ -703,7 +873,14 @@ impl Diag {
                 inv_add(&mut taken, a, b);
             }
         }
-        let mut keys: Vec<Sig> = made.keys().chain(used.keys()).cloned().collect::<HashSet<_>>().into_iter().filter(|s| !w.sig.name(*s).starts_with("fluid/")).collect();
+        let mut keys: Vec<Sig> = made
+            .keys()
+            .chain(used.keys())
+            .cloned()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .filter(|s| !w.sig.name(*s).starts_with("fluid/"))
+            .collect();
         keys.sort_by(|a, b| {
             let fa = (made.get(a).unwrap_or(&0.0) - used.get(a).unwrap_or(&0.0)).abs();
             let fb = (made.get(b).unwrap_or(&0.0) - used.get(b).unwrap_or(&0.0)).abs();
@@ -721,14 +898,31 @@ impl Diag {
                 inv_get(&w.seeded, *s) + inv_get(&w.bootstrapped, *s),
                 now,
             );
-            let _ = writeln!(out, "  {:32} made {:8.0} used {:8.0} ports {:6} sources {:6} relieved {:6} seeded {:5} now {:6}", name(*s), row.0, row.1, row.2, row.3, row.4, row.5, row.6);
+            let _ = writeln!(
+                out,
+                "  {:32} made {:8.0} used {:8.0} ports {:6} sources {:6} relieved {:6} seeded {:5} now {:6}",
+                name(*s),
+                row.0,
+                row.1,
+                row.2,
+                row.3,
+                row.4,
+                row.5,
+                row.6
+            );
             jbal.push(serde_json::json!({"item": name(*s), "made": row.0, "used": row.1, "ports": row.2, "sources": row.3, "relieved": row.4, "seeded": row.5, "now": row.6}));
         }
         js.insert("balance".into(), serde_json::Value::Array(jbal));
 
         // 7. leaks: what ports and relief exits took of an item while machines stood short of it
         let _ = writeln!(out, "== leaks: items ports or relief took while machines stood short of them (machines short, a snapshot's mean)");
-        let targets: HashSet<Sig> = w.machines.iter().filter(|m| m.target).filter_map(|m| m.recipe).flat_map(|r| w.recipes[r].products.iter().map(|p| p.sig)).collect();
+        let targets: HashSet<Sig> = w
+            .machines
+            .iter()
+            .filter(|m| m.target)
+            .filter_map(|m| m.recipe)
+            .flat_map(|r| w.recipes[r].products.iter().map(|p| p.sig))
+            .collect();
         let n_snap = self.loop_stock.len().max(1) as f64;
         let mut lk: Vec<(i64, Sig)> = vec![];
         for (&sg, &n) in self.short_of.iter() {
@@ -740,11 +934,19 @@ impl Diag {
                 lk.push((gone, sg));
             }
         }
-        lk.sort_by(|a, b| b.0.cmp(&a.0));
+        lk.sort_by_key(|a| std::cmp::Reverse(a.0));
         let mut jlk = vec![];
-        for &(gone, sg) in lk.iter().take(25) {
+        for &(_, sg) in lk.iter().take(25) {
             let short = *self.short_of.get(&sg).unwrap_or(&0) as f64 / n_snap;
-            let _ = writeln!(out, "  {:32} ports {:6} relieved {:6} made {:8.0} machines short {:.1}", name(sg), inv_get(&taken, sg), inv_get(&w.relieved, sg), made.get(&sg).unwrap_or(&0.0), short);
+            let _ = writeln!(
+                out,
+                "  {:32} ports {:6} relieved {:6} made {:8.0} machines short {:.1}",
+                name(sg),
+                inv_get(&taken, sg),
+                inv_get(&w.relieved, sg),
+                made.get(&sg).unwrap_or(&0.0),
+                short
+            );
             jlk.push(serde_json::json!({"item": name(sg), "ports": inv_get(&taken, sg), "relieved": inv_get(&w.relieved, sg), "made": made.get(&sg).unwrap_or(&0.0), "short": short}));
         }
         js.insert("leaks".into(), serde_json::Value::Array(jlk));
@@ -756,10 +958,25 @@ impl Diag {
         let mut jqp = vec![];
         for (&(mi, sg), (k, most, users)) in qp.iter().take(25) {
             let m = &w.machines[mi];
-            let us: Vec<String> = users.iter().take(4).map(|&u| format!("#{} [{}]", w.machines[u].id, rname(&w.machines[u]))).collect();
+            let us: Vec<String> =
+                users.iter().take(4).map(|&u| format!("#{} [{}]", w.machines[u].id, rname(&w.machines[u]))).collect();
             let held = *self.queued_at.get(&(mi, sg)).unwrap_or(&0);
-            let note = if held > 0 { format!(" (in {} of them on its own pickup belt too: its inserter held)", held) } else { String::new() };
-            let _ = writeln!(out, "  #{} [{}] short of {} in {} snapshots, up to {} queued past it{}; further users {}", m.id, rname(m), name(sg), k, most, note, us.join(", "));
+            let note = if held > 0 {
+                format!(" (in {} of them on its own pickup belt too: its inserter held)", held)
+            } else {
+                String::new()
+            };
+            let _ = writeln!(
+                out,
+                "  #{} [{}] short of {} in {} snapshots, up to {} queued past it{}; further users {}",
+                m.id,
+                rname(m),
+                name(sg),
+                k,
+                most,
+                note,
+                us.join(", ")
+            );
             jqp.push(serde_json::json!({"id": m.id, "recipe": rname(m), "item": name(sg), "snapshots": k, "most": most, "users": users.iter().map(|&u| w.machines[u].id).collect::<Vec<_>>()}));
         }
         js.insert("queued_past".into(), serde_json::Value::Array(jqp));
@@ -777,7 +994,15 @@ pub fn chain(w: &World, cells: &Cells, max_depth: usize) -> String {
         .iter()
         .enumerate()
         .filter_map(|(mi, m)| {
-            cells.rt.iter().position(|c| m.conn.red.is_some() && w.combinators[c.comb].conn.in_red == m.conn.red && c.program.as_deref() == Some("flow")).map(|ci| (mi, ci))
+            cells
+                .rt
+                .iter()
+                .position(|c| {
+                    m.conn.red.is_some()
+                        && w.combinators[c.comb].conn.in_red == m.conn.red
+                        && c.program.as_deref() == Some("flow")
+                })
+                .map(|ci| (mi, ci))
         })
         .collect();
     let mut makers: HashMap<Sig, Vec<usize>> = HashMap::default();
@@ -789,7 +1014,8 @@ pub fn chain(w: &World, cells: &Cells, max_depth: usize) -> String {
         }
     }
     let mut seen = HashSet::default();
-    let mut stack: Vec<(usize, usize)> = w.machines.iter().enumerate().filter(|(_, m)| m.target).map(|(i, _)| (i, 0)).collect();
+    let mut stack: Vec<(usize, usize)> =
+        w.machines.iter().enumerate().filter(|(_, m)| m.target).map(|(i, _)| (i, 0)).collect();
     stack.reverse();
     while let Some((mi, d)) = stack.pop() {
         if d > max_depth || !seen.insert(mi) {
@@ -802,13 +1028,22 @@ pub fn chain(w: &World, cells: &Cells, max_depth: usize) -> String {
         };
         let mut short = vec![];
         for ing in w.recipes[r].ingredients.iter() {
-            let have = if ing.fluid { m.boxes.iter().filter(|b| b.fluid == Some(ing.sig)).map(|b| b.amount).sum::<f64>() } else { inv_get(&m.input, ing.sig) as f64 };
+            let have = if ing.fluid {
+                m.boxes.iter().filter(|b| b.fluid == Some(ing.sig)).map(|b| b.amount).sum::<f64>()
+            } else {
+                inv_get(&m.input, ing.sig) as f64
+            };
             if have < ing.amount {
                 short.push((ing.sig, have));
             }
         }
-        let fuel = m.burner.as_ref().map(|b| if b.fuel.is_empty() && b.remaining <= 0.0 { " NO FUEL" } else { "" }).unwrap_or("");
-        let why = cell_of.get(&mi).and_then(|&ci| cells.mem_str(ci, "why")).map(|x| format!(" ({})", x)).unwrap_or_default();
+        let fuel = m
+            .burner
+            .as_ref()
+            .map(|b| if b.fuel.is_empty() && b.remaining <= 0.0 { " NO FUEL" } else { "" })
+            .unwrap_or("");
+        let why =
+            cell_of.get(&mi).and_then(|&ci| cells.mem_str(ci, "why")).map(|x| format!(" ({})", x)).unwrap_or_default();
         let _ = writeln!(
             out,
             "{}#{} [{}] {:?}{}{} crafts {} short {:?}",

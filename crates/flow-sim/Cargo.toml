@@ -1,0 +1,23 @@
+[package]
+name = "flow-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A fast model of a Factorio factory's item flow: its input built from the optimizer's layout, or from the in-game check's export (tools/factorio-verify)"
+
+[lib]
+name = "flow_sim"
+path = "src/lib.rs"
+
+[[bin]]
+name = "flow-sim"
+path = "src/main.rs"
+
+[dependencies]
+fo-core = { path = "../fo-core" }
+mlua = { version = "0.10", features = ["luajit52", "vendored"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+indexmap = { workspace = true }
+anyhow = { workspace = true }
+flate2 = { workspace = true }

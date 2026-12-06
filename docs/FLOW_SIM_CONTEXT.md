@@ -32,7 +32,8 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   what the check builds (relief exits, gates); flow combinators run their programs.
 - **The check's scripts that act at L1c** reimplemented: sources (raw inputs), sinks (overflow ports opening),
   loop starters in the warm-up, the carrier kit, the relief script where no exit stands, place chests.
-- Crate: `tools/flow-sim` (binary `flow-sim`).
+- Crate: `crates/flow-sim` in the workspace (library `flow_sim`, binary `flow-sim`; moved from tools/flow-sim on
+  2026-12-05; its Python helpers stay in tools/flow-sim).
 
 ## Status
 
@@ -154,8 +155,8 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 - Export: `verify.py <run> <flags> --export-model solves/<run>/flow_sim_model.json` (exports at the build, then the
   game runs as usual) or `--export-only` (build, export, stop: minutes). Live: `tools/flow-sim/export_live.py <run>`
   (games started with the exporter only).
-- Run: `tools/flow-sim/target/release/flow-sim <model.json> [--hours H] [--report out.json] [--chain] [--dump]
-  [--trace-machine N] [--trace-seg ID]`; build with `cd tools/flow-sim && cargo build --release`.
+- Run: `target/release/flow-sim <model.json> [--hours H] [--report out.json] [--chain] [--dump]
+  [--trace-machine N] [--trace-seg ID]`; build with `cargo build --release -p flow-sim`.
 - Compare with the game: `python3 tools/flow-sim/compare.py <run> [model] [--hours H] [--programs DIR]` (pack crafts
   by hour, recipes).
 - Replay a past run with its own code: `FLOW_SIM_SCRATCH=<dir> python3 tools/flow-sim/replay.py <run> [--hours H]
@@ -191,7 +192,7 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   hop 18 of 26 on the gas-bladder belt, 292 bladders queued at the end for the acetylene maker).
 - **Deterministic since 2026-11-30 10:40**: maps use a fixed hasher (world.rs `HashMap`/`HashSet` aliases: SipHash
   with zero keys; write `HashMap::default()`, not `new()`), and LuaJIT is built with `LUAJIT_SECURITY_PRNG=0`
-  (tools/flow-sim/.cargo/config.toml, read only when cargo runs in tools/flow-sim; after changing it `cargo clean -p
+  (.cargo/config.toml at the repository root since the move into the workspace; after changing it `cargo clean -p
   mlua-sys`), so its string hashes and `pairs` order are the same in every process. One `--seed` gives one run
   (py1_x1 3 h: identical reports). Results before that differed between processes with one seed.
 - Found with them on 2026-11-29 night, fixed in the check's builder: (a) a raw source's belt network had unknown

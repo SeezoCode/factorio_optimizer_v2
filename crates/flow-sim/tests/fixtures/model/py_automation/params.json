@@ -1,0 +1,175 @@
+{
+ "belt_stack_size": 1,
+ "demand_of": {
+  "automation-science-pack": {
+   "native-flora": 0.20408163265306123,
+   "planter-box": 0.04081632653061225,
+   "small-parts-01": 0.04081632653061225
+  },
+  "bolts": {
+   "iron-stick": 0.06632440564730681
+  },
+  "copper-cable": {
+   "copper-plate": 0.03316220282365341
+  },
+  "copper-plate": {
+   "copper-ore": 0.27612609698062435
+  },
+  "empty-planter-box": {
+   "iron-plate": 0.04421627043153789,
+   "stone-brick": 0.17686508172615154,
+   "wood": 0.08843254086307578
+  },
+  "iron-gear-wheel": {
+   "iron-plate": 0.04421627043153787
+  },
+  "iron-plate": {
+   "iron-ore": 1.0237328085336073
+  },
+  "iron-stick": {
+   "iron-plate": 0.034515762122578036
+  },
+  "molten-salt": {
+   "coal": 0.13264881129461362,
+   "salt": 1.061190490356909
+  },
+  "planter-box": {
+   "ash": 0.12744689712619744,
+   "empty-planter-box": 0.04248229904206581,
+   "soil": 0.21241149521032904
+  },
+  "small-parts-01": {
+   "bolts": 0.06372344856309872,
+   "copper-cable": 0.06372344856309872,
+   "iron-gear-wheel": 0.021241149521032905
+  },
+  "stone-brick": {
+   "stone": 0.36816812930749915
+  }
+ },
+ "inserter_capacity": 7,
+ "measure_s": 79200,
+ "overflow": [
+  "ash",
+  "bolts",
+  "copper-cable",
+  "copper-plate",
+  "empty-planter-box",
+  "iron-gear-wheel",
+  "iron-plate",
+  "iron-stick",
+  "planter-box",
+  "small-parts-01",
+  "soil",
+  "stone-brick"
+ ],
+ "overflow_at": [
+  [
+   51.5,
+   -0.5
+  ],
+  [
+   76.5,
+   10.5
+  ],
+  [
+   30.5,
+   -0.5
+  ],
+  [
+   10.5,
+   76.5
+  ],
+  [
+   76.5,
+   11.5
+  ],
+  [
+   76.5,
+   30.5
+  ],
+  [
+   34.5,
+   76.5
+  ],
+  [
+   9.5,
+   76.5
+  ],
+  [
+   21.5,
+   -0.5
+  ],
+  [
+   28.5,
+   -0.5
+  ],
+  [
+   -0.5,
+   47.5
+  ],
+  [
+   76.5,
+   32.5
+  ]
+ ],
+ "prime_all": true,
+ "sink_rates": {
+  "automation-science-pack": 0.020408163265306124
+ },
+ "source_rates": [
+  [
+   26.5,
+   -0.5,
+   "native-flora",
+   0.20408163265306123
+  ],
+  [
+   -0.5,
+   25.5,
+   "copper-ore",
+   0.27612609698062435
+  ],
+  [
+   76.5,
+   24.5,
+   "wood",
+   0.08843254086307578
+  ],
+  [
+   39.5,
+   76.5,
+   "iron-ore",
+   1.0237328085336073
+  ],
+  [
+   11.5,
+   76.5,
+   "salt",
+   1.061190490356909
+  ],
+  [
+   21.5,
+   76.5,
+   "coal",
+   0.13264881129461362
+  ],
+  [
+   76.5,
+   63.5,
+   "stone",
+   0.36816812930749915
+  ]
+ ],
+ "speed": 1000,
+ "target_at": [
+  [
+   76.5,
+   17.5
+  ]
+ ],
+ "targets": [
+  "automation-science-pack"
+ ],
+ "warmup_s": 7200
+}

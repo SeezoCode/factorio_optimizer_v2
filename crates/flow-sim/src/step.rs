@@ -55,12 +55,10 @@ impl World {
                 }
                 self.machines[mi].progress += run / craft;
                 left -= run;
-                if self.machines[mi].progress >= 1.0 - 1e-9 {
-                    if !self.finish_craft(mi, r) {
-                        status = Status::FullOutput;
-                        self.machines[mi].progress = 1.0;
-                        break;
-                    }
+                if self.machines[mi].progress >= 1.0 - 1e-9 && !self.finish_craft(mi, r) {
+                    status = Status::FullOutput;
+                    self.machines[mi].progress = 1.0;
+                    break;
                 }
             }
             let m = &mut self.machines[mi];
@@ -80,7 +78,10 @@ impl World {
                     .boxes
                     .iter()
                     .filter(|b| matches!(b.kind, BoxKind::Input | BoxKind::InputOutput) && b.fluid == Some(ing.sig))
-                    .filter(|b| ing.min_temp.map(|t| b.temp >= t - 1e-6).unwrap_or(true) && ing.max_temp.map(|t| b.temp <= t + 1e-6).unwrap_or(true))
+                    .filter(|b| {
+                        ing.min_temp.map(|t| b.temp >= t - 1e-6).unwrap_or(true)
+                            && ing.max_temp.map(|t| b.temp <= t + 1e-6).unwrap_or(true)
+                    })
                     .map(|b| b.amount)
                     .sum();
                 if have + 1e-6 < ing.amount {
@@ -92,17 +93,23 @@ impl World {
         }
         // room for the products: an item's slot holds a stack; a fluid's box its capacity
         for p in rec.products.iter() {
-            let max_amount = if p.amount > 0.0 { p.amount } else { p.amount_max.max(p.amount_min) } + p.extra_fraction.ceil();
+            let max_amount =
+                if p.amount > 0.0 { p.amount } else { p.amount_max.max(p.amount_min) } + p.extra_fraction.ceil();
             if p.fluid {
                 let room: f64 = m
                     .boxes
                     .iter()
-                    .filter(|b| matches!(b.kind, BoxKind::Output | BoxKind::InputOutput) && (b.fluid == Some(p.sig) || (b.fluid.is_none() && b.filter.map(|f| f == p.sig).unwrap_or(true))))
+                    .filter(|b| {
+                        matches!(b.kind, BoxKind::Output | BoxKind::InputOutput)
+                            && (b.fluid == Some(p.sig)
+                                || (b.fluid.is_none() && b.filter.map(|f| f == p.sig).unwrap_or(true)))
+                    })
                     // (a box that is part of a fluid segment has the segment's room: chem's sea-sponge culture,
                     // its saline out to an overflow valve that holds the segment at 80%, crafted on plan in the
                     // game with its box at 158 of 200 and the craft's 50 to put; held to its own box, it never did)
                     .map(|b| match b.member {
-                        Some(si) => (self.segments[si].cap - self.segments[si].amount - (b.amount - b.synced)).max(b.cap - b.amount),
+                        Some(si) => (self.segments[si].cap - self.segments[si].amount - (b.amount - b.synced))
+                            .max(b.cap - b.amount),
                         None => b.cap - b.amount,
                     })
                     .sum();
@@ -197,11 +204,15 @@ impl World {
                     if left <= 0.0 {
                         break;
                     }
-                    if matches!(b.kind, BoxKind::Output | BoxKind::InputOutput) && (b.fluid == Some(p.sig) || b.fluid.is_none()) && (b.filter.is_none() || b.filter == Some(p.sig)) {
+                    if matches!(b.kind, BoxKind::Output | BoxKind::InputOutput)
+                        && (b.fluid == Some(p.sig) || b.fluid.is_none())
+                        && (b.filter.is_none() || b.filter == Some(p.sig))
+                    {
                         let put = left.min(b.cap - b.amount).max(0.0);
                         if put > 0.0 {
                             if let Some(t) = p.temperature {
-                                b.temp = if b.amount > 0.0 { (b.temp * b.amount + t * put) / (b.amount + put) } else { t };
+                                b.temp =
+                                    if b.amount > 0.0 { (b.temp * b.amount + t * put) / (b.amount + put) } else { t };
                             }
                             b.amount += put;
                             b.fluid = Some(p.sig);
@@ -338,7 +349,11 @@ impl World {
                                     }
                                     let mv = (bx.cap - bx.amount).min(seg.amount).max(0.0);
                                     if mv > 0.0 {
-                                        bx.temp = if bx.amount > 0.0 { (bx.temp * bx.amount + seg.temp * mv) / (bx.amount + mv) } else { seg.temp };
+                                        bx.temp = if bx.amount > 0.0 {
+                                            (bx.temp * bx.amount + seg.temp * mv) / (bx.amount + mv)
+                                        } else {
+                                            seg.temp
+                                        };
                                         bx.amount += mv;
                                         bx.fluid = Some(fl);
                                         seg.amount -= mv;
@@ -355,7 +370,11 @@ impl World {
                                     }
                                     let mv = bx.amount.min(seg.cap - seg.amount).max(0.0);
                                     if mv > 0.0 {
-                                        seg.temp = if seg.amount > 0.0 { (seg.temp * seg.amount + bx.temp * mv) / (seg.amount + mv) } else { bx.temp };
+                                        seg.temp = if seg.amount > 0.0 {
+                                            (seg.temp * seg.amount + bx.temp * mv) / (seg.amount + mv)
+                                        } else {
+                                            bx.temp
+                                        };
                                         seg.amount += mv;
                                         seg.fluid = Some(fl);
                                         bx.amount -= mv;
@@ -369,7 +388,10 @@ impl World {
                         }
                         FLink::Box(tm, tb) => {
                             // a direct box to box connection: output into input
-                            if kind != BoxKind::Output || tm >= self.machines.len() || tb >= self.machines[tm].boxes.len() {
+                            if kind != BoxKind::Output
+                                || tm >= self.machines.len()
+                                || tb >= self.machines[tm].boxes.len()
+                            {
                                 continue;
                             }
                             let (fl, am, tp) = {
@@ -391,7 +413,8 @@ impl World {
                             let mv = am.min(room).max(0.0);
                             if mv > 0.0 {
                                 let t = &mut self.machines[tm].boxes[tb];
-                                t.temp = if t.amount > 0.0 { (t.temp * t.amount + tp * mv) / (t.amount + mv) } else { tp };
+                                t.temp =
+                                    if t.amount > 0.0 { (t.temp * t.amount + tp * mv) / (t.amount + mv) } else { tp };
                                 t.amount += mv;
                                 t.fluid = Some(fl);
                                 self.machines[mi].boxes[bi].amount -= mv;
@@ -443,7 +466,8 @@ impl World {
             let mut w = 1.0;
             for &(mi, bi) in list.iter() {
                 let b = &self.machines[mi].boxes[bi];
-                let ok = !b.filter.map(|x| x != fl).unwrap_or(false) && !(b.fluid.map(|x| x != fl).unwrap_or(false) && b.amount > 1e-6);
+                let ok = !b.filter.map(|x| x != fl).unwrap_or(false)
+                    && !(b.fluid.map(|x| x != fl).unwrap_or(false) && b.amount > 1e-6);
                 if ok && b.cap - b.amount > 1e-9 {
                     cands.push((mi, bi, w));
                 }
@@ -596,7 +620,11 @@ impl World {
         let free_slots = c.slots as i64 - used;
         let partial = {
             let v = inv_get(&c.inv, s);
-            if v % stack == 0 { 0 } else { stack - v % stack }
+            if v % stack == 0 {
+                0
+            } else {
+                stack - v % stack
+            }
         };
         (free_slots.max(0) * stack + partial).max(0)
     }
@@ -617,7 +645,11 @@ impl World {
             return true;
         }
         let hit = ins.filters.contains(&s);
-        if ins.blacklist { !hit } else { hit }
+        if ins.blacklist {
+            !hit
+        } else {
+            hit
+        }
     }
 
     pub fn step_inserters(&mut self, dt: f64) {
@@ -708,7 +740,7 @@ impl World {
                 let mut cand: Vec<(Sig, i64)> = vec![];
                 let mut on = Inv::default();
                 self.belts.count_on(b, &mut on);
-                for (&s, _) in on.iter() {
+                for &s in on.keys() {
                     let n = want(self, s).min(stack);
                     if n > 0 {
                         cand.push((s, n));
@@ -777,8 +809,17 @@ impl World {
                 self.inserters[ii].hand = Some((s, n));
                 self.inserters[ii].pulse_now = Some((s, n));
                 self.inserters[ii].picked += n;
-                if std::env::var("FLOW_SIM_DEBUG_INS").ok().and_then(|x| x.parse::<u64>().ok()) == Some(self.inserters[ii].id) {
-                    eprintln!("ins #{} t{} picked {} of {} (total {})", self.inserters[ii].id, self.tick - self.tick0, n, self.sig.bare(s), self.inserters[ii].picked);
+                if std::env::var("FLOW_SIM_DEBUG_INS").ok().and_then(|x| x.parse::<u64>().ok())
+                    == Some(self.inserters[ii].id)
+                {
+                    eprintln!(
+                        "ins #{} t{} picked {} of {} (total {})",
+                        self.inserters[ii].id,
+                        self.tick - self.tick0,
+                        n,
+                        self.sig.bare(s),
+                        self.inserters[ii].picked
+                    );
                 }
                 true
             }
@@ -917,7 +958,10 @@ impl World {
                     return false;
                 }
                 match ld.container {
-                    Some(c) if containers[c].infinite || containers[c].inv.values().sum::<i64>() < containers[c].slots as i64 * 50 => {
+                    Some(c)
+                        if containers[c].infinite
+                            || containers[c].inv.values().sum::<i64>() < containers[c].slots as i64 * 50 =>
+                    {
                         accepted.push((c, s));
                         true
                     }
@@ -1075,7 +1119,7 @@ impl World {
                 }
             }
             if let Some(b) = &m.burner {
-                for (f, _) in b.fuel.iter() {
+                for f in b.fuel.keys() {
                     if let Some(br) = self.burnt_result.get(f) {
                         if self.overflow.contains(br) {
                             let v = mk.entry(*br).or_default();
@@ -1300,7 +1344,8 @@ impl World {
             };
             let rname = self.recipes[r].name.clone();
             let ings = self.recipes[r].ingredients.clone();
-            let prods: Vec<String> = self.recipes[r].products.iter().map(|p| self.sig.bare(p.sig).to_string()).collect();
+            let prods: Vec<String> =
+                self.recipes[r].products.iter().map(|p| self.sig.bare(p.sig).to_string()).collect();
             for ing in ings.iter() {
                 let name = self.sig.bare(ing.sig).to_string();
                 let in_o = prods.contains(&name);
@@ -1313,7 +1358,13 @@ impl World {
                     if crafted && in_c {
                         continue;
                     }
-                    let k = if in_c { 1.0 } else if in_s { 5.0 } else { 2.0 };
+                    let k = if in_c {
+                        1.0
+                    } else if in_s {
+                        5.0
+                    } else {
+                        2.0
+                    };
                     let mut want = (ing.amount * k).ceil() as i64;
                     if crafted && in_o {
                         want = ing.amount as i64;
@@ -1323,7 +1374,8 @@ impl World {
                     if crafted {
                         if let Some(&rate) = self.seed_rates.get(&(rname.clone(), ing.sig)) {
                             let given = inv_get(&self.primes[pi].given, ing.sig);
-                            let cap = (rate * 5.0 * (tick - self.t0) as f64 / 60.0 + want as f64 - given as f64).floor() as i64;
+                            let cap = (rate * 5.0 * (tick - self.t0) as f64 / 60.0 + want as f64 - given as f64).floor()
+                                as i64;
                             add = add.min(cap);
                         }
                     }
@@ -1346,13 +1398,19 @@ impl World {
                     if made.is_none() {
                         cands.push(*self.fluid_default.get(&ing.sig).unwrap_or(&15.0));
                     }
-                    let fits = |t: f64| ing.min_temp.map(|m| t >= m - 1e-6).unwrap_or(true) && ing.max_temp.map(|m| t <= m + 1e-6).unwrap_or(true);
+                    let fits = |t: f64| {
+                        ing.min_temp.map(|m| t >= m - 1e-6).unwrap_or(true)
+                            && ing.max_temp.map(|m| t <= m + 1e-6).unwrap_or(true)
+                    };
                     let temp = match cands.into_iter().find(|&t| fits(t)) {
                         Some(t) => t,
                         None => continue,
                     };
                     for b in self.machines[mi].boxes.iter_mut() {
-                        if matches!(b.kind, BoxKind::Input | BoxKind::InputOutput) && b.filter == Some(ing.sig) && (b.amount < ing.amount || b.fluid.is_none()) {
+                        if matches!(b.kind, BoxKind::Input | BoxKind::InputOutput)
+                            && b.filter == Some(ing.sig)
+                            && (b.amount < ing.amount || b.fluid.is_none())
+                        {
                             let set = (2.0 * ing.amount).min(b.cap).max(ing.amount.min(b.cap));
                             inv_add(&mut self.seeded, ing.sig, (set - b.amount).max(0.0) as i64);
                             b.amount = set;

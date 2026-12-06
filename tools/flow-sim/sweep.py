@@ -15,7 +15,7 @@ is worth keeping when it helps over several seeds without hurting the factories 
 import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SIM = os.path.join(ROOT, "tools/flow-sim/target/release/flow-sim")
+SIM = os.path.join(ROOT, "target/release/flow-sim")
 PROGS = os.path.join(ROOT, "tools/flow-combinator/programs")
 
 
