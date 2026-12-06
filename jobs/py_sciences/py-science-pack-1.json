@@ -30,8 +30,7 @@
     "seeds_per_size": 3,
     "threads": 10,
     "seed": 1,
-    "verbose": false,
-    "stop_after": 1
+    "verbose": false
   },
   "outputs": [
     {

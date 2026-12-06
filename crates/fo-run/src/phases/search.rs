@@ -29,6 +29,19 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     if ctx.opts.until_stopped {
         config.search.time_budget_s = 1e7;
     }
+    // search.stop_after ends the search at that many valid layouts, whatever the budget; a phase started with a time
+    // limit or until stopped runs that long instead.
+    if ctx.opts.limit_s.is_some() || ctx.opts.until_stopped {
+        config.search.stop_after = 0;
+    } else if config.search.stop_after > 0 {
+        ctx.say(&format!(
+            "search.stop_after {}: the search ends at its {} valid layout, not at the end of its {} s; leave \
+             stop_after out of the job, or start the phase with a time limit, to search it all",
+            config.search.stop_after,
+            if config.search.stop_after == 1 { "first".to_string() } else { format!("{}th", config.search.stop_after) },
+            fixed(config.search.time_budget_s, 0)
+        ));
+    }
     let dir = ctx.run.dir(Phase::Search);
     let best_file = dir.join("best.json");
     let initial = if ctx.opts.fresh {

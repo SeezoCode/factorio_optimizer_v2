@@ -285,10 +285,15 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
   With Factorio installed the game's own icons are used (`FACTORIO_DATA` points elsewhere).
 - **Verdicts**: the flow model's and the game's, each port's packs against its plan, packs by hour, the recipes
   short; each help level's blueprints to copy.
+- **History** (with `checks.history_s`, or "history every" when starting `sim` or `check`): the flow model's or the
+  game's run over game time. Each output's rate (items/min over the last 10 min, 30 min or hour) against its plan,
+  with the warm-up marked; and every recipe's crafts as a share of its plan, by window, as a heat map (red below plan,
+  grey at it, blue above; the 30 lowest over the measured part first, or all), with the numbers as a table.
 - **New run**: the repository's job files (`jobs/`, `docs/examples/`, `docs/community_benchmark/jobs/`), or a new job
   ("New job"), edited and checked in place; create the run, or create and start it. A form next to the JSON sets the
   main settings (game data, machines, targets, inputs and outputs with their edges, belts and inserters, search time
-  and threads, a factory of blocks, the sushi loop, power, fluids, beacons and modules), with the names of the job's
+  and threads, a factory of blocks, the sushi loop, the checks after emit, power, fluids, beacons and modules), with
+  the names of the job's
   game data to pick from. The two follow each other: a form change rewrites the JSON (settings the form has no field
   for stay; an emptied field goes, so its default applies), a JSON change fills the form.
 - **Queue**: what runs and waits, with its core budget and time limits (a phase over its limit is stopped, then
@@ -381,9 +386,11 @@ Unknown keys are an error. Everything except `targets` has a default.
   water, which enter at ports anywhere on the edge. A port one tile wide carries one belt, which branches with
   splitters to all its consumers; give a busy input a few tiles of edge so it can enter on several belts.
   Fluid ports may touch: the generator starts them with pipe-to-ground, which you feed through its open side.
-- `search.stop_after`: stop once this many valid layouts are found (a block's improvements, a factory's saved
-  stitches) instead of using all of `time_budget_s`; `1` takes the first valid layout, good for checking that a job
-  works at all. `0` (default) uses the whole budget. Seeds run in parallel, so a few more may land in the same round.
+- `search.stop_after`: stop once this many valid layouts are found instead of using all of `time_budget_s`; `1`
+  takes the first valid layout, good for checking that a job works at all. A factory of blocks then ends its block
+  search `blocks.refine_s` (60 s) after every block has a first layout. `0` (default) uses the whole budget. Seeds
+  run in parallel, so a few more may land in the same round. The phase says so when it starts; a phase started with a
+  time limit or until stopped ignores it.
 - Products and surplus by-products leave through output ports (`outputs` pins their edge; otherwise the
   generator picks one and reports it in `ports.json`). `"sinks": {"mode": "chest"}` puts products into chests
   instead, as in v1.
@@ -517,7 +524,21 @@ Unknown keys are an error. Everything except `targets` has a default.
   38 x 38 6 of 6 against 3 of 6.
 - `recycling`, `mixed_outputs` and `heat`: see [Space Age](#space-age).
 - `sushi`: low-rate items on one belt loop, see [Sushi loop](#sushi-loop-low-rate-items-on-one-belt).
+- `checks`: what runs after every emit, see [Checks after emit](#checks-after-emit).
 - The old CP-SAT fields (`forbidden_places`, source `force`) are still accepted so old job files load, but do nothing.
+
+### Checks after emit
+
+```json
+"checks": { "sim": true, "game": false, "level": "L0", "history_s": 60 }
+```
+
+After every emit (from the browser UI's queue, or `fo run`), the flow model (`sim`, minutes) and the game check
+(`game`, hours of real time; only where Factorio is found, see [Checking a layout in the real game](#checking-a-layout-in-the-real-game))
+run at `level` (L5 to L0). With `history_s` each records, every that many game seconds, the crafts so far by recipe
+and what each output took so far, into `sim/series.json` or `check/series.json`, which the UI's History panel draws
+(the game check's flag for it is `--history-s`). The section's level and history also apply when `sim` or `check` is
+started without its own. Defaults: `sim` on, `game` off, L0, no history.
 
 ### Sushi loop: low-rate items on one belt
 
@@ -529,9 +550,10 @@ Items the block both makes and uses up, each made at fewer than `max_rate` per s
 a loop instead of getting a belt each (Py logistic science: 58 of its 121 item belts carry under 0.01/s). The loop
 passes every machine that makes one of them (each puts its item on with one inserter), then every machine that uses
 some (each takes its own with one inserter, filtered to them), and runs back into its own start. Each maker's
-inserter works only while the whole loop holds fewer than a few of its item. One belt of the loop reads all of it
-("read entire belt") on a green wire to the makers' inserters, and each has the condition item < N: what its users
-take in two laps, at least 2. So nothing is lost into a chest, nothing piles up at an end, and no item can fill the
+inserter works only while the whole loop holds fewer than a few of its item. A belt of the loop reads all of it
+("read entire belt") on a green wire to the makers' inserters near it, and each has the condition item < N: what its
+users take in two laps, at least 2. A long loop is mostly undergrounds, which take no wire, so it gets as many readers
+as its makers need, each on a network of its own. So nothing is lost into a chest, nothing piles up at an end, and no item can fill the
 loop and shut the others out. A user's inserter waits for its own items among the others, so it is picked for three
 times its rate.
 
@@ -542,7 +564,10 @@ that every user picks up downstream of every maker of its items. There is one lo
 blocks the split sees every item on its own, then each block puts on its loop the items that only its machines make
 and use; items that cross blocks keep their own belts (the plan and split phases say which went where). On
 `tests/jobs/t3.json` with `max_rate` 0.6 (circuits, inserters and transport belts on the loop) the flow model makes
-both sciences at 100%. Not yet checked in game.
+both sciences at 100%. Py science 1 at `max_rate` 0.05 (12 items: agar, cellulose, the petri dishes, flask, latex,
+stopper, ...) stitched to 65 x 65 and makes 100% in the flow model at L0, as it does without the loop at the same size,
+but with 178 belts and undergrounds against 115: one loop past all 24 makers and users is longer than their short
+belts were. Not yet checked in game.
 
 ### Big jobs: a factory of blocks
 

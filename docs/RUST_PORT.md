@@ -1117,3 +1117,18 @@ sandbox's mod-list also names the recycler, off).
   same job with a 180 s limit here: no failures, the search runs its limit (212 s with the turns under way) and keeps
   finding smaller shapes, every block file written. Also: the UI's New run tab has a form for the job's main settings
   next to the JSON (readme "The browser UI"), with the names of the job's game data from `/api/game`.
+- 2026-12-06 19:30 UTC: checks after emit, with history. A job's `checks` section (`sim` on by default, `game`,
+  `level` L0 by default, `history_s`) has the queue add the flow model (sim) and the game check (check) after emit,
+  in the UI and in `fo run`; the game check only where a game is installed (FACTORIO). With `history_s` (or the
+  check option `--history-s`) the flow model samples its crafts and its targets' output every so many game seconds
+  (`series_every_s`, the samples now carry "out"), and the verify mod records the same into its report's "history";
+  both become `<phase>/series.json` (`fo_run::series`: game seconds, the totals so far by output and by recipe, the
+  plan's rate and machines beside them, the plan's "recipe#temperature" names summed by recipe). The UI's History
+  panel draws the output per target over a sliding window against its plan, and each recipe's rate as a share of its
+  plan over time (a diverging ramp), with a table view. Test: tests/sim_check_run.rs (L0 with --history-s 120: 34 to
+  36 samples from 120 s, monotone outputs, every recipe with machines).
+- 2026-12-06 19:30 UTC: `search.stop_after`. A logistic science run on the Mac ended its block search 85 s into its
+  1,620 s budget and did not improve: the campaign jobs had `"stop_after": 1`, which (since the blocks engine's
+  `first_only`) ends the block search once every block has a first layout and `blocks.refine_s` (60 s) more passed.
+  A phase started with a time limit or "until stopped" now ignores `stop_after` (the search phase too), and the
+  campaign jobs (jobs/py_sciences, jobs/chem_margin*) no longer set it.

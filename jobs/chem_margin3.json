@@ -96,8 +96,7 @@
   "seeds_per_size": 3,
   "threads": 5,
   "seed": 1,
-  "verbose": false,
-  "stop_after": 1
+  "verbose": false
  },
  "score": {
   "belt": 0.3,

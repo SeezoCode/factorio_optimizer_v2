@@ -241,6 +241,20 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let limit_s = ctx.opts.limit_s.unwrap_or(config.search.time_budget_s * cfg.block_time_share * (1.0 - later));
     let limit = (!ctx.opts.until_stopped).then(|| Instant::now() + Duration::from_secs_f64(limit_s.max(0.0)));
     let threads = ctx.threads(&config);
+    // search.stop_after (the first factory wanted) ends the search a refining time after every block has a layout,
+    // whatever the budget; a phase started with a time limit or until stopped runs that long instead.
+    let first_only = config.search.stop_after > 0 && ctx.opts.limit_s.is_none() && !ctx.opts.until_stopped;
+    let refine_s = cfg.refine_s.unwrap_or(60.0);
+    if first_only {
+        ctx.say(&format!(
+            "search.stop_after {}: the block search ends {} s after every block has a layout (blocks.refine_s), \
+             not at the end of its {} s; leave stop_after out of the job, or start the phase with a time limit, to \
+             search them all",
+            config.search.stop_after,
+            fixed(refine_s, 0),
+            fixed(limit_s, 0)
+        ));
+    }
     ctx.say(&format!(
         "{} blocks, {} shape variant(s) each, {} threads; {}",
         n,
@@ -374,8 +388,8 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             limit,
             extras,
             extra_share: cfg.template_share,
-            first_only: config.search.stop_after > 0,
-            refine: Duration::from_secs_f64(cfg.refine_s.unwrap_or(60.0)),
+            first_only,
+            refine: Duration::from_secs_f64(refine_s),
             untimed_endgame: false,
         },
         &commands,
