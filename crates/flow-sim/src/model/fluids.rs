@@ -2,7 +2,7 @@
 //! what filter and capacity, the pipe connections between boxes, and the fluid segments (boxes joined through
 //! two-way connections, sharing one fluid in proportion to their capacities).
 //!
-//! The rules here were measured on built entities (tools/flow-sim/probe: every machine of the base game and of
+//! The rules here were measured on built entities (mods/flow-sim-probe: every machine of the base game and of
 //! Pyanodon's with every recipe it takes):
 //! - A recipe's k fluids of one kind (ingredients or products) go to the n boxes of that kind in prototype order:
 //!   the i-th (from 0) to box ceil(i * n / k) + 1, unless it names its box (fluidbox_index). Only those boxes are on,

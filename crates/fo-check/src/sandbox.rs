@@ -21,8 +21,7 @@ use anyhow::{bail, Context, Result};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-const MOD: InGameMod<'static> =
-    InGameMod { dir: "tools/flow-combinator", ignore: &["test", "*.py", "*.md", "__pycache__"] };
+const MOD: InGameMod<'static> = crate::mods::CIRCUIT_MOD;
 
 /// The Lua file's chunks: (ticks to run first, code). The first chunk runs at once; each line `--- tick N` (spaces
 /// after it allowed) starts the next, which waits N ticks.

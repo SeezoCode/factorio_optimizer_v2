@@ -1,6 +1,6 @@
 -- The game's prototypes as the flow simulator's model builder needs them (crates/flow-sim/src/model): what the
 -- optimizer's game data (the exporter mod's file) leaves out or rounds, read from the game itself. Run by
--- tools/flow-sim/dump_protos.py over RCON (/flow_sim_protos); written to script-output/flow-sim-protos.json.
+-- fo-check dump-protos over RCON (/flow_sim_protos); written to script-output/flow-sim-protos.json.
 
 local TYPES = {
   "assembling-machine", "furnace", "rocket-silo", "beacon", "inserter", "transport-belt", "underground-belt", "splitter",

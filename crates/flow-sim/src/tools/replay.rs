@@ -17,7 +17,8 @@
 //!
 //! The check of that day is that day's verify.py, a Python script from the repository's history: the export needs
 //! python3 (the Rust launcher builds today's params, not that day's). Runs the model cannot replay: --flow-mod (the
-//! factory-flow mod) and --flow (the check's own flow rules), scripts with the whole game in view.
+//! factory-flow mod) and --flow (the check's own flow rules), scripts with the whole game in view; and runs checked
+//! after the Python check was removed from the repository (2026-12-06): no commit from then on has a verify.py.
 //!
 //! Changed from the script: the run may be named by its folder; the repository is the one that holds the run folder
 //! (else FO_REPO, else this program's); the export's time limit (2 hours) ends that day's check and its game
@@ -35,7 +36,8 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "flow-sim replay <run> [--hours H] [--no-sim] [--data FILE | --no-upgrade]";
 
-/// Where today's exporter starts in control.lua, and what follows it.
+/// Where today's exporter starts in control.lua, and what follows it. (The comment line it starts with still names
+/// tools/flow-sim, as every day's control.lua does: it is found by this text in both.)
 pub const EXPORTER_START: &str = "-- The flow simulator's model (tools/flow-sim)";
 pub const EXPORTER_END: &str = "commands.add_command(\"verify_clear\"";
 /// The line of that day's control.lua the export is hooked to.
@@ -277,7 +279,8 @@ pub fn patch_verify(v: &str) -> Result<String> {
 }
 
 /// The checkout of [commit] in the scratch folder (made with `git worktree add --detach` unless it is there), with
-/// today's exporter patched into its check.
+/// today's exporter patched into its check. (Paths in that day's tree are that day's: the check and its mods were in
+/// tools/ then; today's are in mods/.)
 pub fn checkout(repo: &Path, commit: &str) -> Result<PathBuf> {
     let wt = super::scratch().join(format!("replay_{}", &commit[..9.min(commit.len())]));
     if !wt.exists() {
@@ -293,8 +296,8 @@ pub fn checkout(repo: &Path, commit: &str) -> Result<PathBuf> {
             bail!("git worktree add {}: {}", wt.display(), String::from_utf8_lossy(&st.stderr).trim());
         }
     }
-    let today =
-        std::fs::read_to_string(repo.join("tools/factorio-verify/control.lua")).context("today's control.lua")?;
+    let today = std::fs::read_to_string(repo.join("mods/factorio-optimizer-verify/control.lua"))
+        .context("today's control.lua")?;
     let lp = wt.join("tools/factorio-verify/control.lua");
     let lua = std::fs::read_to_string(&lp).with_context(|| lp.display().to_string())?;
     let patched = patch_control(&lua, &today)?;
@@ -393,11 +396,11 @@ pub fn replay(a: &ReplayArgs, say: &mut dyn FnMut(&str)) -> Result<()> {
     let mut programs = wt.join("tools/flow-combinator/programs");
     if !programs.join("flow.lua").exists() {
         // (no cells that day; the model needs the files)
-        programs = repo.join("tools/flow-combinator/programs");
+        programs = repo.join("mods/flow-combinator/programs");
     }
     // (share.lua came later: that day's share program was inside the mod; the simulator runs share natively anyway)
     if !programs.join("share.lua").exists() {
-        std::fs::copy(repo.join("tools/flow-combinator/programs/share.lua"), programs.join("share.lua"))?;
+        std::fs::copy(repo.join("mods/flow-combinator/programs/share.lua"), programs.join("share.lua"))?;
     }
     std::fs::write(dir.dir.join("flow_sim_replay_programs.txt"), format!("{}\n", programs.display()))?;
     if a.no_sim {

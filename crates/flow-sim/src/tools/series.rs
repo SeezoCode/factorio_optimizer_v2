@@ -6,14 +6,14 @@
 //! ```
 //!
 //! series: the game's side is a time series of crafts by recipe sampled while the check ran (fo-check probe <run>
-//! tools/factorio-verify/probes/pf.lua --every S --append FILE; by default the file samp_bash.sh wrote,
-//! tools/factorio-verify/probes/out/samp2/<run>.jsonl). The model runs to the last sample with crafts by recipe every
-//! S game seconds (default 5), and each game sample is set beside the model's nearest in time: how many recipes agree
-//! (within 30%, or both under 10 crafts), the largest gaps, and the recipes that part first, with when.
+//! mods/factorio-optimizer-verify/probes/pf.lua --every S --append FILE; by default the file where samp_bash.sh wrote
+//! them, mods/factorio-optimizer-verify/probes/out/samp2/<run>.jsonl). The model runs to the last sample with crafts
+//! by recipe every S game seconds (default 5), and each game sample is set beside the model's nearest in time: how many
+//! recipes agree (within 30%, or both under 10 crafts), the largest gaps, and the recipes that part first, with when.
 //!
-//! mseries: the game's side is tools/factorio-verify/probes/recall_start.lua injected right after the build (a
-//! --speed 1 run), read back with recall_get.lua into a file (`<tick> <unit>:<crafts>:<status>:<on> ...` a line). The
-//! model runs its first 6000 ticks with every machine's crafts, status and cell decision every 30 ticks. For each
+//! mseries: the game's side is mods/factorio-optimizer-verify/probes/recall_start.lua injected right after the build
+//! (a --speed 1 run), read back with recall_get.lua into a file (`<tick> <unit>:<crafts>:<status>:<on> ...` a line).
+//! The model runs its first 6000 ticks with every machine's crafts, status and cell decision every 30 ticks. For each
 //! machine: when its cell first decided "on", game against model, and the first time their crafts are 2 or more apart;
 //! the machines that part first are listed with their recipe.
 //!
@@ -126,9 +126,9 @@ pub fn series_lines(g: &[Sample], s: &[Sample]) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// The default samples file of [run] (samp_bash.sh's), in the working directory or the repository.
+/// The default samples file of [run] (where samp_bash.sh wrote them), in the working directory or the repository.
 fn default_samples(run: &str) -> PathBuf {
-    let rel = Path::new("tools/factorio-verify/probes/out/samp2").join(format!("{run}.jsonl"));
+    let rel = Path::new("mods/factorio-optimizer-verify/probes/out/samp2").join(format!("{run}.jsonl"));
     if rel.exists() {
         rel
     } else {

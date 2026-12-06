@@ -1,6 +1,6 @@
 //! Port of tools/factorio-verify/verify.py main() from reading the inputs to launching the game: the `params` table the
-//! check's script (tools/factorio-verify/control.lua `start`) gets with /verify_start, and the blueprint it builds
-//! (tagged by tools/factory-flow/tag.py for --circuit and --flow-mod).
+//! check's script (mods/factorio-optimizer-verify/control.lua `start`) gets with /verify_start, and the blueprint it
+//! builds (tagged as tag.py tagged it, tag.rs, for --circuit and --flow-mod).
 //!
 //! The table's keys come in verify.py's order; maps verify.py filled from sets (whose order Python leaves to string
 //! hashes, so it changes from run to run) are in name order here. The lines verify.py prints on the way are returned

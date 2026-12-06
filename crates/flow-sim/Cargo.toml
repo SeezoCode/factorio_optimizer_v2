@@ -3,7 +3,7 @@ name = "flow-sim"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "A fast model of a Factorio factory's item flow: its input built from the optimizer's layout, or from the in-game check's export (tools/factorio-verify)"
+description = "A fast model of a Factorio factory's item flow: its input built from the optimizer's layout, or from the in-game check's export (mods/factorio-optimizer-verify)"
 
 [lib]
 name = "flow_sim"

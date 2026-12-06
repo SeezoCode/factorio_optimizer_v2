@@ -10,7 +10,7 @@
 //!
 //! Read from the game itself with the mods the check enables for that job (a job file's data file picks them; a game
 //! data file names them itself; a job without one: the base game with Space Age), plus the flow-combinator mod and the
-//! probe mod in tools/flow-sim/probe, asked over RCON (`/flow_sim_protos`) on one headless server, closed after. The
+//! probe mod in mods/flow-sim-probe, asked over RCON (`/flow_sim_protos`) on one headless server, closed after. The
 //! recipes keep only their names, hidden or shown (the rest comes from the optimizer's game data); --by-recipe writes
 //! each crafting machine's fluid boxes for every recipe with a fluid apart (the measurements the builder's capacity
 //! rule was checked against). Written gzipped, as the script wrote it: keys sorted, no spaces, ASCII only.
@@ -39,11 +39,11 @@ pub struct ProtosOptions {
     pub by_recipe: Option<PathBuf>,
 }
 
-/// The probe mod (tools/flow-sim/probe) and the mods verify.py's prepare(circuit=True) installs beside the job's.
+/// The probe mod (mods/flow-sim-probe) and the mods a check with flow combinators installs beside the job's.
 const OURS: [InGameMod<'static>; 3] = [
-    InGameMod { dir: "tools/factorio-verify", ignore: &["*.py", "__pycache__"] },
-    InGameMod { dir: "tools/flow-combinator", ignore: &["*.py", "__pycache__", "*.md", "test"] },
-    InGameMod { dir: "tools/flow-sim/probe", ignore: &[] },
+    crate::mods::VERIFY_MOD,
+    crate::mods::CIRCUIT_MOD,
+    InGameMod { dir: "mods/flow-sim-probe", ignore: &[] },
 ];
 
 /// The file the probe writes in script-output.

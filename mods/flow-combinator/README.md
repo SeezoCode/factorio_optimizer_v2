@@ -3,7 +3,7 @@
 A Factorio 2.1 mod: a combinator that runs a program. The program sees only what a combinator sees, the signals on
 its input wires, and sets only its own output signals. With it a factory laid out by factorio_optimizer runs by its
 plan from real parts: machines, inserters and belts act on the combinators' signals through their own circuit
-conditions, as a player would wire them. (The factory-flow mod, `tools/factory-flow`, runs the same rules by script
+conditions, as a player would wire them. (The factory-flow mod, `mods/factory-flow`, runs the same rules by script
 with the whole game in view; this is the fair version, level L1c of the Py campaign.)
 
 ## The combinator
@@ -60,12 +60,16 @@ program, and passes the flow program's hold signals back to the inserters.
 
 ## Built by the check
 
-`tools/factorio-verify/verify.py --circuit` (level L1c) tags the blueprint with the plan (`tools/factory-flow/tag.py`)
-and builds the combinators, wires and settings in the game (`control.lua`, `params.circuit`). `--circuit-set
-k=v,...` changes the program's settings. Probes: `tools/factorio-verify/probes/cs.lua` (what was built, how many
-combinators are on), `probes/cell.lua` (each combinator's channels and the bus there).
+`fo-check <run> --circuit` (level L1c: `fo-check <run> --level L1c`, or a run's `fo phase <run> check --level L1c`)
+tags the blueprint with the plan (fo-check's tag.rs) and builds the combinators, wires and settings in the game
+(`mods/factorio-optimizer-verify/control.lua`, `params.circuit`). `--circuit-set k=v,...` changes the program's
+settings. Probes, run with `fo-check probe <check> <probe.lua>`: `mods/factorio-optimizer-verify/probes/cs.lua` (what
+was built, how many combinators are on), `probes/cell.lua` (each combinator's channels and the bus there). The flow
+simulator runs these programs too (`crates/flow-sim`), and the emit phase writes the L1c blueprint with the
+combinators in it (`emit/levels/`).
 
 ## Trying it
 
-`python3 tools/flow-combinator/test/sandbox.py <file.lua>`: a headless game with base and this mod; the file's chunks
-run as console commands, `--- tick N` between them lets the game run.
+`fo-check sandbox <file.lua>`: a headless game with base and this mod; the file's chunks run as console commands,
+`--- tick N` between them lets the game run (`test/bulkdrop.lua` is one: the items per second each inserter kind
+drops onto each belt tier).

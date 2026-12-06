@@ -1,7 +1,7 @@
-//! The parts the in-game check builds into its test copy at a help level (tools/factorio-verify/control.lua `start`:
-//! flow combinators, deciders, exits, voids, helper poles, reserve gates, their wires and the circuit settings of the
-//! machines, inserters and belts they work through), as blueprint entities: the help-level blueprints the emit phase
-//! writes (fo-run phases/emit.rs), so that nobody merges a check's export into a blueprint by hand again.
+//! The parts the in-game check builds into its test copy at a help level (mods/factorio-optimizer-verify/control.lua
+//! `start`: flow combinators, deciders, exits, voids, helper poles, reserve gates, their wires and the circuit settings
+//! of the machines, inserters and belts they work through), as blueprint entities: the help-level blueprints the emit
+//! phase writes (fo-run phases/emit.rs), so that nobody merges a check's export into a blueprint by hand again.
 //!
 //! The parts are the flow model's ([super::control], [super::voids]): built from the layout where the check builds
 //! them, and turned here into the blueprint's terms, as the game writes them when it makes a blueprint of the built
@@ -625,7 +625,7 @@ pub fn left_out(params: &Value) -> Vec<String> {
         );
     }
     if on("circuit") {
-        out.push("running the flow program: the flow-combinator mod (tools/flow-combinator) runs each cell's program from its tag and makes its two hidden output combinators when the cell is built".into());
+        out.push("running the flow program: the flow-combinator mod (mods/flow-combinator) runs each cell's program from its tag and makes its two hidden output combinators when the cell is built".into());
     }
     if on("raise_built") || on("mod_settings") {
         let settings: Vec<String> = params
@@ -634,7 +634,7 @@ pub fn left_out(params: &Value) -> Vec<String> {
             .map(|m| m.iter().map(|(k, v)| format!("{k}={v}")).collect())
             .unwrap_or_default();
         out.push(format!(
-            "the factory-flow mod (tools/factory-flow) runs the rules from the machines' flow tags, with the map settings the check sets: {}",
+            "the factory-flow mod (mods/factory-flow) runs the rules from the machines' flow tags, with the map settings the check sets: {}",
             if settings.is_empty() { "its defaults".to_string() } else { settings.join(", ") }
         ));
     }

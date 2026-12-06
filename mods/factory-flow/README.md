@@ -2,7 +2,7 @@
 
 A Factorio 2.1 mod that keeps a factory laid out by the optimizer near its plan. Deep factories (Py's above all) start
 badly without it: early machines take everything, loops starve, and by-products pass their users on the way out. The
-in-game check showed the same rules work as `verify.py --flow`. This mod is those rules for your own game.
+in-game check showed the same rules work as its `--flow`. This mod is those rules for your own game.
 
 Once a second, for the machines of a tagged blueprint:
 
@@ -100,11 +100,11 @@ stopped again, and the rules still on take over from the next second.
    and the overflow belts):
 
    ```bash
-   python3 tools/factory-flow/tag.py solves/<run> --job jobs/<job>.json
+   fo-check tag <run> --job jobs/<job>.json
    ```
 
-   This writes `solves/<run>/flow_blueprint.txt` from the run's `best_output_string.txt`, with the run's `plan.json` and
-   `ports.json`.
+   This writes `flow_blueprint.txt` beside the run's blueprint (in `emit/` of a run folder of `fo`) from its
+   `best_output_string.txt`, with the run's plan and `ports.json`.
 
    For a belt-built factory, add what the in-game check builds from real parts and a player needs too: an overflow
    exit at every machine that a product nobody takes could stop (a fast inserter whose filter a decider sets, a steel
@@ -112,16 +112,16 @@ stopped again, and the rules still on take over from the next second.
    exhaust pipe or a sinkhole behind it. One short run of the check writes them out, and `--built` merges them in:
 
    ```bash
-   python3 tools/factorio-verify/verify.py solves/<run> --flow --relief-exits --real-voids --warmup 60 --measure 60 \
-       --export-built solves/<run>/built_blueprint.txt
-   python3 tools/factory-flow/tag.py solves/<run> --job jobs/<job>.json --built solves/<run>/built_blueprint.txt
+   fo-check <run> --flow --relief-exits --real-voids --warmup 60 --measure 60 --export-built <run>/built_blueprint.txt
+   fo-check tag <run> --job jobs/<job>.json --built <run>/built_blueprint.txt
    ```
 
    The exits' chests fill up and have to be emptied (or led to a burner): how fast is in the night log of 2026-11-18.
+   (A run's emit phase also writes each help level's blueprints with these parts, in `emit/levels/`.)
 2. Pack the mod and put the zip in Factorio's mods folder (on a Mac `~/Library/Application Support/factorio/mods`):
 
    ```bash
-   python3 tools/factory-flow/pack.py
+   fo-check pack        # writes build/factory-flow_<version>.zip
    ```
 
 3. Build the tagged blueprint with the mod enabled. The mod learns its machines from the build (the tags travel with the
@@ -138,7 +138,7 @@ in the console, with the machine's place. A machine replaced by an upgrade loses
 
 ## Tested
 
-`verify.py <run> --job <job> --flow-mod` builds the tagged test copy with this mod installed and runs it as the
+`fo-check <run> --job <job> --flow-mod` builds the tagged test copy with this mod installed and runs it as the
 in-game check does, with the check's options as the mod's settings (`--with-built FILE` for a blueprint that brings
 its exits and voids). What it does and does not hold is in `docs/NIGHT_LOG_2026-11-18.md`: Py science 1 (56 machines)
 makes its planned packs through a 24-hour run under the mod, on starters for the first two hours and nothing

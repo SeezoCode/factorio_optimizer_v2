@@ -2,7 +2,7 @@
 //! crafting machines with their fluid boxes, belts, inserters, poles, pipes), exported from a local Factorio with any
 //! mods (`fo export-data`).
 //!
-//! The in-game part stays Lua: the exporter mod (tools/factorio-exporter, control.lua and info.json) walks the game's
+//! The in-game part stays Lua: the exporter mod (mods/factorio-optimizer-exporter, control.lua and info.json) walks the game's
 //! prototypes and writes script-output/factorio-optimizer-data.json. This is the driver around it, as export.py was:
 //! the mods asked for and their required dependencies are enabled in a mod folder of the export's own, together with
 //! the exporter mod, so the user's own mod list is never changed; the game has a data folder of its own too, so it
@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 pub const OUTPUT: &str = "factorio-optimizer-data.json";
 
 /// The exporter mod, in the repository.
-pub const EXPORTER: InGameMod<'static> = InGameMod { dir: "tools/factorio-exporter", ignore: &["*.py", "__pycache__"] };
+pub const EXPORTER: InGameMod<'static> = InGameMod { dir: "mods/factorio-optimizer-exporter", ignore: &[] };
 
 /// What to export: export.py's options.
 #[derive(Clone, Debug)]

@@ -1,4 +1,4 @@
-//! The flow program (tools/flow-combinator/programs/flow.lua) in Rust, for speed (`--native`): the Lua cells took
+//! The flow program (mods/flow-combinator/programs/flow.lua) in Rust, for speed (`--native`): the Lua cells took
 //! about two thirds of a run (52 of 79 s for logistic's first game hour). Same rules, same order, same arithmetic
 //! (f64; Lua's floor and modulo; outputs rounded as the driver rounds them), so that a seed gives the same run as the
 //! Lua program: check with `--native` against the default on a few seeds after any change to either. flow.lua stays

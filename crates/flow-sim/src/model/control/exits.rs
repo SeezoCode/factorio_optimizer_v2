@@ -1,4 +1,4 @@
-//! params.self_exit_built and params.relief_exits (tools/factorio-verify/control.lua `start`).
+//! params.self_exit_built and params.relief_exits (mods/factorio-optimizer-verify/control.lua `start`).
 
 use super::super::check::Builder;
 use super::super::game::{order_key, LuaSet};

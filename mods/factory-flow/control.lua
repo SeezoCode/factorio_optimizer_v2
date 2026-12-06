@@ -1,4 +1,4 @@
--- Factory flow: keeps a factory laid out by factorio_optimizer near its plan, for blueprints tagged by tag.py.
+-- Factory flow: keeps a factory laid out by factorio_optimizer near its plan, for blueprints tagged by fo-check tag.
 --
 -- Machines built from a tagged blueprint carry tags.flow = { take = { [item or fluid] = planned intake per second },
 -- target = true (makes a target) } and furnaces tags.recipe (their planned recipe); each overflow port's last belt
@@ -20,7 +20,7 @@
 --           only while its stock (made less taken) is not falling.
 --   splitters (setting splitter-priority): a splitter where a belt branches gives its output priority to the side where
 --           a machine waits (one inside the item's loop first), none while both sides or neither wait.
--- Tested in game by tools/factorio-verify/verify.py --flow-mod (the same rules as its --flow).
+-- Tested in game by the check's --flow-mod (fo-check; the same rules as its --flow).
 
 -- A product's chance: Factorio 2.0 gives it as independent_probability times the width of its shared_probability
 -- range (the older field, probability, where a version still has it). Lost before 2026-12-03: every export and

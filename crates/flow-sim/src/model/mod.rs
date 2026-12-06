@@ -1,8 +1,8 @@
 //! The model document built from the optimizer's own layout, with no game: the factory as the in-game check
-//! (tools/factorio-verify/control.lua `start`) builds it and its export (`flow_sim_export`) writes it right after the
-//! build. The game's rules it relies on (where a blueprint lands, unit numbers, fluid boxes, belt lanes, inserter
-//! reach) were measured in the game (see the submodules); the game's numbers come from data: the prototype tables
-//! read from the game ([protos], resources/protos_*.json.gz) and the optimizer's game data (fo-core RootData).
+//! (mods/factorio-optimizer-verify/control.lua `start`) builds it and its export (`flow_sim_export`) writes it right
+//! after the build. The game's rules it relies on (where a blueprint lands, unit numbers, fluid boxes, belt lanes,
+//! inserter reach) were measured in the game (see the submodules); the game's numbers come from data: the prototype
+//! tables read from the game ([protos], resources/protos_*.json.gz) and the optimizer's game data (fo-core RootData).
 //!
 //! - [model_from_blueprint]: from a blueprint string (or its JSON), the game data and the check's params.
 //! - [model_from_layout]: from a fo-core Layout.

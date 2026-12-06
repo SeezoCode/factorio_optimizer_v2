@@ -73,8 +73,8 @@ fn bare_blueprints_and_files_given_apart() {
     assert!(CheckInputs::load(&t3, Some(&dir.join("job.json")), None).is_err());
     // Files as given, else in the repository.
     assert_eq!(
-        find_file("tools/factorio-verify/info.json", &root()),
-        Some(root().join("tools/factorio-verify/info.json"))
+        find_file("mods/factorio-optimizer-verify/info.json", &root()),
+        Some(root().join("mods/factorio-optimizer-verify/info.json"))
     );
     assert_eq!(find_file("no/such.json", &root()), None);
     let _ = std::fs::remove_dir_all(&dir);

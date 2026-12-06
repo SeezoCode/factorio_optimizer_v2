@@ -1,4 +1,4 @@
-//! Builds the World from the check's export (tools/factorio-verify/control.lua, flow_sim_export).
+//! Builds the World from the check's export (mods/factorio-optimizer-verify/control.lua, flow_sim_export).
 
 use crate::belts::*;
 use crate::sim::*;

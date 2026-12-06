@@ -1,5 +1,5 @@
-//! Port of the check's flow-control parts built from real entities (tools/factorio-verify/control.lua `start`, after
-//! its records, up to the export): the belt networks and who feeds whom, then
+//! Port of the check's flow-control parts built from real entities (mods/factorio-optimizer-verify/control.lua
+//! `start`, after its records, up to the export): the belt networks and who feeds whom, then
 //!  * params.circuit (level L1c): a flow combinator beside each machine running the flow program on its wires, with
 //!    share counters where a product goes onto several belts by plan;
 //!  * params.pull_built (L1), with params.relief_built and its demand deciders: deciders on wires over the poles;

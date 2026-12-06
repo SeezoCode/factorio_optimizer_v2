@@ -1,8 +1,9 @@
 //! Port of tools/factory-flow/pack.py: the factory-flow mod packed for the game, build/factory-flow_<version>.zip, to
 //! put in Factorio's mods folder. (A check does not need it: it copies the mod's folder into its own mods folder.)
 //!
-//! The zip holds every file of tools/factory-flow under the folder `<name>_<version>/` (the name and version from its
-//! info.json), deflated, less the Python scripts, compiled Python and Markdown files and anything in __pycache__.
+//! The zip holds every file of mods/factory-flow under the folder `<name>_<version>/` (the name and version from its
+//! info.json), deflated, less the Markdown files. (pack.py also left out the Python scripts that lived beside the mod,
+//! tag.py and itself.)
 
 use anyhow::{bail, Context, Result};
 use flate2::write::DeflateEncoder;
@@ -20,7 +21,7 @@ pub fn files_of(dir: &Path) -> Result<Vec<(String, PathBuf)>> {
         let (dirs, files): (Vec<_>, Vec<_>) = entries.into_iter().partition(|e| e.path().is_dir());
         for f in files {
             let name = f.file_name().to_string_lossy().into_owned();
-            if [".py", ".pyc", ".md"].iter().any(|x| name.ends_with(x)) {
+            if name.ends_with(".md") {
                 continue;
             }
             let rel = f
@@ -33,9 +34,7 @@ pub fn files_of(dir: &Path) -> Result<Vec<(String, PathBuf)>> {
             out.push((rel, f.path()));
         }
         for d in dirs {
-            if d.file_name() != "__pycache__" {
-                walk(root, &d.path(), out)?;
-            }
+            walk(root, &d.path(), out)?;
         }
         Ok(())
     }
@@ -139,7 +138,7 @@ pub fn zip(files: &[(String, PathBuf)]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// pack.py: the mod in [mod_dir] (tools/factory-flow) zipped to [build]/<name>_<version>.zip. Returns its path.
+/// pack.py: the mod in [mod_dir] (mods/factory-flow) zipped to [build]/<name>_<version>.zip. Returns its path.
 pub fn pack(mod_dir: &Path, build: &Path) -> Result<PathBuf> {
     let info: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(mod_dir.join("info.json"))
@@ -166,24 +165,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn packs_the_mod_folder_less_scripts_and_notes() {
+    fn packs_the_mod_folder_less_notes() {
         let dir = std::env::temp_dir().join(format!("fo-check-pack-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let m = dir.join("mod");
-        std::fs::create_dir_all(m.join("lib/__pycache__")).unwrap();
+        std::fs::create_dir_all(m.join("lib/locale")).unwrap();
         std::fs::write(m.join("info.json"), r#"{"name": "factory-flow", "version": "0.2.0"}"#).unwrap();
         std::fs::write(m.join("control.lua"), "-- the mod\n".repeat(50)).unwrap();
-        std::fs::write(m.join("tag.py"), "print()").unwrap();
         std::fs::write(m.join("README.md"), "notes").unwrap();
         std::fs::write(m.join("lib/a.lua"), "return {}").unwrap();
-        std::fs::write(m.join("lib/__pycache__/x.lua"), "no").unwrap();
+        std::fs::write(m.join("lib/locale/NOTES.md"), "no").unwrap();
+        std::fs::write(m.join("lib/locale/en.cfg"), "[mod-name]").unwrap();
         let path = pack(&m, &dir.join("build")).unwrap();
         assert_eq!(path.file_name().unwrap(), "factory-flow_0.2.0.zip");
         let bytes = std::fs::read(&path).unwrap();
         let names: Vec<String> = crate::mods::zip_entries(&bytes).unwrap().into_iter().map(|(n, _)| n).collect();
         assert_eq!(
             names,
-            ["factory-flow_0.2.0/control.lua", "factory-flow_0.2.0/info.json", "factory-flow_0.2.0/lib/a.lua"]
+            [
+                "factory-flow_0.2.0/control.lua",
+                "factory-flow_0.2.0/info.json",
+                "factory-flow_0.2.0/lib/a.lua",
+                "factory-flow_0.2.0/lib/locale/en.cfg"
+            ]
         );
         // The game reads it as it reads an installed mod: info.json comes back whole, the rest inflates to the bytes.
         assert_eq!(crate::mods::mod_info(&path).unwrap()["version"], "0.2.0");

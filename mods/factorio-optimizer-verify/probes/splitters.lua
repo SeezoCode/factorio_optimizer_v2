@@ -1,5 +1,5 @@
 -- splitters.lua: every splitter, the items on it, and the machines (recipes) taking from each output side, followed
--- down the belt through undergrounds and further splitters (on the factory's surface). Run: lua.py <run> splitters.lua.
+-- down the belt through undergrounds and further splitters (on the factory's surface). Run: fo-check probe <check> splitters.lua.
 local ok, err = pcall(function()
   local sf; for _, m in pairs(storage.run.machines) do if m.e.valid then sf = m.e.surface; break end end
   local out = {}

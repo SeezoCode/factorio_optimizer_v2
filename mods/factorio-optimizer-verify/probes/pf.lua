@@ -1,4 +1,4 @@
--- Crafts by recipe now (for a time series to set beside the flow simulator: samp_bash.sh pf.lua <run>).
+-- Crafts by recipe now (for a time series to set beside the flow simulator: fo-check probe <check> pf.lua --every S --append FILE).
 local ok, err = pcall(function()
   local run = storage.run
   local pf = {}

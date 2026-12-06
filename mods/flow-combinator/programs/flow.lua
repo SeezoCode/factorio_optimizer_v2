@@ -1,5 +1,5 @@
 -- The flow program: one combinator beside each machine runs the machine by the factory's plan, from what is on its
--- wires. (The rules of the factory-flow mod, tools/factory-flow, with a wire for every reading and every action.)
+-- wires. (The rules of the factory-flow mod, mods/factory-flow, with a wire for every reading and every action.)
 --
 -- Wires. Red, in and out: the machine's own network (the machine reading its contents, with what is in the craft,
 -- its "working" signal and its "recipe finished" pulse; the machine and its inserters reading their enable signals
@@ -12,7 +12,7 @@
 -- loop's users short of it (0-9) and users anywhere behind their plan waiting for it (10-19). An overflow port's
 -- signal is above 0 while a maker onto its belt asks for it to open.
 --
--- params (set by the check from the plan, see tools/factorio-verify/control.lua, params.circuit):
+-- params (set by the check from the plan, see mods/factorio-optimizer-verify/control.lua, params.circuit):
 --   go: the machine's enable signal (it works while go > 0); W: its working signal; F: the counted key of its
 --   recipe-finished pulse; target, free (it makes a target, or nothing here can steer it: it always works);
 --   crafts: planned crafts a second; rule settings: stock, ahead, rate_cap, slack, quota_factor, quota_window,

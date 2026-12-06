@@ -439,7 +439,7 @@ fn drive(
         }
     }
     if let Some(to) = params.get("export_model").filter(|v| truthy(v)) {
-        // The flow simulator's model (tools/flow-sim), written by the game right after the build.
+        // The flow simulator's model (crates/flow-sim), written by the game right after the build.
         let exp = script_output.join("flow-sim-model.json");
         let to = str_value(to);
         if exp.exists() {

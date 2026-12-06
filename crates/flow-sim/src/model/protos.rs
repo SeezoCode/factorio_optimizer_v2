@@ -1,4 +1,4 @@
-//! The game's prototypes as the model builder needs them, read from the game itself by tools/flow-sim/dump_protos.py
+//! The game's prototypes as the model builder needs them, read from the game itself by `fo-check dump-protos`
 //! (resources/protos_<set>.json.gz): collision boxes, fluid boxes and their connections, inserter vectors and speeds,
 //! belt speeds, chest sizes, wire reaches, burners, items' fuel, the force bonuses of inserter-capacity research.
 //! What the optimizer's game data (fo-core RootData) has as well (recipes) comes from there.

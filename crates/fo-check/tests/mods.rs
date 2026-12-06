@@ -161,8 +161,8 @@ fn the_check_gets_a_mod_folder_of_its_own() {
             format!("{}_{}", i["name"].as_str().unwrap(), i["version"].as_str().unwrap()),
         )
     };
-    let (flow, flow_dir) = name_of("tools/factory-flow");
-    let (circuit, circuit_dir) = name_of("tools/flow-combinator");
+    let (flow, flow_dir) = name_of("mods/factory-flow");
+    let (circuit, circuit_dir) = name_of("mods/flow-combinator");
     let mut want = vec![
         "factorio-optimizer-verify_0.1.0".to_string(),
         "fake-a_1.0.0".into(),
@@ -174,10 +174,19 @@ fn the_check_gets_a_mod_folder_of_its_own() {
     want.sort();
     assert_eq!(names, want);
     assert!(mods.join("fake-a_1.0.0/control.lua").exists());
-    for (d, gone) in [(flow_dir.as_str(), "tag.py"), (flow_dir.as_str(), "README.md"), (circuit_dir.as_str(), "test")] {
+    let verify_dir = "factorio-optimizer-verify_0.1.0";
+    assert!(mods.join(verify_dir).join("control.lua").exists());
+    for (d, gone) in [
+        (verify_dir, "probes"),
+        (verify_dir, "live"),
+        (flow_dir.as_str(), "README.md"),
+        (circuit_dir.as_str(), "README.md"),
+        (circuit_dir.as_str(), "test"),
+    ] {
         assert!(mods.join(d).join("info.json").exists());
         assert!(!mods.join(d).join(gone).exists(), "{d}/{gone}");
     }
+    assert!(mods.join(&circuit_dir).join("programs/flow.lua").exists());
     let list: Value = serde_json::from_str(&std::fs::read_to_string(mods.join("mod-list.json")).unwrap()).unwrap();
     let on: Vec<(&str, bool)> = list["mods"]
         .as_array()

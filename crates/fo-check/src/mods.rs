@@ -3,7 +3,7 @@
 //!
 //! The mods are taken from the game's user folder (install them in game first; they may stay disabled there). They
 //! and their required dependencies are enabled in a mod folder of the check's own, together with the verify mod
-//! (tools/factorio-verify), so the user's own mod list is never changed. It has a data folder of its own too, so it
+//! (mods/factorio-optimizer-verify), so the user's own mod list is never changed. It has a data folder of its own too, so it
 //! runs beside a game the user has open and leaves its saves, logs and settings alone.
 
 use crate::inputs::{find_file, GameEnv};
@@ -205,7 +205,7 @@ pub fn mods_for(mods: &str, no_space_age: bool, job: Option<&Value>, env: &GameE
     Ok(ModSelection { enabled, have })
 }
 
-/// shutil.copytree with ignore_patterns: [ignore] names (exact) and suffixes ("*.py") left out at every level.
+/// shutil.copytree with ignore_patterns: [ignore] names (exact) and suffixes ("*.md") left out at every level.
 fn copy_tree(src: &Path, dst: &Path, ignore: &[&str]) -> Result<()> {
     std::fs::create_dir_all(dst)?;
     let mut entries: Vec<_> = std::fs::read_dir(src)?.filter_map(|e| e.ok()).collect();
@@ -243,21 +243,29 @@ fn info_name_version(info: &Value) -> (String, String) {
 }
 
 /// One of the repository's in-game mods to install beside the selected ones: its folder (relative to the repository)
-/// and the files left out of the copy (exact names, or "*.py" for a suffix).
+/// and the files left out of the copy (exact names, or "*.md" for a suffix).
 pub struct InGameMod<'a> {
     pub dir: &'a str,
     pub ignore: &'a [&'a str],
 }
 
+/// The check's own mod. Its probes and live queries are sent over RCON from the repository, so they stay out of the
+/// copy (and with them the samples probes/out collects).
+pub const VERIFY_MOD: InGameMod<'static> = InGameMod { dir: "mods/factorio-optimizer-verify", ignore: &["probes", "live"] };
+/// The factory-flow mod (--flow-mod), without its notes.
+pub const FLOW_MOD: InGameMod<'static> = InGameMod { dir: "mods/factory-flow", ignore: &["*.md"] };
+/// The flow-combinator mod (--circuit), without its notes and its sandbox tests.
+pub const CIRCUIT_MOD: InGameMod<'static> = InGameMod { dir: "mods/flow-combinator", ignore: &["*.md", "test"] };
+
 /// verify.py prepare: the mod folder (the enabled mods copied in, the verify mod, and the factory-flow mod or the
 /// flow-combinator mod when asked), mod-list.json, config.ini with a data folder of its own, server-settings.json.
 pub fn prepare(work: &Path, sel: &ModSelection, env: &GameEnv, flow_mod: bool, circuit: bool) -> Result<WorkDirs> {
-    let mut ours = vec![InGameMod { dir: "tools/factorio-verify", ignore: &["*.py", "__pycache__"] }];
+    let mut ours = vec![VERIFY_MOD];
     if flow_mod {
-        ours.push(InGameMod { dir: "tools/factory-flow", ignore: &["*.py", "__pycache__", "*.md"] });
+        ours.push(FLOW_MOD);
     }
     if circuit {
-        ours.push(InGameMod { dir: "tools/flow-combinator", ignore: &["*.py", "__pycache__", "*.md", "test"] });
+        ours.push(CIRCUIT_MOD);
     }
     prepare_with(work, sel, env, &ours, "factorio-optimizer verify")
 }

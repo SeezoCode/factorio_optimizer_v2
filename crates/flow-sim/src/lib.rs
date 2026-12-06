@@ -1,10 +1,11 @@
 //! flow-sim: a fast model of a Factorio factory's item flow (moved from tools/flow-sim into the workspace).
 //!
-//! The model's input is a JSON document in the schema of the in-game check's export (tools/factorio-verify/control.lua
-//! `flow_sim_export`): every entity of the factory as built, the recipes, items and fluids it uses, and the check's
-//! own records (sources, sinks, loop starters, relief exits, its params). It comes either from the game
-//! (verify.py --export-model / --export-only) or from the optimizer's own layout ([model::model_from_blueprint]),
-//! which needs no game; the game's export stays as the calibration of the second (tests/model.rs).
+//! The model's input is a JSON document in the schema of the in-game check's export
+//! (mods/factorio-optimizer-verify/control.lua `flow_sim_export`): every entity of the factory as built, the recipes,
+//! items and fluids it uses, and the check's own records (sources, sinks, loop starters, relief exits, its params). It
+//! comes either from the game (fo-check --export-model / --export-only) or from the optimizer's own layout
+//! ([model::model_from_blueprint]), which needs no game; the game's export stays as the calibration of the second
+//! (tests/model.rs).
 //!
 //! - [load]: the World from a model document.
 //! - [run]: a run of the model (the step loop, its progress, a stop flag) and its report.

@@ -1,5 +1,5 @@
-//! Flow combinators: their programs (tools/flow-combinator/programs/*.lua) run unchanged in Lua 5.2, as the mod runs
-//! them (tools/flow-combinator/control.lua): every PERIOD ticks in the combinator's slot (unit % PERIOD), reading its
+//! Flow combinators: their programs (mods/flow-combinator/programs/*.lua) run unchanged in Lua 5.2, as the mod runs
+//! them (mods/flow-combinator/control.lua): every PERIOD ticks in the combinator's slot (unit % PERIOD), reading its
 //! input networks (only the listed signals; its own output taken out where an input and the output of a colour are
 //! one network), counting its counted signals every tick, setting its outputs.
 

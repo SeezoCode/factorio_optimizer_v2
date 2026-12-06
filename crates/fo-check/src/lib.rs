@@ -1,8 +1,8 @@
 //! Port of tools/factorio-verify/verify.py (the in-game check's launcher), tools/py-campaign/launch.py's levels and
 //! tools/factory-flow/tag.py: a run's test blueprint built in a headless Factorio server, run and judged.
 //!
-//! The check's own script stays in Lua (tools/factorio-verify/control.lua, the verify mod); this crate puts together
-//! the `params` table it starts with, runs the game over RCON, and judges the report it writes.
+//! The check's own script stays in Lua (mods/factorio-optimizer-verify/control.lua, the verify mod); this crate puts
+//! together the `params` table it starts with, runs the game over RCON, and judges the report it writes.
 //!
 //! ```text
 //! options   verify.py's options (Options) and the help levels L0..L5 (Level)

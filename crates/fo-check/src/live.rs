@@ -1,7 +1,7 @@
-//! Port of tools/factorio-verify/live.py and of the probes' helpers that talk to a running check
-//! (tools/factorio-verify/probes: lua.py, samp.sh, stop.sh, clean.py): a Lua query run in a running game check over
-//! RCON, the check stopped, the temporary game folders no check uses any more removed; and tools/flow-sim/
-//! export_live.py: the flow simulator's model of a running check as it stands ([export_live]).
+//! Port of tools/factorio-verify/live.py and of the probes' helpers that talk to a running check (lua.py, samp.sh,
+//! stop.sh, clean.py): a Lua query run in a running game check over RCON, the check stopped, the temporary game
+//! folders no check uses any more removed; and tools/flow-sim/export_live.py: the flow simulator's model of a running
+//! check as it stands ([export_live]).
 //!
 //! live.py found a check's server by its verify.py process and read the RCON port and password from the server's
 //! command line. A check run by this crate (fo-check, or a run's check phase) records them instead: its work folder

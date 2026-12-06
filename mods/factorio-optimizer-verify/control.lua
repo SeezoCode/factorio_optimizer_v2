@@ -1,7 +1,7 @@
 -- Builds a factorio_optimizer "test copy" blueprint for real and measures it. The blueprint string arrives in pieces
 -- (/verify_append, RCON packets are small), /verify_start builds it on a lab-tile surface, powers every electric
 -- network with an energy interface, runs the game for a warm-up and a measuring window and writes
--- script-output/factorio-optimizer-verify.json. verify.py drives this over RCON on a headless server.
+-- script-output/factorio-optimizer-verify.json. fo-check drives this over RCON on a headless server.
 --
 -- The test copy feeds every input port with a loader from an infinity chest and empties every output port with a
 -- loader into an infinity chest (fluids: infinity pipes, a drain at outputs). To count what flows, the chests become
@@ -653,7 +653,7 @@ local function start(params)
 
   -- Furnace-type machines' planned recipes (blueprint tags; the game sets theirs only once something arrives).
   local planned = {}
-  local planned_flow = {}  -- (tools/factory-flow/tag.py's tags: the plan per machine, for params.circuit)
+  local planned_flow = {}  -- (the flow tags of fo-check tag: the plan per machine, for params.circuit)
   for _, be in pairs(bp_entities) do
     if be.tags and be.tags.recipe then planned[be.position.x .. "," .. be.position.y] = be.tags.recipe end
     if be.tags and be.tags.flow then planned_flow[be.position.x .. "," .. be.position.y] = be.tags.flow end
@@ -1479,7 +1479,7 @@ local function start(params)
         end
       end
     end
-    -- params.circuit (level L1c): the factory run by flow combinators (tools/flow-combinator), one beside each machine
+    -- params.circuit (level L1c): the factory run by flow combinators (mods/flow-combinator), one beside each machine
     -- running the "flow" program on what its wires carry. Red: the machine's own network (the machine reads its
     -- contents with the craft in hand, its working signal and its recipe-finished pulse onto it; it and its inserters
     -- read their enable signals from it). Green: the bus over the poles, a channel signal per (item, belt network),
@@ -2501,7 +2501,7 @@ local function start(params)
   for _, k in pairs(unset) do warnings[#warnings + 1] = "mod setting not applied: " .. k end
   -- params.export_built: the test copy as it now stands, as a blueprint string in script-output: with the overflow
   -- exits (params.relief_exits: inserter, chest, deciders and their wires) and the fluid voids (params.real_voids)
-  -- the check built from real parts. tools/factory-flow/tag.py --built merges those into the run's own blueprint.
+  -- the check built from real parts. fo-check tag --built merges those into the run's own blueprint.
   if params.export_built then
     local ok, err = pcall(function()
       local inv2 = game.create_inventory(1)
@@ -2518,7 +2518,7 @@ local function start(params)
   run.t0 = game.tick
   run.phase = "warmup"
   storage.run = run
-  -- params.export_model: the flow simulator's model of the factory as built (tools/flow-sim), right away.
+  -- params.export_model: the flow simulator's model of the factory as built (crates/flow-sim), right away.
   if params.export_model then
     local ok, msg = pcall(flow_sim_export, "flow-sim-model.json")
     run.export_result = ok and msg or ("failed: " .. tostring(msg))
@@ -6267,7 +6267,7 @@ end)
 -- surface with what the simulator needs of it (recipes, speeds, inventories, belts and their contents with positions,
 -- fluid boxes and segments, circuit connections and settings, flow combinators' programs), plus the check's own
 -- records (sources, sinks, the run's params). Written to script-output/<path> as JSON. Called after the build with
--- params.export_model, or live from a probe (tools/flow-sim/export_live.py): flow_sim_export("flow-sim-live.json").
+-- params.export_model, or live from a probe (fo-check export-live): flow_sim_export("flow-sim-live.json").
 function flow_sim_export(path)
   local run = storage.run
   if not run or not run.machines or not run.machines[1] then return "no run" end
