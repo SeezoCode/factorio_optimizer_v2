@@ -143,6 +143,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
 | game check launcher, levels, analysis scripts | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels); the scripts run by hand: tools/factorio-verify/{shortfall,why,stall,pipes,starve,chains,nets,live,blocks,bench}.py, probes/ (lua.py, peek2.py, chainlive.py, item.py, sum.py, sa.py, samp.sh, stop.sh, clean.py), tools/factory-flow/pack.py | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). The scripts run by hand are `fo-check` subcommands (shortfall, why, stall, pipes, starve, chains, nets; running, live, probe, peek, sum, samples, stop, clean; blocks, bench, pack: fo-check's analysis/, live.rs, probes.rs, blocks.rs, bench.rs, pack.rs), compared with the scripts on the reports of solves/ and on checks run with --dump (t3, van_chem, logi_x3, py3_L5), on a running check, and in the game once each; tested on hand-made and committed reports (tests/{analysis,probes,live,blocks,bench}.rs); 14 Python bugs fixed (below). Not ported: overflow_last.py (the optimizer does it), probes/mod.py (its query is missing), go.sh |
 | flow model from layout, sim phase | tools/flow-sim | crates/flow-sim (the simulator, moved; `run::run_model` with a progress callback and a stop flag) and its `model` module: the simulator's input built from a layout, a blueprint or a run folder without the game (`model_from_layout`, `model_from_blueprint`, `model_from_run`; `flow-sim model`), game values from the data and a probe of the game's prototypes (resources/protos_*.json.gz, tools/flow-sim/probe). On 4 runs (base, base with beacons, two Pyanodon up to 2295 entities) the built model equals the game's export field by field and the simulator's report is the same (tests/model.rs, fixtures small, gzip); the 13 distinct layouts of a local solves/ folder (Pyanodon, 288 to 58 264 entities) build in under 2 s, pass the plausibility checks and run, and on the two level-0 runs the game checked the model's entities, sources, sinks and primes equal the game's export and the simulator passes them as the game did, within a few packs an hour of the game's count; a good factory passes, the same factory with its inserters into one recipe removed fails. The flow-control parts of the built levels are built as the check builds them (`model::control`, `voids.rs`): L1c's flow combinators, L1 and L1s's relief, pull and self-exit deciders, relief exits and reserve gates, real voids and helper poles; on t3 at L1c and L1, Py automation at L1c and L1 and Py science 1 at L1 (up to 2540 entities) the model equals the game's export with the game's unit numbers and the report is the same, and the reserve gates equal the game's export 1,481 ticks into a run. Not built: belt_hold (no level asks for it), params.flow's script rules and params.bots's robots (the simulator does not run them from params, and the designs have no robots), warned about. The sim phase (fo-run phases/sim.rs): the emitted test copy under a help level's params (fo_check::build_params, `--level`, `--check-flags`; L0 when none), built and run through the level's warm-up and measured window, live status (game hour, speed, packs by hour), stop; sim/report.json, sim/verdict.json, sim/model.json.gz. The check phase (phases/check.rs): fo_check::check with its lines as the phase's log, stop saves a checkpoint, started again it goes on from it unless fresh; check/verdict.json beside the game's report. The page shows both verdicts (a bar per port against its plan, packs by hour, recipes short). Test: crates/fo-run/tests/sim_check_run.rs on a run of jobs/t3.json (red and green science, 0.5/s each, planned, searched and emitted): the flow model passes it at L0 (both packs 100% of plan over 10 minutes' warm-up and an hour measured, 0.3 s) and at L1c (a flow combinator per machine, its program run without an error, both packs 100%, 1.4 s), a stop ends a 1000-hour run early with a report of the part that ran, an unknown level fails with the levels named, and the game passes it at L0 (100% and 101%, 14 s) |
+| flow-sim scripts | tools/flow-sim/{compare,replay,verdicts,series,mseries,supply,sweep,export_live,dump_protos}.py, the fixers (fix_probs, add_fuel_cats, add_util, add_share_hands, fix_crafts_mean), tools/flow-combinator/test/sandbox.py | `flow-sim` subcommands (crates/flow-sim tools/): compare, replay, verdicts, series, mseries, supply, sweep, upgrade, with the scripts' options; old exports upgraded as they are read (`flow_sim::upgrade`: chances, fuel categories, util, when missing); `fo-check export-live`, `dump-protos`, `sandbox` (live.rs, protos.rs, sandbox.rs). Compared with the scripts on the exports and reports of a local solves/ (the same output but for ties in series' order) and in the game (the committed protos regenerated byte for byte, the same live export, sandbox's lines, a replay through that day's check); 8 Python bugs fixed (section "The flow-sim scripts"). Tested without the game or solves/ on gzipped fixtures holding each script's own lines (tests/tools.rs). Not ported: add_share_hands.py, fix_crafts_mean.py (they changed what the cells were told, not a field the exporter missed) |
 | community blueprints, game data export | tools/blueprints/analyze.py, testcopy.py, benchmark.py, fetch.py; tools/factorio-exporter/export.py | crates/fo-blueprints, `fo bp` (analyze, testcopy, benchmark, fetch); fo-check export.rs, `fo export-data` (the mod stays Lua). Tested by behaviour on hand-made blueprints with known answers, fake site and clock for fetch, fake game for the export (55 tests). Against the Python tools: the same analysis on 20 of 22 repository blueprints and a live community one (the 2 others are Python bugs); test copies scored against the optimizer's own ports. A real export (Factorio 2.1.24) matches recipes.json in every value it has. Python bugs fixed (below) |
 | campaign pages, scripts | tools/py-campaign/builds_page.py, progress.py; go.sh, solve.sh, solve_queue.sh, resume.sh, watch.sh, launch.py | crates/fo/src/results.rs: `fo results` (the progress table as markdown, `--write` between a file's markers; `--json`) and the page's Results tab (`/api/results`): each science by help level, the best game verdict and below it the flow model's, opened to its layouts with their own verdicts, a run link and the blueprint string to copy. Verdicts come from each run's sim and check phases, kept per level (fo-run verdicts: `<phase>/levels/<L>.json`, `<phase>/history.jsonl`), and from the old campaign folders (solves/: cmd.txt, level.txt, verify.out) with `--legacy`; the sciences, names and notes from docs/campaign.json. The scripts are the queue and phases now: solve.sh, solve_queue.sh and resume.sh are queued runs (`fo queue`, phases resumed from the run folder), go.sh a check phase on a copied layout, watch.sh the page's live view, launch.py's levels the check phase's `--level`. Tested: the old folders' table is progress.py's, cell for cell, but for ties (two checks equally good: progress.py kept the first, the results the latest) |
 | remove Kotlin + Python | | |
@@ -609,6 +610,136 @@ checked for what it should do instead).
   built model leaves it out); `params.export_model` carries the local path the export was written to (left out of
   the fixtures). No bug of the exporter changed the model: on the four calibration runs it equals the built one.
 
+### The flow-sim scripts (2026-12-06): `flow-sim` and `fo-check` subcommands
+
+The scripts beside the simulator are subcommands of the `flow-sim` binary where they work on model documents and
+reports, and of `fo-check` where they need the game (its launcher, RCON, and the record a running check leaves in its
+work folder). `flow-sim --help` and `fo-check --help` list them. A run is named as before (`solves/<run>`, from the
+repository root or with solves/ in the working directory) or by its folder, a Rust run folder too (its model: the
+check's export, else sim/model.json.gz; its game report: check/verify_report.json).
+
+| Script | Command | Module |
+|---|---|---|
+| compare.py | `flow-sim compare <run> [model.json] [--hours H] [--programs DIR] [--report FILE]` | flow-sim tools/compare.rs |
+| replay.py | `flow-sim replay <run> [--hours H] [--no-sim]` | tools/replay.rs |
+| verdicts.py | `flow-sim verdicts [run...] [--max-hours H]` | tools/verdicts.rs |
+| series.py, mseries.py | `flow-sim series <run> [model.json] [--every S] [--samples FILE]`, `flow-sim mseries <run> <recall file> [--model FILE]` | tools/series.rs |
+| supply.py | `flow-sim supply <model.json> [--min 0.2] [--item NAME]` | tools/supply.rs |
+| sweep.py | `flow-sim sweep --models RUN:H[,...] [--seeds 1,2,3] [--jobs 2] [--variant SPEC ...] [--out FILE] [--native] [--progs DIR] [--limit-speed 12]` | tools/sweep.rs |
+| fix_probs.py, add_fuel_cats.py, add_util.py | an upgrade of every model the binary reads (below); `flow-sim upgrade <model>... [-v] [-o OUT]` says what it fills in, or writes the upgraded model | upgrade.rs, tools/upgrade.rs |
+| add_share_hands.py, fix_crafts_mean.py | not ported (below) | |
+| export_live.py | `fo-check export-live <check> [out.json]` | fo-check live.rs |
+| dump_protos.py | `fo-check dump-protos <job or data file> -o OUT [--timeout 900] [--by-recipe FILE]` | fo-check protos.rs |
+| tools/flow-combinator/test/sandbox.py | `fo-check sandbox <lua file>` | fo-check sandbox.rs |
+
+Every `flow-sim` command that reads a model (a plain run too) takes `--data FILE` (the game data of the upgrade) or
+`--no-upgrade`. The simulator's run options are `run::Options::parse_args` (the binary's, sweep's variants pass their
+flags through it), and the lines a run prints `Sim::summary`.
+
+**Old exports.** The fixers rewrote exports in place; an export carries no version that tells them apart (all say
+`version: 1`), so `flow_sim::upgrade` fills in each field the exporter of the time missed when it is missing, as the
+model is read (the file stays as it is, the note goes to stderr):
+
+- chances (fix_probs.py): an export with no `probability` on any product (made before the exporter read 2.0's
+  `independent_probability`, 2026-12-03) gets each recipe's chances from the game data, matched by position (a recipe
+  that gives one item twice keeps each one's chance); a recipe whose products differ from the data's is left and
+  named;
+- fuel categories (add_fuel_cats.py): an item with fuel and no `fuel_categories` (the exporter read 1.1's
+  `fuel_category`) gets the data's; without them any fuel went into any burner;
+- util (add_util.py): a flow cell without `params.util` gets it worked out from the model (planned crafts a second x
+  energy / (speed x (1 + productivity))); only the opt-in busy_free rule reads it.
+
+The game data is the one that knows every recipe of the model (the built-in recipes.json, then data/pyanodon.json,
+then data/krastorio2.json), or `--data FILE`. They are needed: of the 63 exports in solves/ (52 at the build, 11
+replayed), 56 lack something (fuel categories 53, util 49, chances 5: the others had fix_probs.py run on them), and
+so do the 6 committed bench models (tools/flow-sim/bench/models: all three fields), whose runs (bench.sh) change
+with it; the committed model fixtures (tests/fixtures/model) have everything. Not ported: add_share_hands.py and
+fix_crafts_mean.py change what the flow cells were told, not a field the exporter missed: share_hands is a build
+setting `flow-sim model` builds when params.circuit_set asks for it, and fix_crafts_mean.py set each cell's planned
+crafts to its recipe's mean where tag.py had written the maximum, which is what the game ran with (the check's
+tagging writes the mean since, and the built model takes it from the plan).
+
+Compared with the scripts (Python 3, PYTHONHASHSEED=0; solves/ is not in the repository, so these are local; the
+scripts ran in a stand-in root so they wrote nothing into solves/):
+
+- supply: the 63 exports at --min 0.2 and 0.05 (126 runs, 8106 users listed): the same.
+- upgrade against fix_probs.py, add_fuel_cats.py and add_util.py run in turn on copies of 8 exports (two replayed,
+  five of solves/ of every kind above, a bench model): the same documents (`upgrade -o` writes the float max
+  3.4028234663852894e+38 where Python wrote the integer, the same number read).
+- compare: auto_x1, py1_x1, py1_c1 (the replayed model with that day's programs, 3 h), logi_x3 (1.5 h), py2_g13a
+  and chem_g12w (1.2 h): the same; auto_t1 and auto_c2 (game reports without a timeline): compare.py stops with
+  KeyError (bug 1).
+- series: auto_t1 (431 lines) the same; logi_x2 and logi_x3 the same table rows, the recipes that part at the same
+  sample in another order (by name; Python: its set's order) and so another few of those ties in the 40 listed.
+  mseries on logi_t1's recorded start (42 lines): the same.
+- verdicts: the 11 replayed runs with --max-hours 2 (22 lines) and the 5 small ones (auto_L0, auto_L1, mil_L0,
+  mil_L1, py1_L1d) over their whole 24 hours (10 lines): the same.
+- replay, the commit of a run's day (`--no-sim`, with an empty `replay_<commit>` in the scratch folder for every
+  commit so neither made a checkout): the 156 runs of solves/ with a cmd.txt print the same (83 find their day's
+  commit, 4 a later one that has their flags, 42 are refused for --flow or --flow-mod, 7 have no commit near). The
+  11 replayed runs (10 commits, that day's files from `git archive`, their models there already): that day's
+  verify.py patched byte for byte as the script patches it, control.lua too but for today's prob_of carried in
+  (6 lines, bug 5), and the same programs named.
+- sweep: auto_t1 and auto_x1 (0.2 h) with 2 seeds and 4 variants (the programs as they are, a flow.lua replacement,
+  a --set, a model flag), and logi_x3 (0.5 h) and py1_x1 (1 h) with 2 seeds and 2 variants (the seeds give logi_x3
+  other counts): the same lines and the same --out JSON.
+- In the game (Factorio 2.1.24, headless, one game at a time):
+  - dump-protos on the base game (jobs/rocket_silo.json, 6 s) and on Pyanodon (data/pyanodon.json, 3 minutes, with
+    --by-recipe): the committed resources/protos_vanilla.json.gz and protos_py.json.gz, byte for byte once
+    decompressed; dump_protos.py on the base game wrote the same bytes. (Both gzip at level 9; the files differ only
+    in the gzip header, where Python's names the file and its time.)
+  - sandbox on tools/flow-combinator/test/bulkdrop.lua: sandbox.py's 7 lines, within the game's own spread between
+    runs of either tool (the first chunk lands at a tick that depends on the server's start: the fast inserter moves
+    414 or 417 items, the bulk inserter onto a fast belt 676 or 677). A chunk with a comment at the end of a line:
+    sandbox.py ran its first line only (bug 7), fo-check all of it.
+  - export-live on a check fo-check ran on the t3 test layout (tests/golden/check/runs/t3 copied under solves/), its
+    game paused: `fo-check export-live t3live` and export_live.py wrote the same file byte for byte (162 entities,
+    tick 10518), and the simulator plays it on from that tick (both packs at 100% the next hour).
+  - replay through the game: auto_L0 (Py automation, 2026-11-27, that day's commit d4d0755ce) without its model:
+    with the script's patch that day's check builds the factory but writes no model (bug 5); with the fix it does (30
+    s), and the model equals the one replay.py made on 2026-11-29 entity for entity (290 entities, no difference), the
+    only differences being what the exporter has written since (`probability: 1` on 13 recipes' products, fuel
+    categories on 2 items, 2 fluids' temperatures, the export's path).
+
+Tests (no game, no solves/): crates/flow-sim/tests/tools.rs on gzipped fixtures (tests/fixtures/tools: supply on Py
+automation L1c and t3 L1c at two minimums, compare's table on py1_x1, verdicts' recipe line and game verdict on
+py1_x1, series on auto_t1, mseries on logi_t1's first 400 machines; each the script's own lines, made by running its
+code on the inputs with the simulator's report given), the upgrade of an old export to what today's exporter writes
+(Py science 1's chances, Py automation's util, fuel categories), run folders old and new, compare and sweep end to
+end; unit tests in each module. fo-check: tests/live.rs (export-live against a stand-in RCON server), protos.rs's
+(the split of by_recipe, the writer) and sandbox.rs's (chunks).
+
+Python bugs fixed (each with a test where one could be made):
+
+1. compare.py stopped with KeyError on a game report without a timeline (a check under an hour), and on an empty
+   reply of the timeline probe when no check was running: compared as none, said.
+2. verdicts.py stopped with KeyError on a model without warmup or measure (the check's defaults now) and with a
+   TypeError when a machine without a recipe ("None") tied with a recipe in the sort.
+3. series.py stopped with AttributeError on a sample whose crafts are the game's empty table (`[]`), and with
+   IndexError when the model run gave no series; mseries.py on formatting a machine whose recipe the model lacks.
+4. supply.py counted a product of chance 0 as certain (`probability or 1`).
+5. replay.py could no longer replay a run from before 2026-12-03 03:35 UTC: today's exporter, patched into that
+   day's control.lua, calls prob_of (a local at the top of today's file since products' chances are read), which that
+   day's file lacks, so the export failed inside the hook's pcall and the replay said only "no model" (all 11 replayed
+   runs are older). The patch carries today's prob_of in before the exporter where that day's file has none
+   (test todays_exporter_patched_in). replay.py also left that day's game running when verify.py timed out, and
+   printed the git commit's local time as UTC.
+6. export_live.py found a check only by its launcher's command line naming `solves/<run> ` (not a Rust run folder's
+   check, nor one the check phase runs), wrote its query to a fixed /tmp/flow_sim_export_probe.lua, and copied a stale
+   flow-sim-live.json when the export did not happen (the reply still has a tick): the old file is removed first.
+7. sandbox.py dropped comment lines and joined the rest with spaces, so a comment at the end of a line silenced the
+   chunk after it; its usage named a --ticks it never read (gone).
+8. add_util.py overwrote util where the export had it, and fix_probs.py and add_fuel_cats.py always took
+   data/pyanodon.json (a base game export would have taken Pyanodon's chances): only what is missing is filled in,
+   from the data that knows the model.
+
+Differences on purpose: the runs go in the same process (no report files in solves/ or the scratch folder; compare
+writes its report only with --report). Ties in series' parting recipes go by name. sweep refuses a variant name given
+twice (the script's second copy failed) and counts a run that panics as "?". export-live writes to the check's out
+folder (a Rust run's check/) and finds the check as fo-check finds one (its folder or name; not by port:password,
+which does not tell where the game writes); dump-protos and sandbox run the game in fo-check's folders (the
+sandbox's mod-list also names the recycler, off).
+
 ## Log
 
 - 2026-12-05 14:40 UTC: `kotlin-legacy` branch pushed; plan agreed with the user; this file started.
@@ -747,3 +878,16 @@ checked for what it should do instead).
   same output but for 14 Python bugs, fixed (listed in the section). Not ported: overflow_last.py (the optimizer
   gates overflow exits itself), probes/mod.py (its query is missing), go.sh. Tests on hand-made and committed
   reports (tests/{analysis,probes,live,blocks,bench}.rs; goldens analysis.json.gz and probes.json.gz from dump.py).
+- 2026-12-06 05:45 UTC: the flow simulator's scripts (section "The flow-sim scripts"): compare, replay, verdicts,
+  series, mseries, supply, sweep are `flow-sim` subcommands (crates/flow-sim tools/), the run options
+  `run::Options::parse_args` and the run's lines `Sim::summary`; export_live.py, dump_protos.py and the flow
+  combinator's sandbox.py are `fo-check export-live`, `dump-protos`, `sandbox`. The one-off fixers fix_probs.py,
+  add_fuel_cats.py and add_util.py are an upgrade applied as a model is read when a field is missing
+  (`flow_sim::upgrade`; 56 of the 63 exports in solves/ and the 6 bench models need it; `flow-sim upgrade` shows or
+  writes it); add_share_hands.py and fix_crafts_mean.py are not ported (what the cells were told, not a field the
+  exporter missed). Compared with the scripts on solves/ (supply 126 runs, compare 8 runs, series 3, mseries 1,
+  verdicts 16, replay's commit choice 156 and patching 11, sweep, the fixers on 8 exports) and in the game (the
+  committed protos regenerated byte for byte, sandbox, export-live on a paused check, a replay through that day's
+  check): the same but for 8 Python bugs, fixed, among them replay.py, which could no longer replay a run from before
+  2026-12-03 (today's exporter calls a helper that day's control.lua lacks). Tests on gzipped fixtures holding the
+  scripts' own lines (crates/flow-sim/tests/tools.rs).
