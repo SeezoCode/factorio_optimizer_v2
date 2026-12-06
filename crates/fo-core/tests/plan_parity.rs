@@ -229,7 +229,7 @@ fn cases(py: bool) -> Vec<std::path::PathBuf> {
 
 fn run(py: bool) {
     let files = cases(py);
-    assert!(py || files.len() >= 20, "golden plans missing: run tests/golden/make.sh");
+    assert!(py || files.len() >= 20, "golden plans missing from tests/golden/plans");
     let mut failures = Vec::new();
     let mut identical = 0;
     for f in &files {

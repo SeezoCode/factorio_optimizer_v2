@@ -503,7 +503,7 @@ fn power_stages_match_kotlin() {
         s.ends_with(".json.gz") && s.contains(&filter)
     });
     files.sort();
-    assert!(files.len() >= 20 || !filter.is_empty(), "golden trials missing: run tests/golden/make.sh");
+    assert!(files.len() >= 20 || !filter.is_empty(), "golden trials missing from tests/golden/trials");
     let mut tally = Tally::default();
     for f in &files {
         let before: Vec<(usize, usize)> = tally.stages.values().copied().collect();
@@ -836,7 +836,7 @@ fn power_cases_match_kotlin() {
     std::env::set_current_dir(root()).expect("cd to the repository");
     let filter = std::env::var("FO_POWER_FILTER").unwrap_or_default();
     let path = std::path::Path::new("tests/golden/power.json.gz");
-    assert!(path.exists(), "tests/golden/power.json.gz missing: run tests/golden/make.sh");
+    assert!(path.exists(), "tests/golden/power.json.gz missing");
     let golden = read_gz(path);
     let mut tally = Tally::default();
     for g in golden["groups"].as_array().unwrap() {

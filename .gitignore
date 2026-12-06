@@ -1,10 +1,6 @@
 ### Build ###
-.gradle/
-.kotlin/
 build/
 out/
-bin/
-!gradle/wrapper/gradle-wrapper.jar
 
 ### IDEs ###
 .idea/
@@ -12,23 +8,19 @@ bin/
 *.ipr
 *.iws
 .vscode/
-.classpath
-.project
-.settings/
 
 ### macOS ###
 .DS_Store
 
 ### Run outputs ###
 /solves/
-/src/main/resources/solves/
+/runs/
 
 # Local job files in the repo root (examples live in docs/ and tests/jobs/)
 /*.json
 
 # Stray run output folder
 /true/
-__pycache__/
 
 ### Rust ###
 /target/
