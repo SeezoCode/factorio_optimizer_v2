@@ -361,17 +361,29 @@ impl<'a> Engine<'a> {
     }
 
     /// Block [b]'s best layout: its search's, or a template of it when that is smaller (or the search has none yet).
+    /// While it has neither, the smallest of its shape variants' layouts: a small block's variant can end its first
+    /// turn before the block's own search does.
     fn best(&self, b: usize) -> Option<Arc<TrialResult>> {
+        let smallest = |all: Vec<Arc<TrialResult>>| {
+            // (The first of the smallest.)
+            let mut best: Option<Arc<TrialResult>> = None;
+            for r in all {
+                if best.as_ref().is_none_or(|b| r.area() < b.area()) {
+                    best = Some(r);
+                }
+            }
+            best
+        };
         let mut all: Vec<Arc<TrialResult>> = self.job_of(b, 0).and_then(|j| self.job_best(j)).into_iter().collect();
         all.extend(self.extras_of(b).iter().cloned());
-        // (minByOrNull: the first of the smallest.)
-        let mut best: Option<Arc<TrialResult>> = None;
-        for r in all {
-            if best.as_ref().is_none_or(|b| r.area() < b.area()) {
-                best = Some(r);
-            }
-        }
-        best
+        smallest(all).or_else(|| {
+            smallest(
+                (0..self.s.jobs.len())
+                    .filter(|&j| self.s.jobs[j].block == b && self.s.jobs[j].variant > 0)
+                    .filter_map(|j| self.job_best(j))
+                    .collect(),
+            )
+        })
     }
 
     /// Block [b]'s best layout is a template.
@@ -730,8 +742,8 @@ pub fn run_engine(
         drop(slot);
         let now = e.job_best(j);
         if let Some(now) = &now {
-            if !before.as_ref().is_some_and(|b| Arc::ptr_eq(b, now)) {
-                let layouts = e.layouts(job.block);
+            let layouts = e.layouts(job.block);
+            if !before.as_ref().is_some_and(|b| Arc::ptr_eq(b, now)) && !layouts.is_empty() {
                 observer(EngineEvent::Better { block: job.block, layouts: &layouts });
                 say(&match &before {
                     None => format!("{}: first layout {} x {}", e.label(j), now.w, now.h),
@@ -741,6 +753,14 @@ pub fn run_engine(
         }
     };
 
+    // What each block has from the start (layouts saved by an earlier run, templates), so its files are written before
+    // any turn ends (and stay written if no search beats them).
+    for b in 0..n {
+        let layouts = e.layouts(b);
+        if !layouts.is_empty() {
+            observer(EngineEvent::Better { block: b, layouts: &layouts });
+        }
+    }
     let mut gave_up_all: Vec<usize> = vec![];
     std::thread::scope(|scope| {
         let mut active: HashMap<usize, std::thread::ScopedJoinHandle<'_, ()>> = HashMap::new();
@@ -751,8 +771,13 @@ pub fn run_engine(
             for j in finished {
                 let h = active.remove(&j).unwrap();
                 e.jobs[j].running.store(0, Ordering::Relaxed);
-                if h.join().is_err() {
-                    say(&format!("{}: turn failed", e.label(j)));
+                if let Err(p) = h.join() {
+                    let why = p
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| p.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "no message".into());
+                    say(&format!("{}: turn failed ({why}); its search ends", e.label(j)));
                     e.jobs[j].done.store(true, Ordering::Relaxed);
                 }
             }

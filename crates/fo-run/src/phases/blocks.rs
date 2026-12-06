@@ -282,7 +282,9 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         EngineEvent::Command { id, applied, message } => ctx.answer(id, applied, message),
         EngineEvent::Status(s) => ctx.log.emit("status", json!({ "status": s })),
         EngineEvent::Better { block, layouts } => {
-            let _g = save_lock.lock().unwrap();
+            let Some(r) = layouts.first() else { return };
+            // (A panic elsewhere while saving must not stop every later save.)
+            let _g = save_lock.lock().unwrap_or_else(|p| p.into_inner());
             match block_json(layouts) {
                 Ok(text) => {
                     if let Err(e) = std::fs::write(block_file(&dir, block), text) {
@@ -291,7 +293,6 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 }
                 Err(e) => ctx.say(&format!("block {}: saving failed: {e:#}", block + 1)),
             }
-            let r = &layouts[0];
             if let Some(l) = &r.layout {
                 let rdir = dir.join(format!("block_{}", block + 1)).join("result");
                 let input = ResultInput {
@@ -319,13 +320,13 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             let j = job_index(job);
             match event {
                 SearchEvent::Say(line) => {
-                    if let Some(f) = files[j].lock().unwrap().0.as_mut() {
+                    if let Some(f) = files[j].lock().unwrap_or_else(|p| p.into_inner()).0.as_mut() {
                         let _ = writeln!(f, "{line}");
                     }
                     ctx.log.emit("say", json!({ "text": line, "job": job_label(job) }));
                 }
                 SearchEvent::Trial { row, .. } => {
-                    if let Some(f) = files[j].lock().unwrap().1.as_mut() {
+                    if let Some(f) = files[j].lock().unwrap_or_else(|p| p.into_inner()).1.as_mut() {
                         let _ = writeln!(f, "{row}");
                     }
                     let cells: Vec<&str> = row.split('\t').collect();
