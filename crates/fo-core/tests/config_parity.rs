@@ -19,14 +19,26 @@ fn check(what: &str, expected: &Value, actual: &Value, failures: &mut Vec<String
     }
 }
 
+/// Tuning settings the Kotlin version did not have (section, key, default): added to its dumps before comparing, so a
+/// new setting is declared here and every other value is still compared.
+const RUST_ONLY_TUNING: &[(&str, &str, i64)] = &[("planner", "fixed_charge_rounds", 3)];
+
+fn with_rust_only(kotlin: &Value) -> Value {
+    let mut t = kotlin.clone();
+    for &(section, key, default) in RUST_ONLY_TUNING {
+        t[section][key] = json!(default);
+    }
+    t
+}
+
 #[test]
 fn jobs_and_tuning_read_as_in_kotlin() {
     std::env::set_current_dir(root()).expect("cd to the repository");
     let g = golden("config.json.gz");
     let mut failures = Vec::new();
 
-    check("built-in tuning", &g["tuning_builtin"], &to_value(&Tuning::default()), &mut failures);
-    check("tuning.json", &g["tuning_defaults"], &to_value(&Tuning::defaults()), &mut failures);
+    check("built-in tuning", &with_rust_only(&g["tuning_builtin"]), &to_value(&Tuning::default()), &mut failures);
+    check("tuning.json", &with_rust_only(&g["tuning_defaults"]), &to_value(&Tuning::defaults()), &mut failures);
     let place = Tuning::defaults().place;
     let qs: Vec<f64> = (0..=80).map(|k| place.q(k)).collect();
     check("q(k)", &g["q"], &json!(qs), &mut failures);
@@ -36,7 +48,9 @@ fn jobs_and_tuning_read_as_in_kotlin() {
         let o: Map<String, Value> = serde_json::from_str(text).unwrap();
         let ours = Tuning::default().with_overrides(Some(&o));
         match (&case[1].get("ok"), ours) {
-            (Some(exp), Ok(t)) => check(&format!("override {}", text), exp, &to_value(&t), &mut failures),
+            (Some(exp), Ok(t)) => {
+                check(&format!("override {}", text), &with_rust_only(exp), &to_value(&t), &mut failures)
+            }
             (None, Err(e)) => {
                 let theirs = case[1]["error"].as_str().unwrap();
                 let prefix = "Bad tuning override (keys and layout as in tuning.json): ";
