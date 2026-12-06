@@ -271,54 +271,34 @@ impl RunDir {
 
     /// Hashes of what [phase] reads, as they are now (none for an input not there yet).
     pub fn inputs(&self, phase: Phase) -> Result<IndexMap<String, Option<String>>> {
-        let config = self.config()?;
         let job: Value = serde_json::from_str(&self.job_text()?)?;
-        let section = |keys: &[&str]| -> String {
-            let picked: serde_json::Map<String, Value> =
-                keys.iter().filter_map(|k| job.get(*k).map(|v| (k.to_string(), v.clone()))).collect();
-            sha256_hex(serde_json::to_string(&picked).unwrap().as_bytes())
-        };
         let tuning = hash_file(&self.root.join("tuning.json"));
-        let mut m: IndexMap<String, Option<String>> = IndexMap::new();
+        let file = |p: Phase, f: &str| hash_file(&self.dir(p).join(f));
+        // What it reads of the job first ([job_inputs]), then the files.
+        let mut m: IndexMap<String, Option<String>> =
+            job_inputs(phase, &job).into_iter().map(|(k, v)| (k, Some(v))).collect();
         match phase {
             Phase::Plan => {
-                // The job but its search and blocks sections (what planning reads), the tuning, the game data.
-                let mut planning = job.clone();
-                if let Some(o) = planning.as_object_mut() {
-                    o.remove("search");
-                    o.remove("blocks");
-                }
-                m.insert("job".into(), Some(sha256_hex(serde_json::to_string(&planning)?.as_bytes())));
                 m.insert("tuning".into(), tuning);
-                let data = config.data.clone().unwrap_or_else(|| "recipes.json".into());
-                m.insert(format!("data {data}"), data_hash(&data));
             }
             Phase::Split => {
-                m.insert("plan".into(), hash_file(&self.dir(Phase::Plan).join("plan.json")));
-                // The split reads the blocks section, the seed, the box's aspect and the reserved areas.
-                let seed = job.get("search").and_then(|s| s.get("seed")).cloned().unwrap_or(Value::Null);
-                let aspect = job.get("box").and_then(|s| s.get("aspect")).cloned().unwrap_or(Value::Null);
-                m.insert(
-                    "job".into(),
-                    Some(sha256_hex(format!("{}|{seed}|{aspect}", section(&["blocks", "reserved"])).as_bytes())),
-                );
+                m.insert("plan".into(), file(Phase::Plan, "plan.json"));
                 m.insert("tuning".into(), tuning);
             }
             Phase::Blocks => {
-                m.insert("split".into(), hash_file(&self.dir(Phase::Split).join("split.json")));
+                m.insert("split".into(), file(Phase::Split, "split.json"));
                 m.insert("tuning".into(), tuning);
             }
             Phase::Search => {
-                m.insert("plan".into(), hash_file(&self.dir(Phase::Plan).join("plan.json")));
-                m.insert("job".into(), Some(section(&["search", "box"])));
+                m.insert("plan".into(), file(Phase::Plan, "plan.json"));
                 m.insert("tuning".into(), tuning);
             }
             Phase::Reshape => {
-                m.insert("split".into(), hash_file(&self.dir(Phase::Split).join("split.json")));
+                m.insert("split".into(), file(Phase::Split, "split.json"));
                 m.insert("blocks".into(), self.blocks_hash());
             }
             Phase::Stitch => {
-                m.insert("split".into(), hash_file(&self.dir(Phase::Split).join("split.json")));
+                m.insert("split".into(), file(Phase::Split, "split.json"));
                 m.insert("blocks".into(), self.blocks_hash());
                 // Reshaped layouts, once there are some (the stitch does not wait for them).
                 if let Some(h) = self.reshape_hash() {
@@ -326,7 +306,7 @@ impl RunDir {
                 }
             }
             Phase::Merge => {
-                m.insert("stitch".into(), hash_file(&self.dir(Phase::Stitch).join("best.json")));
+                m.insert("stitch".into(), file(Phase::Stitch, "best.json"));
                 m.insert("blocks".into(), self.blocks_hash());
                 if let Some(h) = self.reshape_hash() {
                     m.insert("reshape".into(), Some(h));
@@ -334,20 +314,87 @@ impl RunDir {
             }
             Phase::Emit => {
                 if self.blocks_run()? {
-                    m.insert("stitch".into(), hash_file(&self.dir(Phase::Stitch).join("result/layout.json")));
+                    m.insert("stitch".into(), file(Phase::Stitch, "result/layout.json"));
                     // A merged factory, once there is one: emit takes the smaller valid one.
-                    if let Some(h) = hash_file(&self.dir(Phase::Merge).join("result/layout.json")) {
+                    if let Some(h) = file(Phase::Merge, "result/layout.json") {
                         m.insert("merge".into(), Some(h));
                     }
                 } else {
-                    m.insert("search".into(), hash_file(&self.dir(Phase::Search).join("result/layout.json")));
+                    m.insert("search".into(), file(Phase::Search, "result/layout.json"));
                 }
             }
             Phase::Sim | Phase::Check => {
-                m.insert("emit".into(), hash_file(&self.dir(Phase::Emit).join("best_output_string.txt")));
+                m.insert("emit".into(), file(Phase::Emit, "best_output_string.txt"));
             }
         }
         Ok(m)
+    }
+
+    /// The phases a change of the job must leave alone: done or stopped (and not stale), or running. What they made
+    /// stands, and later phases build on it.
+    pub fn settled(&self) -> Result<Vec<Phase>> {
+        Ok(self
+            .states()?
+            .into_iter()
+            .filter(|s| matches!(s.state.as_str(), "done" | "stopped" | "running"))
+            .map(|s| s.phase)
+            .collect())
+    }
+
+    /// For each of [paths] (dotted, in the job: "search.time_budget_s", "power"), the first settled phase that reads
+    /// it ([settled], [job_inputs]); none: it can change now without touching what they made.
+    pub fn locks(&self, paths: &[String]) -> Result<IndexMap<String, Option<Phase>>> {
+        let job: Value = serde_json::from_str(&self.job_text()?)?;
+        let settled = self.settled()?;
+        let now: Vec<IndexMap<String, String>> = settled.iter().map(|&p| job_inputs(p, &job)).collect();
+        Ok(paths
+            .iter()
+            .map(|path| {
+                let mut probe = job.clone();
+                set_path(&mut probe, path, Value::String("\u{1}probe".into()));
+                let by = settled.iter().zip(&now).find(|(p, h)| job_inputs(**p, &probe) != **h).map(|(p, _)| *p);
+                (path.clone(), by)
+            })
+            .collect())
+    }
+
+    /// Replaces the job with [text] (checked first), unless that changes what a settled phase read: then an error
+    /// naming each such phase and what of it changed. The settled phases' manifests take their inputs as hashed now
+    /// (a manifest written before [job_inputs] read its phase's settings more coarsely, [legacy_job_inputs]). A changed
+    /// tuning section rewrites tuning.json (only before the plan: the plan reads it). Returns the settings changed.
+    pub fn edit_job(&self, text: &str) -> Result<Vec<String>> {
+        let config = RunConfiguration::parse(text).context("the job")?;
+        let old: Value = serde_json::from_str(&self.job_text()?)?;
+        let new: Value = serde_json::from_str(text)?;
+        let settled = self.settled()?;
+        let mut refused = vec![];
+        for &p in &settled {
+            let (a, b) = (job_inputs(p, &old), job_inputs(p, &new));
+            if a != b {
+                refused.push(format!("{p} ({})", read_by(p, &old, &new).join(", ")));
+            }
+        }
+        if !refused.is_empty() {
+            bail!(
+                "these settings were read by phases that ran: {}; start a new run to change them",
+                refused.join("; ")
+            );
+        }
+        for &p in &settled {
+            if let Some(mut m) = self.manifest(p) {
+                for (k, v) in job_inputs(p, &old) {
+                    m.inputs.insert(k, v);
+                }
+                self.write_manifest(&m)?;
+            }
+        }
+        std::fs::write(self.root.join("job.json"), text)?;
+        if old.get("tuning").map(canon) != new.get("tuning").map(canon) {
+            let tuning =
+                Tuning::defaults().with_overrides(config.tuning.as_ref()).context("the job's tuning section")?;
+            std::fs::write(self.root.join("tuning.json"), tuning.to_json())?;
+        }
+        Ok(changed_paths(&old, &new))
     }
 
     /// One hash over every block's saved layouts (none: no block has one yet).
@@ -383,22 +430,30 @@ impl RunDir {
     /// Every phase of the run and where it stands.
     pub fn states(&self) -> Result<Vec<PhaseState>> {
         let phases = self.phases()?;
+        let job: Value = serde_json::from_str(&self.job_text()?)?;
         let mut out: Vec<PhaseState> = vec![];
         for (i, &p) in phases.iter().enumerate() {
             let m = self.manifest(p);
             let now = self.inputs(p)?;
             let changed: Vec<String> = match &m {
-                Some(m) => now
-                    .iter()
-                    .filter(|(k, v)| m.inputs.get(*k).map(|h| Some(h) != v.as_ref()).unwrap_or(true))
-                    .map(|(k, _)| k.clone())
-                    .collect(),
+                Some(m) => {
+                    let legacy = legacy_job_inputs(p, &job);
+                    now.iter()
+                        .filter(|(k, v)| match m.inputs.get(*k) {
+                            Some(h) => Some(h) != v.as_ref() && legacy.get(*k) != Some(h),
+                            // (Read since: not by a phase that ran before.)
+                            None => !OPTIONAL_INPUTS.contains(&k.as_str()),
+                        })
+                        .map(|(k, _)| k.clone())
+                        .collect()
+                }
                 None => vec![],
             };
             let inputs_there = now.values().all(|v| v.is_some());
             let earlier_running = out.iter().any(|s| s.state == "running" && i > 0);
-            let state = if matches!(p, Phase::Sim | Phase::Check) && m.is_none() {
-                // (Their port is next: docs/RUST_PORT.md.)
+            // The game check needs the game (FACTORIO names its binary); one that ran keeps its state.
+            let no_game = p == Phase::Check && m.is_none() && !fo_check::GameEnv::from_env().binary.is_file();
+            let state = if no_game {
                 "unavailable".to_string()
             } else if self.running(p).is_some() {
                 "running".to_string()
@@ -416,7 +471,11 @@ impl RunDir {
             out.push(PhaseState {
                 phase: p,
                 state,
-                summary: m.as_ref().map_or_else(String::new, |m| m.summary.clone()),
+                summary: match &m {
+                    Some(m) => m.summary.clone(),
+                    None if no_game => "no game here (FACTORIO names the game's binary)".into(),
+                    None => String::new(),
+                },
                 changed,
                 manifest: m,
             });
@@ -458,9 +517,409 @@ pub fn data_hash(name: &str) -> Option<String> {
     Some(h)
 }
 
+/// Settings that only say how long or how hard a phase works (time budgets, threads, how the block search spreads its
+/// turns), and the checks after emit: no phase's inputs hash them ([job_inputs]), so they can change at any time.
+pub const EFFORT: [&str; 17] = [
+    "search.time_budget_s",
+    "search.threads",
+    "search.seeds_per_size",
+    "search.verbose",
+    "search.stop_after",
+    "blocks.lanes",
+    "blocks.park_after",
+    "blocks.restitch_share",
+    "blocks.refine_s",
+    "blocks.compact_s",
+    "blocks.shape_variant_s",
+    "blocks.block_time_share",
+    "blocks.template_share",
+    "blocks.floorplan_tries",
+    "blocks.repack_share",
+    "blocks.merge_share",
+    "checks",
+];
+
+/// Settings every phase that lays machines out follows (the searches, the reshape, the stitch, the merge); the plan
+/// reads none of them.
+pub const RULES: [&str; 10] = [
+    "engine",
+    "score",
+    "power",
+    "fluids",
+    "tricks",
+    "weave_tier",
+    "lane_sharing",
+    "test_mode",
+    "forbidden_tiles",
+    "forbidden_places",
+];
+
+/// The blocks settings only the stitch and the merge read (the split reads the rest that is not [EFFORT]).
+const STITCHING: [&str; 6] = [
+    "blocks.stitch",
+    "blocks.compact",
+    "blocks.wire_blocks",
+    "blocks.repack",
+    "blocks.merge",
+    "blocks.merge_max_machines",
+];
+
+/// Inputs a phase's manifest may lack (they are read since its manifests were first written): not a change.
+const OPTIONAL_INPUTS: [&str; 2] = ["rules", "stitching"];
+
+/// The hash of settings: of [canon]'s form, so the same settings hash the same however the job is written.
+fn hash_json(v: &Value) -> String {
+    raw_hash_json(&canon(v))
+}
+
+/// The hash of [v] as it is written ([legacy_job_inputs]: key order and number form count).
+fn raw_hash_json(v: &Value) -> String {
+    sha256_hex(serde_json::to_string(v).unwrap_or_default().as_bytes())
+}
+
+/// [v] as settings mean it: the keys of each object in order, a whole number one way ("1.0" as "1"), and no null
+/// settings (a null setting is its default, as one left out). A job the browser's form wrote back (other key order,
+/// "1" for "1.0") is the same job; so is one with a key taken out and put back (serde_json's `remove` moves the last
+/// key into its place).
+fn canon(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => {
+            let mut keys: Vec<&String> = o.keys().filter(|k| !o[*k].is_null()).collect();
+            keys.sort();
+            Value::Object(keys.into_iter().map(|k| (k.clone(), canon(&o[k]))).collect())
+        }
+        Value::Array(a) => Value::Array(a.iter().map(canon).collect()),
+        Value::Number(n) => match n.as_f64() {
+            // (Below 2^53: every such float is a whole number exactly.)
+            Some(x) if n.is_f64() && x.fract() == 0.0 && x.abs() < 9.0e15 => Value::from(x as i64),
+            _ => v.clone(),
+        },
+        _ => v.clone(),
+    }
+}
+
+/// [job] with [paths] (dotted) left out.
+fn without(job: &Value, paths: &[&str]) -> Value {
+    fn remove(v: &mut Value, ks: &[&str]) {
+        match ks {
+            [last] => {
+                if let Some(o) = v.as_object_mut() {
+                    o.remove(*last);
+                }
+            }
+            [k, rest @ ..] => {
+                if let Some(next) = v.get_mut(*k) {
+                    remove(next, rest);
+                }
+            }
+            [] => {}
+        }
+    }
+    let mut v = job.clone();
+    for p in paths {
+        remove(&mut v, &p.split('.').collect::<Vec<_>>());
+    }
+    v
+}
+
+/// [job]'s values at [paths] (dotted; null where not set), in order.
+fn picked(job: &Value, paths: &[&str]) -> Value {
+    Value::Array(
+        paths.iter().map(|p| p.split('.').try_fold(job, |v, k| v.get(k)).cloned().unwrap_or(Value::Null)).collect(),
+    )
+}
+
+/// Sets [path] (dotted) in [job] to [value], making the objects on the way.
+fn set_path(job: &mut Value, path: &str, value: Value) {
+    let ks: Vec<&str> = path.split('.').collect();
+    let mut cur = job;
+    for k in &ks[..ks.len() - 1] {
+        if !cur.get(*k).is_some_and(|v| v.is_object()) {
+            if let Some(o) = cur.as_object_mut() {
+                o.insert(k.to_string(), Value::Object(Default::default()));
+            }
+        }
+        match cur.get_mut(*k) {
+            Some(next) => cur = next,
+            None => return,
+        }
+    }
+    if let Some(o) = cur.as_object_mut() {
+        o.insert(ks[ks.len() - 1].to_string(), value);
+    }
+}
+
+/// What [phase] reads of the job, as hashes: the plan everything but the search, the blocks, the checks, the box and
+/// the [RULES]; the split the blocks settings but [EFFORT] and [STITCHING], with the seed and the box's aspect; the
+/// searches the box and the [RULES]; the stitch and the merge the [RULES] and [STITCHING]. Each phase's file inputs
+/// come on top ([RunDir::inputs]).
+pub fn job_inputs(phase: Phase, job: &Value) -> IndexMap<String, String> {
+    let mut m = IndexMap::new();
+    let rules = || hash_json(&picked(job, &RULES));
+    match phase {
+        Phase::Plan => {
+            let mut skip = vec!["search", "blocks", "checks", "box"];
+            skip.extend(RULES);
+            m.insert("job".into(), hash_json(&without(job, &skip)));
+            let data = job.get("data").and_then(|d| d.as_str()).unwrap_or("recipes.json");
+            m.insert(format!("data {data}"), data_hash(data).unwrap_or_else(|| "none".into()));
+        }
+        Phase::Split => {
+            let mut skip: Vec<&str> = EFFORT.to_vec();
+            skip.extend(STITCHING);
+            let blocks = without(job, &skip).get("blocks").cloned().unwrap_or(Value::Null);
+            let rest = picked(job, &["reserved", "search.seed", "box.aspect"]);
+            m.insert("job".into(), hash_json(&Value::Array(vec![blocks, rest])));
+        }
+        Phase::Search => {
+            m.insert("job".into(), hash_json(&job.get("box").cloned().unwrap_or(Value::Null)));
+            m.insert("rules".into(), rules());
+        }
+        Phase::Blocks | Phase::Reshape => {
+            m.insert("rules".into(), rules());
+        }
+        Phase::Stitch | Phase::Merge => {
+            m.insert("rules".into(), rules());
+            m.insert("stitching".into(), hash_json(&picked(job, &STITCHING)));
+        }
+        Phase::Emit | Phase::Sim | Phase::Check => {}
+    }
+    m
+}
+
+/// How [job_inputs] hashed the job before it told settings apart (a manifest of then holds these).
+fn legacy_job_inputs(phase: Phase, job: &Value) -> IndexMap<String, String> {
+    let section = |keys: &[&str]| -> String {
+        let picked: serde_json::Map<String, Value> =
+            keys.iter().filter_map(|k| job.get(*k).map(|v| (k.to_string(), v.clone()))).collect();
+        sha256_hex(serde_json::to_string(&picked).unwrap_or_default().as_bytes())
+    };
+    let mut m = IndexMap::new();
+    match phase {
+        Phase::Plan => {
+            m.insert("job".into(), raw_hash_json(&without(job, &["search", "blocks"])));
+        }
+        Phase::Split => {
+            let seed = job.get("search").and_then(|s| s.get("seed")).cloned().unwrap_or(Value::Null);
+            let aspect = job.get("box").and_then(|s| s.get("aspect")).cloned().unwrap_or(Value::Null);
+            m.insert(
+                "job".into(),
+                sha256_hex(format!("{}|{seed}|{aspect}", section(&["blocks", "reserved"])).as_bytes()),
+            );
+        }
+        Phase::Search => {
+            m.insert("job".into(), section(&["search", "box"]));
+        }
+        _ => {}
+    }
+    m
+}
+
+/// The settings (dotted, two levels deep) that differ between [a] and [b] and that [phase] reads.
+fn read_by(phase: Phase, a: &Value, b: &Value) -> Vec<String> {
+    let base = job_inputs(phase, a);
+    changed_paths(a, b)
+        .into_iter()
+        .filter(|p| {
+            let mut probe = a.clone();
+            set_path(&mut probe, p, p.split('.').try_fold(b, |v, k| v.get(k)).cloned().unwrap_or(Value::Null));
+            job_inputs(phase, &probe) != base
+        })
+        .collect()
+}
+
+/// The settings (dotted, two levels deep: "search.threads", "targets") that differ between two jobs.
+fn changed_paths(a: &Value, b: &Value) -> Vec<String> {
+    let (a, b) = (&canon(a), &canon(b));
+    let empty = serde_json::Map::new();
+    let (oa, ob) = (a.as_object().unwrap_or(&empty), b.as_object().unwrap_or(&empty));
+    let mut keys: Vec<&String> = oa.keys().chain(ob.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    let mut out = vec![];
+    for k in keys {
+        let (x, y) = (oa.get(k), ob.get(k));
+        if x == y {
+            continue;
+        }
+        match (x.and_then(|v| v.as_object()), y.and_then(|v| v.as_object())) {
+            (Some(xo), Some(yo)) => {
+                let mut sub: Vec<&String> = xo.keys().chain(yo.keys()).collect();
+                sub.sort();
+                sub.dedup();
+                out.extend(sub.into_iter().filter(|s| xo.get(*s) != yo.get(*s)).map(|s| format!("{k}.{s}")));
+            }
+            _ => out.push(k.clone()),
+        }
+    }
+    out
+}
+
 /// The number of machines in a plan.json, read without parsing the whole plan.
 fn plan_machines(p: &Path) -> Option<usize> {
     let text = std::fs::read_to_string(p).ok()?;
     let v: Value = serde_json::from_str(&text).ok()?;
     v.get("machines").and_then(|m| m.as_array()).map(|a| a.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_with(job: Value) -> RunDir {
+        // (A folder of its own for each test: [gone] removes it while the others run.)
+        let test = std::thread::current().name().unwrap_or("t").replace(':', "_");
+        let parent = std::env::temp_dir().join(format!("fo_rundir_{}_{test}", std::process::id()));
+        let name = format!("r{test}");
+        RunDir::create(&parent, &name, &serde_json::to_string_pretty(&job).unwrap(), None).unwrap()
+    }
+
+    /// [phase] done, its file outputs [files] written first.
+    fn done(run: &RunDir, phase: Phase, files: &[(&str, &str)]) {
+        for (f, text) in files {
+            let p = run.dir(phase).join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let inputs = run.require_inputs(phase).unwrap();
+        run.write_manifest(&Manifest {
+            phase,
+            state: "done".into(),
+            started: 0.0,
+            finished: 1.0,
+            inputs,
+            summary: "".into(),
+        })
+        .unwrap();
+    }
+
+    /// The run's folder (and the temporary one around it) gone, at a test's end.
+    fn gone(run: RunDir) {
+        let _ = std::fs::remove_dir_all(run.root.parent().unwrap());
+    }
+
+    fn state(run: &RunDir, phase: Phase) -> String {
+        run.states().unwrap().into_iter().find(|s| s.phase == phase).unwrap().state
+    }
+
+    fn job() -> Value {
+        serde_json::json!({
+            "targets": [{ "name": "automation-science-pack", "amount": 1 }],
+            "search": { "time_budget_s": 60, "threads": 2 },
+            "blocks": { "max_machines": 4 },
+        })
+    }
+
+    #[test]
+    fn what_only_later_phases_read_can_change_after_the_plan() {
+        let run = run_with(job());
+        done(&run, Phase::Plan, &[("plan.json", r#"{"machines": [1, 2, 3, 4, 5, 6]}"#)]);
+        let paths: Vec<String> =
+            ["targets", "search.time_budget_s", "power", "box.aspect", "checks.level", "blocks.max_machines"]
+                .map(String::from)
+                .to_vec();
+        let locks = run.locks(&paths).unwrap();
+        assert_eq!(locks["targets"], Some(Phase::Plan));
+        for p in &paths[1..] {
+            assert_eq!(locks[p], None, "{p}");
+        }
+        let mut j = job();
+        j["search"]["time_budget_s"] = serde_json::json!(600);
+        j["power"] = serde_json::json!({ "mode": "lattice" });
+        j["blocks"]["refine_s"] = serde_json::json!(30);
+        let changed = run.edit_job(&serde_json::to_string(&j).unwrap()).unwrap();
+        assert_eq!(changed, ["blocks.refine_s", "power", "search.time_budget_s"]);
+        assert_eq!(state(&run, Phase::Plan), "done");
+        // What the plan read: refused, the job as it was.
+        j["targets"][0]["amount"] = serde_json::json!(2);
+        let e = run.edit_job(&serde_json::to_string(&j).unwrap()).unwrap_err().to_string();
+        assert!(e.contains("plan (targets)"), "{e}");
+        assert_eq!(run.config().unwrap().targets[0].amount, 1.0);
+        gone(run);
+    }
+
+    #[test]
+    fn the_split_locks_its_blocks_settings_but_effort_and_the_stitch() {
+        let run = run_with(job());
+        done(&run, Phase::Plan, &[("plan.json", r#"{"machines": [1, 2, 3, 4, 5, 6]}"#)]);
+        done(&run, Phase::Split, &[("split.json", "{}")]);
+        let paths: Vec<String> = ["blocks.max_machines", "search.seed", "blocks.refine_s", "blocks.stitch", "power"]
+            .map(String::from)
+            .to_vec();
+        let locks = run.locks(&paths).unwrap();
+        assert_eq!(locks["blocks.max_machines"], Some(Phase::Split));
+        assert_eq!(locks["search.seed"], Some(Phase::Split));
+        assert_eq!(locks["blocks.refine_s"], None);
+        assert_eq!(locks["blocks.stitch"], None);
+        assert_eq!(locks["power"], None);
+        // Once the blocks ran, their rules too.
+        std::fs::write(run.dir(Phase::Blocks).join("block_1.json"), "{}").ok();
+        done(&run, Phase::Blocks, &[]);
+        assert_eq!(run.locks(&paths).unwrap()["power"], Some(Phase::Blocks));
+        gone(run);
+    }
+
+    #[test]
+    fn a_manifest_hashed_the_old_way_stays_done_and_takes_the_new_way_on_an_edit() {
+        let run = run_with(job());
+        done(&run, Phase::Plan, &[("plan.json", "{}")]);
+        let job0: Value = serde_json::from_str(&run.job_text().unwrap()).unwrap();
+        let mut m = run.manifest(Phase::Plan).unwrap();
+        m.inputs.insert("job".into(), legacy_job_inputs(Phase::Plan, &job0)["job"].clone());
+        run.write_manifest(&m).unwrap();
+        assert_eq!(state(&run, Phase::Plan), "done");
+        let mut j = job0.clone();
+        j["search"]["threads"] = serde_json::json!(8);
+        run.edit_job(&serde_json::to_string(&j).unwrap()).unwrap();
+        assert_eq!(state(&run, Phase::Plan), "done");
+        assert_eq!(run.manifest(Phase::Plan).unwrap().inputs["job"], job_inputs(Phase::Plan, &j)["job"]);
+        gone(run);
+    }
+
+    #[test]
+    fn the_flow_model_is_ready_once_the_blueprint_is_there() {
+        let run = run_with(job());
+        assert_eq!(state(&run, Phase::Sim), "waiting");
+        std::fs::create_dir_all(run.dir(Phase::Emit)).unwrap();
+        std::fs::write(run.dir(Phase::Emit).join("best_output_string.txt"), "0eN...").unwrap();
+        assert_eq!(state(&run, Phase::Sim), "ready");
+        // (The game check too, where a game is installed.)
+        let check = state(&run, Phase::Check);
+        let game = fo_check::GameEnv::from_env().binary.is_file();
+        assert_eq!(check, if game { "ready" } else { "unavailable" });
+        gone(run);
+    }
+
+    #[test]
+    fn the_job_as_the_browser_writes_it_back_is_the_same_job() {
+        // As fo writes a job: "1.0", a null setting, sections after the search (which the plan's hash leaves out).
+        let job = serde_json::json!({
+            "targets": [{ "name": "automation-science-pack", "amount": 1.0 }],
+            "search": { "time_budget_s": 60.0, "threads": 2, "seed": 7 },
+            "raw_resources": null,
+            "blocks": { "max_machines": 4, "link_cost": 1.0 },
+            "box": { "aspect": 1.0 },
+            "lane_sharing": false,
+        });
+        let run = run_with(job);
+        done(&run, Phase::Plan, &[("plan.json", r#"{"machines": [1, 2, 3, 4, 5, 6]}"#)]);
+        done(&run, Phase::Split, &[("split.json", "{}")]);
+        // Settings no phase that ran reads: free, whatever comes before or after them in the job.
+        let paths: Vec<String> =
+            ["checks", "checks.level", "search.time_budget_s", "blocks.refine_s"].map(String::from).to_vec();
+        for (p, by) in run.locks(&paths).unwrap() {
+            assert_eq!(by, None, "{p}");
+        }
+        // Written back by the form: keys in another order, "1" for "1.0", the null gone; with the time budget and the
+        // checks changed.
+        let back = r#"{"lane_sharing": false, "box": {"aspect": 1}, "checks": {"level": "L1"},
+            "blocks": {"link_cost": 1, "max_machines": 4}, "search": {"seed": 7, "threads": 2, "time_budget_s": 600},
+            "targets": [{"amount": 1, "name": "automation-science-pack"}]}"#;
+        assert_eq!(run.edit_job(back).unwrap(), ["checks", "search.time_budget_s"]);
+        assert_eq!((state(&run, Phase::Plan), state(&run, Phase::Split)), ("done".into(), "done".into()));
+        // What the split read is still locked, however it is written.
+        let e = run.edit_job(&back.replace(r#""aspect": 1"#, r#""aspect": 1.5"#)).unwrap_err().to_string();
+        assert!(e.contains("split (box.aspect)"), "{e}");
+        gone(run);
+    }
 }

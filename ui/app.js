@@ -9,7 +9,8 @@ const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
 const fmtS = (s) => (s == null || s < 0 ? "∞" : s < 90 ? `${s.toFixed(0)} s` : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`);
-const fmtRate = (r) => (r >= 10 ? r.toFixed(1) : r >= 1 ? r.toFixed(2) : r.toFixed(3)).replace(/\.?0+$/, "");
+// (Below 0.01/s two significant digits: a by-product of 0.0001/s is not 0.)
+const fmtRate = (r) => (r >= 10 ? r.toFixed(1) : r >= 1 ? r.toFixed(2) : r >= 0.01 || r === 0 ? r.toFixed(3) : r.toPrecision(2)).replace(/\.?0+$/, "");
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -94,6 +95,7 @@ function openRun(name) {
   $("#runName").textContent = name;
   $("#runBest").textContent = "";
   $("#phaseOpts").hidden = true;
+  DV.last = "";
   showTab("runs");
   renderRuns();
   renderStatus();
@@ -144,6 +146,7 @@ function handle(ev) {
     case "status":
       S.status[ev.phase] = { t: at, s: ev.status };
       statusDirty();
+      if (DV.phase === ev.phase) detailSoon(ev.phase === "plan" ? 2000 : 5000);
       break;
     case "command": {
       const c = S.cmds.get(ev.id) || { id: ev.id, to: ev.phase, t: at };
@@ -159,6 +162,7 @@ function handle(ev) {
     case "layout":
       S.layouts.set(ev.file, { what: ev.what, t: at, w: ev.w, h: ev.h, valid: ev.valid });
       layoutEvent(ev.file);
+      if (DV.phase && ev.file.startsWith(DV.phase + "/")) detailSoon(3000);
       break;
     case "trial":
       S.trials[ev.phase] = (S.trials[ev.phase] || 0) + 1;
@@ -172,7 +176,16 @@ async function loadDetail() {
   let d;
   try { d = await api(`/api/runs/${enc(name)}`); } catch (e) { $("#runName").textContent = `${name}: ${e.message}`; return; }
   if (S.run !== name) return;
+  const shown = DV.phase && S.detail && S.detail.phases.find((p) => p.phase === DV.phase);
+  const was = shown ? `${shown.state}|${shown.summary}` : "";
+  const fresh = !S.detail;
   S.detail = d;
+  renderRunHead();
+  if (DV.phase) {
+    const now = d.phases.find((p) => p.phase === DV.phase);
+    if (fresh) renderDetail(true);
+    else if (now && `${now.state}|${now.summary}` !== was) detailSoon(300);
+  }
   $("#runBest").textContent = d.best && d.best.w ? `best: ${d.best.title || d.best.w + " × " + d.best.h}` : "";
   renderPhases();
   renderCmdTargets();
@@ -184,8 +197,9 @@ async function loadDetail() {
 
 // --- verdicts: the sim's (sim/verdict.json) and the game check's (check/verdict.json) --------------------------------
 
+// A run's file as JSON; null when it is not there (or does not read).
 async function fileJson(name, path) {
-  try { return await api(`/api/runs/${enc(name)}/file?path=${enc(path)}`); } catch (e) { return null; }
+  try { return await api(`/api/runs/${enc(name)}/file?optional=true&path=${enc(path)}`); } catch (e) { return null; }
 }
 
 // A port's bar: what it got against its plan (the mark at 100%, the bar drawn up to 120%).
@@ -206,6 +220,40 @@ function sparkline(values) {
   return `<svg viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="${pts}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+// The flow model's verdict (sim/verdict.json); [all]: every recipe short of plan, not the first 8.
+function simVerdict(sim, all) {
+  let html = `<div class="v"><div class="v-head"><strong>Flow model</strong><span>${esc(sim.level)} (${esc(sim.label)})</span>`
+    + `<span class="${sim.pass ? "pass" : "fail"}">${sim.pass ? "PASS" : "FAIL"}</span>`
+    + (sim.stopped ? `<span class="muted">stopped early</span>` : "")
+    + `<span class="muted">${(sim.game_seconds / 3600).toFixed(1)} game h in ${fmtS(sim.seconds)}</span></div>`;
+  for (const [item, p] of Object.entries(sim.ports || {})) html += verdictBar(item, p.pct, 5);
+  if (sim.by_hour && sim.by_hour.length > 1) html += `<div class="muted">packs by game hour</div>${sparkline(sim.by_hour)}`;
+  if (sim.short && sim.short.length) {
+    html += `<div class="muted">recipes short of plan (${sim.short.length} of ${sim.recipes})</div><ul>`
+      + (all ? sim.short : sim.short.slice(0, 8)).map((x) => `<li>${esc(x.recipe)}: ${x.pct.toFixed(0)}%, ${x.machines} machine${x.machines === 1 ? "" : "s"}, mostly ${esc(x.usual)}</li>`).join("")
+      + `</ul>`;
+  }
+  if (sim.warnings && sim.warnings.length) html += `<div class="muted">not in the model: ${esc(sim.warnings.join("; "))}</div>`;
+  return html + `</div>`;
+}
+
+// The game check's verdict (check/verdict.json); [all]: every note and idle machine named.
+function checkVerdict(chk, all) {
+  let html = `<div class="v"><div class="v-head"><strong>Game check</strong><span>${esc(chk.level || "")} (${esc(chk.label || "")})</span>`
+    + `<span class="${chk.passed ? "pass" : "fail"}">${chk.passed ? "PASS" : "FAIL"}</span></div>`;
+  for (const t of chk.output_totals || []) html += verdictBar(t.item, t.planned > 0 ? (100 * t.got) / t.planned : 0, 5);
+  if (chk.fails && chk.fails.length) html += `<ul>${chk.fails.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  const extra = [];
+  if (chk.idle && chk.idle.length) extra.push(`${chk.idle.length} idle machine${chk.idle.length === 1 ? "" : "s"}${chk.idle_fail ? "" : " (spares)"}`);
+  if (chk.inserters_stuck) extra.push(`${chk.inserters_stuck} inserters stuck`);
+  if (chk.belts_stuck) extra.push(`${chk.belts_stuck} belts stuck`);
+  if (chk.notes && chk.notes.length) extra.push(`${chk.notes.length} note${chk.notes.length === 1 ? "" : "s"}`);
+  if (extra.length) html += `<div class="muted">${esc(extra.join(", "))}</div>`;
+  if (all && chk.notes && chk.notes.length) html += `<ul>${chk.notes.map((n) => `<li>${esc(typeof n === "string" ? n : JSON.stringify(n))}</li>`).join("")}</ul>`;
+  if (all && chk.idle && chk.idle.length) html += `<div class="muted">idle: ${esc(chk.idle.map((x) => (typeof x === "string" ? x : x.recipe || x.name || JSON.stringify(x))).join(", "))}</div>`;
+  return html + `</div>`;
+}
+
 let verdictSeq = 0;
 async function renderVerdicts(name, d) {
   const seq = ++verdictSeq;
@@ -217,34 +265,8 @@ async function renderVerdicts(name, d) {
   ]);
   if (seq !== verdictSeq || S.run !== name) return;
   let html = "";
-  if (sim) {
-    html += `<div class="v"><div class="v-head"><strong>Flow model</strong><span>${esc(sim.level)} (${esc(sim.label)})</span>`
-      + `<span class="${sim.pass ? "pass" : "fail"}">${sim.pass ? "PASS" : "FAIL"}</span>`
-      + (sim.stopped ? `<span class="muted">stopped early</span>` : "")
-      + `<span class="muted">${(sim.game_seconds / 3600).toFixed(1)} game h in ${fmtS(sim.seconds)}</span></div>`;
-    for (const [item, p] of Object.entries(sim.ports || {})) html += verdictBar(item, p.pct, 5);
-    if (sim.by_hour && sim.by_hour.length > 1) html += `<div class="muted">packs by game hour</div>${sparkline(sim.by_hour)}`;
-    if (sim.short && sim.short.length) {
-      html += `<div class="muted">recipes short of plan (${sim.short.length} of ${sim.recipes})</div><ul>`
-        + sim.short.slice(0, 8).map((x) => `<li>${esc(x.recipe)}: ${x.pct.toFixed(0)}%, ${x.machines} machine${x.machines === 1 ? "" : "s"}, mostly ${esc(x.usual)}</li>`).join("")
-        + `</ul>`;
-    }
-    if (sim.warnings && sim.warnings.length) html += `<div class="muted">not in the model: ${esc(sim.warnings.join("; "))}</div>`;
-    html += `</div>`;
-  }
-  if (chk) {
-    html += `<div class="v"><div class="v-head"><strong>Game check</strong><span>${esc(chk.level || "")} (${esc(chk.label || "")})</span>`
-      + `<span class="${chk.passed ? "pass" : "fail"}">${chk.passed ? "PASS" : "FAIL"}</span></div>`;
-    for (const t of chk.output_totals || []) html += verdictBar(t.item, t.planned > 0 ? (100 * t.got) / t.planned : 0, 5);
-    if (chk.fails && chk.fails.length) html += `<ul>${chk.fails.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`;
-    const extra = [];
-    if (chk.idle && chk.idle.length) extra.push(`${chk.idle.length} idle machine${chk.idle.length === 1 ? "" : "s"}${chk.idle_fail ? "" : " (spares)"}`);
-    if (chk.inserters_stuck) extra.push(`${chk.inserters_stuck} inserters stuck`);
-    if (chk.belts_stuck) extra.push(`${chk.belts_stuck} belts stuck`);
-    if (chk.notes && chk.notes.length) extra.push(`${chk.notes.length} note${chk.notes.length === 1 ? "" : "s"}`);
-    if (extra.length) html += `<div class="muted">${esc(extra.join(", "))}</div>`;
-    html += `</div>`;
-  }
+  if (sim) html += simVerdict(sim, false);
+  if (chk) html += checkVerdict(chk, false);
   // The help levels' blueprints (emit/levels): the factory with the level's parts, and the test copy as the check
   // leaves it.
   if (lv && lv.levels && lv.levels.length) {
@@ -707,9 +729,9 @@ function renderPhases() {
         why = why ? `${note}; last: ${why}` : note;
       }
       const tip = `${PHASE_HELP[p.phase] || ""}${why ? "\n\n" + why : ""}`;
-      return `${i ? '<span class="phase-arrow">›</span>' : ""}<div class="phase ${state}" title="${esc(tip)}">
+      return `${i ? '<span class="phase-arrow">›</span>' : ""}<div class="phase ${state}${DV.phase === p.phase ? " sel" : ""}" data-phase="${p.phase}" title="${esc(tip + "\n\nClick for its details.")}">
         <div class="t"><span class="n">${esc(p.phase)}</span><span class="s">${esc(state)}</span></div>
-        <div class="sum">${esc(why || (p.state === "unavailable" ? "not ported yet" : ""))}</div>
+        <div class="sum">${esc(why || "")}</div>
         <div class="b">${buttons}</div></div>`;
     })
     .join("");
@@ -732,7 +754,7 @@ function openPhaseOpts(phase) {
   const limited = LIMITED.has(phase);
   $("#optLimit").closest("label").hidden = !limited;
   $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search" || phase === "merge");
-  $("#optThreads").closest("label").hidden = !limited;
+  $("#optThreads").closest("label").hidden = !limited && phase !== "plan";
   const checked = phase === "sim" || phase === "check";
   $("#optFresh").closest("label").hidden = !limited && phase !== "check";
   $("#optLevel").closest("label").hidden = !checked;
@@ -758,6 +780,10 @@ $("#optUntil").addEventListener("change", () => { $("#optLimit").disabled = $("#
 $("#optGo").addEventListener("click", async () => {
   const body = { phase: optPhase };
   const lim = parseFloat($("#optLimit").value);
+  if (optPhase === "plan") {
+    const th = parseInt($("#optThreads").value, 10);
+    if (th > 0) body.threads = th;
+  }
   if (LIMITED.has(optPhase)) {
     if ($("#optUntil").checked) body.until_stopped = true;
     else if (lim > 0) body.limit_s = lim;
@@ -1834,11 +1860,12 @@ async function checkJob() {
   return r.ok;
 }
 $("#checkJob").addEventListener("click", checkJob);
+// [start]: "auto" (every phase up to the block search or the emit), "plan" (the plan only), or nothing.
 async function createRun(start) {
   if (!(await checkJob())) return;
   const name = $("#newName").value.trim() || (jobStem ? `${jobStem} ${stamp()}` : "");
   try {
-    const r = await post("/api/runs", { job: $("#jobText").value, name: name || null, start: start ? ["auto"] : [] });
+    const r = await post("/api/runs", { job: $("#jobText").value, name: name || null, start: start ? [start] : [] });
     msg($("#jobMsg"), `created ${r.name}${r.queued.length ? `, ${r.queued.length} phases queued` : ""}`, "ok");
     await loadRuns();
     location.hash = "run=" + enc(r.name);
@@ -1849,8 +1876,602 @@ function stamp() {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
-$("#createRun").addEventListener("click", () => createRun(false));
-$("#createStart").addEventListener("click", () => createRun(true));
+$("#createRun").addEventListener("click", () => createRun(null));
+$("#createPlan").addEventListener("click", () => createRun("plan"));
+$("#createStart").addEventListener("click", () => createRun("auto"));
+
+// --- details: a phase's (click the phase) or the run's settings, in the main column -----------------------------------
+
+const DV = { phase: null, seq: 0, timer: null, last: "", form: null };
+const ic = (name) => (haveIcons && name ? `<img class="ic" src="/api/icon/${enc(name)}" alt="" onerror="this.remove()">` : "");
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const fx = (v, d = 1) => (v == null || !isFinite(v) ? "—" : (+v).toFixed(d));
+
+function closeDetail() {
+  DV.phase = null;
+  $("#detailPanel").hidden = true;
+  renderPhases();
+}
+$("#detailClose").addEventListener("click", closeDetail);
+$("#phases").addEventListener("click", (ev) => {
+  if (ev.target.closest("button")) return;
+  const card = ev.target.closest(".phase[data-phase]");
+  if (!card) return;
+  if (DV.phase === card.dataset.phase) closeDetail();
+  else openDetail(card.dataset.phase);
+});
+$("#settingsBtn").addEventListener("click", () => (DV.phase === "settings" ? closeDetail() : openDetail("settings")));
+$("#continueBtn").addEventListener("click", async () => {
+  try {
+    const r = await post(`/api/runs/${enc(S.run)}/continue`);
+    $("#continueBtn").title = r.queued.length ? `queued ${r.queued.length} phases` : "nothing left to queue";
+    loadDetail();
+  } catch (e) { alert(e.message); }
+});
+
+// The head of the run: settings always; "Queue the rest" while a phase it would queue has not run.
+function renderRunHead() {
+  const d = S.detail;
+  $("#settingsBtn").hidden = !d;
+  if (!d) return;
+  const queued = new Set((d.queue || []).filter((q) => q.state === "queued" || q.state === "running").map((q) => q.phase));
+  const blocks = d.phases.some((p) => p.phase === "blocks");
+  const last = blocks ? (d.phases.some((p) => p.phase === "reshape") ? "reshape" : "blocks") : "emit";
+  const upto = d.phases.slice(0, d.phases.findIndex((p) => p.phase === last) + 1);
+  $("#continueBtn").hidden = !upto.some((p) => !["done", "stopped", "running"].includes(p.state) && !queued.has(p.phase));
+}
+
+function openDetail(phase) {
+  DV.phase = phase;
+  DV.last = "";
+  DV.seq++;
+  $("#detailPanel").hidden = false;
+  $("#detail").innerHTML = `<div class="muted pad">loading…</div>`;
+  renderPhases();
+  if (phase !== "settings") {
+    $("#logFilter").value = [...$("#logFilter").options].some((o) => o.value === phase) ? phase : $("#logFilter").value;
+    renderLog();
+  }
+  renderDetail(true);
+}
+
+// Again when what it shows may have changed: a status or a layout of its phase (at most every 2 s), the phase's state.
+function detailSoon(ms = 2000) {
+  if (!DV.phase || DV.timer) return;
+  DV.timer = setTimeout(() => { DV.timer = null; renderDetail(false); }, ms);
+}
+
+async function renderDetail(fresh) {
+  const phase = DV.phase;
+  const d = S.detail;
+  if (!phase || !d) return;
+  const seq = DV.seq;
+  const p = d.phases.find((x) => x.phase === phase);
+  $("#detailTitle").textContent = phase === "settings" ? "Settings" : cap(phase);
+  $("#detailSub").textContent = p ? `${p.state}${p.summary ? " · " + p.summary : ""}` : "";
+  const box = $("#detail");
+  const fn = { settings: settingsDetail, plan: planDetail, split: splitDetail, blocks: blocksDetail, reshape: blocksDetail,
+    stitch: layoutDetail, merge: layoutDetail, search: layoutDetail, emit: emitDetail, sim: checkDetail, check: checkDetail }[phase];
+  if (!fn) { box.innerHTML = `<div class="muted pad">${esc(PHASE_HELP[phase] || "")}</div>`; return; }
+  try {
+    const el = await fn(phase, d, fresh);
+    if (seq !== DV.seq || DV.phase !== phase || el === undefined) return;
+    box.replaceChildren(el);
+  } catch (e) {
+    if (seq === DV.seq) box.innerHTML = `<div class="msg bad pad">${esc(e.message)}</div>`;
+  }
+}
+
+async function fileText(name, path) {
+  try { const v = await api(`/api/runs/${enc(name)}/file?optional=true&path=${enc(path)}`); return v == null ? null : typeof v === "string" ? v : JSON.stringify(v); } catch { return null; }
+}
+function html(s) { const t = document.createElement("template"); t.innerHTML = s.trim(); return t.content.firstElementChild; }
+
+// --- settings: the job, with what a phase that ran read locked ---
+
+async function settingsDetail(_, d, fresh) {
+  if (!fresh) return undefined; // (Kept as edited: the panel is not redrawn under the user.)
+  const el = html(`<div class="settings">
+    <div class="row">
+      <button class="primary" data-act="save">Save</button>
+      <button data-act="revert">Revert</button>
+      <label title="Hide the settings that are locked"><input type="checkbox" data-act="open" checked> only what can change</label>
+      <label title="The whole job as JSON: settings the form has no field for"><input type="checkbox" data-act="json"> JSON</label>
+      <span class="msg"></span>
+    </div>
+    <div class="note">Settings a phase that ran (or runs) has read are locked: start a new run to change those. The rest can
+      change for the phases to come; a queued phase reads the job when it starts. Time budgets, threads and the checks
+      after emit can change at any time.</div>
+    <div class="job-edit"><form class="job-form" autocomplete="off" onsubmit="return false"></form><textarea spellcheck="false" hidden></textarea></div>
+  </div>`);
+  const [form, text, m] = [$("form", el), $("textarea", el), $(".msg", el)];
+  if (DV.form) FORMS.splice(FORMS.indexOf(DV.form), 1);
+  const f = (DV.form = new JobForm(form, text, m));
+  form.classList.add("only-open");
+  text.style.minHeight = "420px";
+  const load = async () => {
+    text.value = S.detail.job;
+    const o = f.obj() || {};
+    loadGame(o.data, m);
+    try {
+      const r = await api(`/api/runs/${enc(S.run)}/settings?paths=${enc(f.paths().join(","))}`);
+      f.locks = Object.fromEntries(Object.entries(r.locks).filter(([, v]) => v));
+      const n = Object.keys(f.locks).length;
+      msg(m, r.settled.length ? `${r.settled.join(", ")} ran: ${n} of the form's settings locked` : "nothing ran yet: every setting can change", "ok");
+    } catch (e) { msg(m, e.message, "bad"); }
+    f.fill();
+  };
+  el.addEventListener("click", async (ev) => {
+    const a = ev.target.dataset.act;
+    if (a === "revert") load();
+    else if (a === "json") text.hidden = !ev.target.checked;
+    else if (a === "open") form.classList.toggle("only-open", ev.target.checked);
+    else if (a === "save") {
+      if (f.obj() === null) { msg(m, "the JSON has an error", "bad"); return; }
+      try {
+        const r = await post(`/api/runs/${enc(S.run)}/settings`, { job: text.value });
+        msg(m, r.changed.length ? `saved: ${r.changed.join(", ")}` : "nothing changed", "ok");
+        await loadDetail();
+        const keep = m.textContent;
+        await load();
+        msg(m, keep, "ok");
+      } catch (e) { msg(m, e.message, "bad"); }
+    }
+  });
+  await load();
+  return el;
+}
+
+// --- plan: how the planner went (plan/trace.jsonl), and the plan's machines ---
+
+async function planDetail(_, d) {
+  const [trace, plan] = await Promise.all([fileText(S.run, "plan/trace.jsonl"), fileJson(S.run, "plan/plan.json")]);
+  const key = `${(trace || "").length}|${plan ? (plan.machines || []).length : 0}|${$("#detailPanel").clientWidth}`;
+  if (key === DV.last) return undefined;
+  DV.last = key;
+  const steps = (trace || "").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  const el = div("plan-detail");
+  if (steps.length) {
+    el.append(planSummary(steps, plan));
+    el.append(planChart(steps, Math.max(320, $("#detail").clientWidth - 24)));
+    const t = planRounds(steps);
+    if (t) el.append(t);
+  } else {
+    el.append(div("muted pad", plan ? "No trace of the planner: planned before it kept one (plan/trace.jsonl)." : "No plan yet."));
+  }
+  if (plan) el.append(planMachines(plan));
+  return el;
+}
+
+function planSummary(steps, plan) {
+  const relaxed = steps.find((s) => s.kind === "relaxed");
+  const chosen = [...steps].reverse().find((s) => s.kind === "chosen");
+  const best = steps.filter((s) => ["round", "balanced", "chosen"].includes(s.kind)).reduce((a, s) => Math.min(a, s.cost), Infinity);
+  const tiles = [];
+  const tile = (label, value, sub) => tiles.push(`<div class="stat"><div class="l">${esc(label)}</div><div class="v">${value}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ""}</div>`);
+  if (chosen) tile("the plan's cost", fx(chosen.cost), `${chosen.recipes} recipes, ${chosen.machines} machines (rounded per recipe)`);
+  else if (isFinite(best)) tile("best so far", fx(best), "whole-machine cost");
+  if (relaxed) tile("lower bound", fx(relaxed.cost), "fractional machines: no plan costs less");
+  if (relaxed && (chosen || isFinite(best))) {
+    const c = chosen ? chosen.cost : best;
+    tile("over the bound", `${fx((100 * (c - relaxed.cost)) / relaxed.cost, 0)}%`, "what whole machines cost");
+  }
+  if (plan) tile("machines", (plan.machines || []).length, `${new Set((plan.machines || []).map((m) => m.recipe)).size} recipes`);
+  const t = steps[steps.length - 1].t;
+  tile("time", fmtS(t), steps.some((s) => s.kind === "search") ? `${new Set(steps.filter((s) => s.point).map((s) => s.point.search)).size} searches a round` : "");
+  return html(`<div class="stats">${tiles.join("")}</div>`);
+}
+
+// The planner's costs over its time: each whole-machine cost it reached (the plain program's rounds, the integer
+// program's solution, each balanced exactly, the plan), the integer program's best and proven bound per round, and the
+// plain program's objective as the lower bound. One axis: every value is a cost in machine area.
+function planChart(steps, W) {
+  const H = 300, m = { l: 56, r: 150, t: 14, b: 34 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const relaxed = steps.find((s) => s.kind === "relaxed");
+  const costs = steps.filter((s) => ["round", "balanced", "chosen"].includes(s.kind));
+  // Per round of the integer program: the best of its searches and the best bound of them, as they went.
+  const rounds = new Map();
+  for (const s of steps.filter((x) => x.kind === "search" && x.point)) {
+    if (!rounds.has(s.round)) rounds.set(s.round, { by: new Map(), best: [], bound: [] });
+    const r = rounds.get(s.round);
+    r.by.set(s.point.search, s.point);
+    const ps = [...r.by.values()];
+    const best = Math.min(...ps.map((p) => (p.primal == null ? Infinity : p.primal)));
+    const bound = Math.max(...ps.map((p) => (p.dual == null ? -Infinity : p.dual)));
+    if (isFinite(best) && (!r.best.length || best < r.best[r.best.length - 1][1])) r.best.push([s.t, best]);
+    if (isFinite(bound) && (!r.bound.length || bound > r.bound[r.bound.length - 1][1])) r.bound.push([s.t, bound]);
+    r.end = s.t;
+  }
+  const t1 = Math.max(1, steps[steps.length - 1].t);
+  const final = [...steps].reverse().find((s) => s.kind === "chosen");
+  const ref = final ? final.cost : costs.length ? Math.min(...costs.map((c) => c.cost)) : null;
+  const vals = [...costs.map((c) => c.cost), ...[...rounds.values()].flatMap((r) => [...r.best, ...r.bound].map((p) => p[1]))];
+  if (relaxed) vals.push(relaxed.cost);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  // (The plain program's first rounds can cost many times the plan: the axis stops at three times the plan, what is
+  // above it drawn on the edge.)
+  if (ref) hi = Math.min(hi, 3 * ref);
+  lo = Math.max(0, lo - 0.05 * (hi - lo));
+  if (!(hi > lo)) hi = lo + 1;
+  const x = (t) => m.l + (t / t1) * iw;
+  const y = (v) => m.t + ih - ((Math.min(v, hi) - lo) / (hi - lo)) * ih;
+  const svg = svgEl("svg", { width: W, height: H, class: "hist-svg plan-chart", role: "img", "aria-label": "the planner's costs over time" });
+  const ys = niceStep(hi - lo, 5);
+  for (let v = Math.ceil(lo / ys) * ys; v <= hi + 1e-9; v += ys) {
+    svg.append(svgEl("line", { x1: m.l, x2: m.l + iw, y1: y(v), y2: y(v), class: "pc-grid" }));
+    svg.append(svgEl("text", { x: m.l - 6, y: y(v) + 4, class: "pc-tick", "text-anchor": "end" }, fx(v, ys < 1 ? 1 : 0)));
+  }
+  const xs = niceStep(t1, 6);
+  for (let t = 0; t <= t1 + 1e-9; t += xs) {
+    svg.append(svgEl("line", { x1: x(t), x2: x(t), y1: m.t + ih, y2: m.t + ih + 4, class: "pc-axis" }));
+    svg.append(svgEl("text", { x: x(t), y: m.t + ih + 16, class: "pc-tick", "text-anchor": "middle" }, fmtS(t)));
+  }
+  svg.append(svgEl("line", { x1: m.l, x2: m.l + iw, y1: m.t + ih, y2: m.t + ih, class: "pc-axis" }));
+  svg.append(svgEl("text", { x: m.l + iw / 2, y: H - 4, class: "pc-tick", "text-anchor": "middle" }, "planner time"));
+  const label = (yv, text, cls) => svg.append(svgEl("text", { x: m.l + iw + 6, y: yv + 4, class: `pc-dl ${cls || ""}` }, text));
+  const stepPath = (pts, tEnd) => {
+    if (!pts.length) return "";
+    let dd = `M${x(pts[0][0])},${y(pts[0][1])}`;
+    for (let i = 1; i < pts.length; i++) dd += `H${x(pts[i][0])}V${y(pts[i][1])}`;
+    return dd + `H${x(tEnd)}`;
+  };
+  if (relaxed) {
+    svg.append(svgEl("line", { x1: m.l, x2: m.l + iw, y1: y(relaxed.cost), y2: y(relaxed.cost), class: "pc-ref" }));
+    label(y(relaxed.cost), `lower bound ${fx(relaxed.cost)}`, "muted");
+  }
+  let lastX = -Infinity, row = 0;
+  for (const [k, r] of rounds) {
+    const end = r.end;
+    if (r.bound.length) svg.append(svgEl("path", { d: stepPath(r.bound, end), class: "pc-ln", stroke: VIZ.series[2], "stroke-dasharray": "5 3" }));
+    if (r.best.length) svg.append(svgEl("path", { d: stepPath(r.best, end), class: "pc-ln", stroke: VIZ.series[1] }));
+    if (!r.best.length) continue;
+    // (Rounds close together: their labels on two rows.)
+    const lx = x(r.best[0][0]) + 3;
+    row = lx - lastX < 52 ? 1 - row : 0;
+    lastX = lx;
+    svg.append(svgEl("text", { x: lx, y: m.t + 10 + 12 * row, class: "pc-tick" }, `round ${k}`));
+  }
+  // Whole-machine costs: a mark each (above the axis: on its edge, as a triangle).
+  for (const c of costs) {
+    const over = c.cost > hi;
+    const cx = x(c.t), cy = y(c.cost);
+    svg.append(over ? svgEl("path", { d: `M${cx - 5},${cy + 7}L${cx + 5},${cy + 7}L${cx},${cy - 1}Z`, fill: VIZ.series[0], class: "pc-mk" })
+      : svgEl("circle", { cx, cy, r: c.kind === "chosen" ? 6 : 4, fill: c.kind === "chosen" ? VIZ.series[0] : "var(--panel)", stroke: VIZ.series[0], "stroke-width": 2, class: "pc-mk" }));
+  }
+  if (final) label(y(final.cost), `the plan ${fx(final.cost)}`);
+  // Legend: what each mark and line is.
+  const legend = div("hist-legend");
+  const key = (sw, text) => legend.append(html(`<span>${sw}${esc(text)}</span>`));
+  key(`<svg width="14" height="10"><circle cx="7" cy="5" r="4" fill="none" stroke="${VIZ.series[0]}" stroke-width="2"/></svg>`, "whole-machine cost reached (filled: the plan)");
+  if (rounds.size) {
+    key(`<svg width="18" height="10"><line x1="0" x2="18" y1="5" y2="5" stroke="${VIZ.series[1]}" stroke-width="2"/></svg>`, "integer program: best of its searches");
+    key(`<svg width="18" height="10"><line x1="0" x2="18" y1="5" y2="5" stroke="${VIZ.series[2]}" stroke-width="2" stroke-dasharray="5 3"/></svg>`, "integer program: proven bound");
+  }
+  if (relaxed) key(`<svg width="18" height="10"><line x1="0" x2="18" y1="5" y2="5" class="pc-ref"/></svg>`, "lower bound (fractional machines)");
+  if (costs.some((c) => c.cost > hi)) {
+    key(`<svg width="14" height="10"><path d="M2,9L12,9L7,1Z" fill="${VIZ.series[0]}"/></svg>`, `above ${fx(hi, 0)}, three times the plan (on the top edge)`);
+  }
+  // Crosshair: what each was at that moment.
+  const tip = div("hist-tip");
+  tip.hidden = true;
+  const cross = svgEl("line", { y1: m.t, y2: m.t + ih, class: "pc-cross" });
+  cross.style.display = "none";
+  svg.append(cross);
+  const at = (pts, t) => { let v = null; for (const [pt, pv] of pts) if (pt <= t) v = pv; return v; };
+  svg.addEventListener("mousemove", (ev) => {
+    const r = svg.getBoundingClientRect();
+    const px = ev.clientX - r.left;
+    if (px < m.l || px > m.l + iw) { cross.style.display = "none"; tip.hidden = true; return; }
+    const t = ((px - m.l) / iw) * t1;
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.style.display = "";
+    const rows = [`<b>${fmtS(t)}</b>`];
+    const last = [...costs].reverse().find((c) => c.t <= t);
+    if (last) rows.push(`${esc(last.label)}: ${fx(last.cost)} (${last.recipes} recipes)`);
+    for (const [k, rr] of rounds) {
+      if (!rr.best.length || rr.best[0][0] > t || (rr.end < t && k !== Math.max(...rounds.keys()))) continue;
+      rows.push(`round ${k}: best ${fx(at(rr.best, t))}, bound ${fx(at(rr.bound, t))}`);
+    }
+    if (relaxed) rows.push(`lower bound ${fx(relaxed.cost)}`);
+    tip.innerHTML = rows.join("<br>");
+    tip.hidden = false;
+    tip.style.left = `${Math.min(px + 12, W - 240)}px`;
+    tip.style.top = `${m.t}px`;
+  });
+  svg.addEventListener("mouseleave", () => { cross.style.display = "none"; tip.hidden = true; });
+  const wrap = div("hist-chart");
+  wrap.append(div("hist-title", "Cost of the plan as the planner went"), legend);
+  const plot = div("hist-plot");
+  plot.append(svg, tip);
+  wrap.append(plot);
+  return wrap;
+}
+
+// Each round of the integer program: its searches' best, the best bound, the gap between them, nodes and time.
+function planRounds(steps) {
+  const by = new Map();
+  for (const s of steps) {
+    if (s.kind !== "search" || !s.point) continue;
+    if (!by.has(s.round)) by.set(s.round, { label: s.label, recipes: s.recipes, pts: new Map(), t0: s.t, t1: s.t });
+    const r = by.get(s.round);
+    r.pts.set(s.point.search, s.point);
+    r.t1 = s.t;
+  }
+  if (!by.size) return null;
+  const rows = [...by].map(([k, r]) => {
+    const ps = [...r.pts.values()];
+    const best = Math.min(...ps.map((p) => p.primal ?? Infinity));
+    const bound = Math.max(...ps.map((p) => p.dual ?? -Infinity));
+    // (On a tie the planner keeps the lowest seed's.)
+    const winner = ps.filter((p) => p.primal === best).sort((a, b) => a.search - b.search)[0];
+    // (A bound a hair above the best is the solver's tolerance: no gap.)
+    const gap = isFinite(best) && isFinite(bound) && best > 0 ? Math.max(0, (100 * (best - bound)) / best) : null;
+    const nodes = ps.reduce((a, p) => a + p.nodes, 0);
+    const done = ps.filter((p) => p.end).length;
+    return `<tr><td>${k}</td><td>${r.recipes}</td><td>${done}/${ps.length}${winner ? ` <span class="muted">(best: seed ${winner.search})</span>` : ""}</td>
+      <td>${fx(best)}</td><td>${fx(bound)}</td><td>${gap == null ? "—" : fx(gap, 1) + "%"}</td><td>${nodes}</td><td>${fmtS(r.t1 - r.t0)}</td></tr>`;
+  });
+  return html(`<table class="hist-table plan-rounds"><caption>The integer program, round by round (its own objective: machines' area and one machine for each recipe used)</caption>
+    <thead><tr><th>round</th><th>recipes</th><th>searches done</th><th>best</th><th>bound</th><th>gap</th><th>nodes</th><th>time</th></tr></thead><tbody>${rows.join("")}</tbody></table>`);
+}
+
+function planMachines(plan) {
+  const by = new Map();
+  for (const mm of plan.machines || []) {
+    const k = `${mm.recipe}|${mm.machine}`;
+    const e = by.get(k) || { recipe: mm.recipe, machine: mm.machine, n: 0, crafts: 0, out: 0, product: mm.product, area: 0 };
+    e.n++; e.crafts += mm.crafts || 0; e.out += mm.outputRate || 0; e.area += (mm.w || 3) * (mm.h || 3);
+    by.set(k, e);
+  }
+  const rows = [...by.values()].sort((a, b) => b.n - a.n || a.recipe.localeCompare(b.recipe));
+  // (rawRates holds the fluids too; fluidRates is their part of it.)
+  const ins = Object.entries(plan.rawRates || {}).filter(([, v]) => v > 1e-9).sort((a, b) => b[1] - a[1]);
+  const outs = Object.entries(plan.outputs || {}).filter(([, v]) => v > 1e-9);
+  const chips = (xs) => xs.map(([k, v]) => `<span class="chip">${ic(k.split("#")[0])}${esc(k)} <b>${fmtRate(v)}/s</b></span>`).join("");
+  return html(`<div class="plan-machines">
+    ${ins.length ? `<div class="chips"><span class="muted">in</span>${chips(ins)}</div>` : ""}
+    ${outs.length ? `<div class="chips"><span class="muted">out</span>${chips(outs)}</div>` : ""}
+    <table class="hist-table"><caption>${(plan.machines || []).length} machines by recipe</caption>
+    <thead><tr><th>recipe</th><th>machine</th><th>machines</th><th>crafts/s</th><th>makes/s</th><th>tiles</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${ic(r.product || r.recipe.split("#")[0])}${esc(r.recipe)}</td><td>${ic(r.machine)}${esc(r.machine)}</td><td>${r.n}</td>
+      <td>${fmtRate(r.crafts)}</td><td>${r.product ? `${fmtRate(r.out)} ${esc(r.product)}` : "—"}</td><td>${r.area}</td></tr>`).join("")}</tbody></table></div>`);
+}
+
+// --- split: the blocks of machines on their floorplan, and what goes between them ---
+
+async function splitDetail(_, d) {
+  const sp = await fileJson(S.run, "split/split.json");
+  const W = Math.max(320, $("#detail").clientWidth - 24);
+  const key = sp ? `${sp.blocks.length}|${sp.w}x${sp.h}|${sp.links.length}|${W}` : "none";
+  if (key === DV.last) return undefined;
+  DV.last = key;
+  if (!sp) return div("muted pad", "No split yet.");
+  const byId = new Map(((sp.plan && sp.plan.machines) || []).map((m) => [m.id, m]));
+  const blocks = sp.blocks.map((ids, i) => {
+    const rec = new Map();
+    for (const id of ids) {
+      const m = byId.get(id);
+      const k = m ? m.recipe : "?";
+      const e = rec.get(k) || { recipe: k, product: m && m.product, n: 0 };
+      e.n++;
+      rec.set(k, e);
+    }
+    const ins = sp.links.filter((l) => l.to === i), outs = sp.links.filter((l) => l.from === i);
+    return { i, n: ids.length, recipes: [...rec.values()].sort((a, b) => b.n - a.n), ins, outs, box: (sp.boxes || [])[i] };
+  });
+  const el = div("split-detail");
+  const between = sp.links.filter((l) => l.from >= 0 && l.to >= 0);
+  el.append(html(`<div class="stats">
+    <div class="stat"><div class="l">blocks</div><div class="v">${blocks.length}</div><div class="s">${sp.machines} machines</div></div>
+    <div class="stat"><div class="l">floorplan</div><div class="v">${sp.w} × ${sp.h}</div><div class="s">the blocks' boxes as split (before their layouts)</div></div>
+    <div class="stat"><div class="l">links between blocks</div><div class="v">${between.length}</div><div class="s">${sp.ports} ports; ${sp.links.length - between.length} to the edge</div></div>
+  </div>`));
+  el.append(splitPlan(sp, blocks, W));
+  el.append(html(`<table class="hist-table split-table"><caption>Each block's machines (by recipe) and what it takes and sends</caption>
+    <thead><tr><th>block</th><th>machines</th><th>recipes</th><th>takes</th><th>sends</th></tr></thead>
+    <tbody>${blocks.map((b) => `<tr data-block="${b.i + 1}"><td>${b.i + 1}</td><td>${b.n}</td>
+      <td>${b.recipes.map((r) => `<span class="chip">${ic(r.product || r.recipe.split("#")[0])}${esc(r.recipe)} ×${r.n}</span>`).join(" ")}</td>
+      <td>${linkChips(b.ins, "from")}</td><td>${linkChips(b.outs, "to")}</td></tr>`).join("")}</tbody></table>`));
+  return el;
+}
+function linkChips(ls, end) {
+  return ls.map((l) => `<span class="chip" title="${esc(l.item)} ${fmtRate(l.rate)}/s ${end} ${l[end] < 0 ? "the edge" : "block " + (l[end] + 1)}">${ic(l.item)}${fmtRate(l.rate)}/s ${l[end] < 0 ? "edge" : (end === "from" ? "from " : "to ") + (l[end] + 1)}</span>`).join(" ");
+}
+
+// The floorplan: each block's box (its number, machines, and its main recipes' icons), and its links to other blocks
+// as lines between box centres (width by rate; fluids dashed).
+function splitPlan(sp, blocks, W) {
+  const pad = 8, sc = Math.min((W - 2 * pad) / sp.w, 460 / sp.h);
+  const H = sp.h * sc + 2 * pad;
+  const svg = svgEl("svg", { width: W, height: H, class: "hist-svg", role: "img", "aria-label": "the blocks' floorplan" });
+  const X = (v) => pad + v * sc, Y = (v) => pad + v * sc;
+  svg.append(svgEl("rect", { x: X(0), y: Y(0), width: sp.w * sc, height: sp.h * sc, fill: "none", stroke: VIZ.grid }));
+  const centre = (i) => { const b = blocks[i].box; return b ? [X(b.x + b.w / 2), Y(b.y + b.h / 2)] : null; };
+  const maxRate = Math.max(1e-9, ...sp.links.map((l) => l.rate));
+  for (const l of sp.links) {
+    if (l.from < 0 || l.to < 0) continue;
+    const a = centre(l.from), b = centre(l.to);
+    if (!a || !b) continue;
+    svg.append(svgEl("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: l.fluid ? VIZ.series[2] : VIZ.series[1], "stroke-width": 1 + 3 * Math.sqrt(l.rate / maxRate), "stroke-dasharray": l.fluid ? "4 3" : "", opacity: 0.8 },
+    ));
+  }
+  for (const b of blocks) {
+    if (!b.box) continue;
+    const g = svgEl("g", { class: "split-box", "data-block": b.i + 1 });
+    g.append(svgEl("rect", { x: X(b.box.x), y: Y(b.box.y), width: b.box.w * sc, height: b.box.h * sc, rx: 3, fill: VIZ.surface, stroke: VIZ.series[0], "stroke-width": 1.5 }));
+    g.append(svgEl("text", { x: X(b.box.x) + 5, y: Y(b.box.y) + 14, fill: VIZ.ink, "font-size": 12, "font-weight": 600 }, `${b.i + 1}`));
+    g.append(svgEl("text", { x: X(b.box.x) + 5, y: Y(b.box.y) + 27, fill: VIZ.ink2, "font-size": 10 }, `${b.n} machines`));
+    if (haveIcons) {
+      const size = Math.min(20, Math.max(10, (b.box.w * sc - 10) / 4));
+      b.recipes.slice(0, Math.max(0, Math.floor((b.box.w * sc - 8) / (size + 2)))).forEach((r, k) => {
+        const name = r.product || r.recipe.split("#")[0];
+        if (Y(b.box.y) + 32 + size < Y(b.box.y + b.box.h)) g.append(svgEl("image", { href: `/api/icon/${enc(name)}`, x: X(b.box.x) + 5 + k * (size + 2), y: Y(b.box.y) + 32, width: size, height: size, preserveAspectRatio: "xMinYMid slice" }));
+      });
+    }
+    const t = svgEl("title");
+    t.textContent = `block ${b.i + 1}: ${b.n} machines\n${b.recipes.map((r) => `${r.recipe} ×${r.n}`).join("\n")}`;
+    g.append(t);
+    svg.append(g);
+  }
+  const wrap = div("hist-chart");
+  wrap.append(div("hist-title", "Floorplan of the blocks"));
+  const lg = div("hist-legend");
+  lg.append(html(`<span><svg width="18" height="10"><line x1="0" x2="18" y1="5" y2="5" stroke="${VIZ.series[1]}" stroke-width="3"/></svg>items between blocks (width: rate)</span>`));
+  lg.append(html(`<span><svg width="18" height="10"><line x1="0" x2="18" y1="5" y2="5" stroke="${VIZ.series[2]}" stroke-width="2" stroke-dasharray="4 3"/></svg>fluids</span>`));
+  wrap.append(lg, svg);
+  return wrap;
+}
+
+// --- blocks: every block's best layout, small; click one to see it in the layout view ---
+
+async function blocksDetail(phase, d) {
+  const dir = phase === "reshape" ? "reshape" : "blocks";
+  const files = [...knownLayouts().entries()].filter(([f]) => new RegExp(`^${dir}/block_\\d+/result/layout\\.json$`).test(f))
+    .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+  const W = $("#detail").clientWidth;
+  const key = files.map(([f, t]) => `${f}@${t}`).join(",") + `|${W}`;
+  if (key === DV.last) return undefined;
+  DV.last = key;
+  if (!files.length) return div("muted pad", phase === "reshape" ? "No reshaped block yet." : "No block has a layout yet.");
+  const el = div("blocks-detail");
+  const all = (d.blocks || []).length;
+  el.append(div("muted", `${files.length}${all && dir === "blocks" ? ` of ${all}` : ""} blocks with a layout; click one to see it in the layout view below`));
+  const grid = div("block-grid");
+  el.append(grid);
+  const name = S.run;
+  for (const [f] of files) {
+    const card = html(`<button class="block-card" data-file="${esc(f)}" title="${esc(layoutLabel(f))}: show it in the layout view"><canvas></canvas><div class="bc-t"></div></button>`);
+    grid.append(card);
+    api(`/api/runs/${enc(name)}/file?path=${enc(f)}`).then((L) => {
+      if (S.run !== name) return;
+      const machines = L.entities.filter((e) => e.kind === "MACHINE").length;
+      const belts = L.counts ? L.counts.belts : L.entities.filter((e) => e.kind === "BELT").length;
+      $(".bc-t", card).innerHTML = `<b>${esc(layoutLabel(f))}</b> ${L.w} × ${L.h}<br><span class="muted">${machines} machines · ${belts} belts${(L.errors || []).length ? ` · <span class="bad">${L.errors.length} errors</span>` : ""}</span>`;
+      thumb($("canvas", card), L, 180);
+    }).catch(() => { $(".bc-t", card).textContent = `${layoutLabel(f)}: not readable`; });
+  }
+  grid.addEventListener("click", (ev) => {
+    const c = ev.target.closest("[data-file]");
+    if (!c) return;
+    $("#layoutPick").value = c.dataset.file;
+    pickLayout(true);
+    $("#layoutPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  return el;
+}
+
+// A layout, small: machines filled by recipe, belts and pipes as their tiles, poles as dots.
+function thumb(cv, L, size) {
+  const sc = Math.max(1, Math.floor(Math.min(size / L.w, size / L.h) * 2) / 2);
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.ceil(L.w * sc * dpr);
+  cv.height = Math.ceil(L.h * sc * dpr);
+  cv.style.width = `${L.w * sc}px`;
+  cv.style.height = `${L.h * sc}px`;
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  g.fillStyle = "#1b1d21";
+  g.fillRect(0, 0, L.w * sc, L.h * sc);
+  for (const e of L.entities) {
+    const w = (e.w || 1) * sc, h = (e.h || 1) * sc, x = e.x * sc, y = e.y * sc;
+    switch (e.kind) {
+      case "MACHINE": g.fillStyle = hashColor(e.recipe || e.name || ""); g.fillRect(x + 0.5, y + 0.5, w - 1, h - 1); break;
+      case "BELT": case "UG_IN": case "UG_OUT": case "SPLITTER": case "LOADER_IN": case "LOADER_OUT": g.fillStyle = "#8a7a3a"; g.fillRect(x, y, w, h); break;
+      case "PIPE": case "PIPE_UG": case "INFINITY_PIPE": case "TANK": case "VALVE": g.fillStyle = "#3f6f8f"; g.fillRect(x, y, w, h); break;
+      case "INSERTER": g.fillStyle = "#6b6f76"; g.fillRect(x + w / 4, y + h / 4, w / 2, h / 2); break;
+      case "POLE": g.fillStyle = "#9a7b4f"; g.fillRect(x + w / 3, y + h / 3, w / 3, h / 3); break;
+      default: g.fillStyle = "#4a4f57"; g.fillRect(x, y, w, h);
+    }
+  }
+}
+
+// --- stitch, merge, search: the phase's layout in the layout view, with its numbers ---
+
+async function layoutDetail(phase, d) {
+  const want = phase === "stitch" ? ["stitch/result/layout.json", "stitch/last/layout.json"] : phase === "merge" ? ["merge/result/layout.json"] : ["search/result/layout.json"];
+  const known = knownLayouts();
+  const f = want.find((w) => known.has(w));
+  const key = `${f}@${f ? known.get(f) : ""}`;
+  if (key === DV.last) return undefined;
+  DV.last = key;
+  if (!f) return div("muted pad", "No layout from this phase yet.");
+  const L = await fileJson(S.run, f);
+  if (!L) return div("muted pad", `${f}: not readable`);
+  if (view.file !== f) { $("#layoutPick").value = f; pickLayout(true); }
+  const machines = L.entities.filter((e) => e.kind === "MACHINE").length;
+  const c = L.counts || {};
+  const errs = (L.errors || []).length;
+  const el = div("layout-detail");
+  el.append(html(`<div class="stats">
+    <div class="stat"><div class="l">${esc(layoutLabel(f))}</div><div class="v">${L.w} × ${L.h}</div><div class="s">${L.w * L.h} tiles${errs ? "" : ", valid"}</div></div>
+    <div class="stat"><div class="l">machines</div><div class="v">${machines}</div></div>
+    <div class="stat"><div class="l">belts</div><div class="v">${c.belts ?? "—"}</div><div class="s">${c.undergrounds != null ? `${c.undergrounds} undergrounds` : ""}</div></div>
+    <div class="stat"><div class="l">inserters</div><div class="v">${c.inserters ?? L.entities.filter((e) => e.kind === "INSERTER").length}</div></div>
+    ${errs ? `<div class="stat"><div class="l">errors</div><div class="v bad">${errs}</div><div class="s">${esc((L.errors[0] && (L.errors[0].message || L.errors[0].kind || JSON.stringify(L.errors[0]))) || "")}</div></div>` : ""}
+  </div>`));
+  el.append(div("muted", "Shown in the layout view below."));
+  return el;
+}
+
+// --- emit: the blueprint strings and the files written ---
+
+async function emitDetail(_, d) {
+  const files = (d.files || []).filter((f) => f.startsWith("emit/"));
+  const key = files.join(",");
+  if (key === DV.last) return undefined;
+  DV.last = key;
+  if (!files.length) return div("muted pad", "Nothing emitted yet.");
+  const el = div("emit-detail");
+  const strings = files.filter((f) => f.endsWith(".txt") && /string|blueprint/.test(f));
+  for (const f of strings) {
+    const t = await fileText(S.run, f);
+    if (t == null) continue;
+    el.append(html(`<div class="bp"><div class="row"><strong>${esc(f.slice(5))}</strong><span class="muted">${(t.length / 1024).toFixed(0)} kB</span>
+      <button data-copy>Copy</button></div><textarea readonly spellcheck="false">${esc(t.trim())}</textarea></div>`));
+  }
+  el.append(html(`<div class="chips"><span class="muted">files</span>${files.map((f) => `<a class="chip" target="_blank" href="/api/runs/${enc(S.run)}/file?path=${enc(f)}">${esc(f.slice(5))}</a>`).join("")}</div>`));
+  el.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-copy]");
+    if (!b) return;
+    const ta = $("textarea", b.closest(".bp"));
+    try { await navigator.clipboard.writeText(ta.value); b.textContent = "Copied"; } catch { ta.select(); document.execCommand("copy"); b.textContent = "Copied"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1500);
+  });
+  return el;
+}
+
+// --- sim, check: the verdicts and the history are in their own panels ---
+
+async function checkDetail(phase, d) {
+  const p = d.phases.find((x) => x.phase === phase);
+  const ran = p && ["done", "stopped", "failed", "stale"].includes(p.state);
+  const v = ran ? await fileJson(S.run, `${phase}/verdict.json`) : null;
+  const key = `${p ? p.state : ""}|${JSON.stringify(v || null).length}`;
+  if (key === DV.last) return undefined;
+  DV.last = key;
+  const el = div("check-detail");
+  if (!v) {
+    const why = p && p.state === "running" ? "Running: its live status is in the Live panel." : p && p.state === "unavailable" ? p.summary : "No verdict yet.";
+    el.append(div("muted pad", why));
+    return el;
+  }
+  el.append(html(`<div class="verdicts">${phase === "sim" ? simVerdict(v, true) : checkVerdict(v, true)}</div>`));
+  // Each output against its plan, in numbers.
+  const rows = phase === "sim"
+    ? Object.entries(v.ports || {}).map(([item, q]) => [item, q.items, q.rate, q.planned, q.pct])
+    : (v.output_totals || []).map((t) => [t.item, t.got, null, t.planned, t.planned > 0 ? (100 * t.got) / t.planned : 0]);
+  if (rows.length) {
+    el.append(html(`<table class="hist-table"><caption>Outputs against the plan</caption>
+      <thead><tr><th>output</th><th>${phase === "sim" ? "items" : "got"}</th>${phase === "sim" ? "<th>rate/s</th>" : ""}<th>planned${phase === "sim" ? "/s" : ""}</th><th>share</th></tr></thead>
+      <tbody>${rows.map(([item, got, rate, planned, pct]) => `<tr><td>${ic(item)}${esc(item)}</td><td>${fmtRate(got || 0)}</td>${phase === "sim" ? `<td>${fmtRate(rate || 0)}</td>` : ""}<td>${fmtRate(planned || 0)}</td><td>${fx(pct, 0)}%</td></tr>`).join("")}</tbody></table>`));
+  }
+  if (!$("#historyPanel").hidden) {
+    const go = html(`<div class="row"><button>History (below)</button></div>`);
+    go.addEventListener("click", () => $("#historyPanel").scrollIntoView({ behavior: "smooth", block: "start" }));
+    el.append(go);
+  }
+  return el;
+}
 
 // --- job form ------------------------------------------------------------------------------------------------------
 // The main settings of the job in the JSON next to it, both ways: a change in the form rewrites the JSON (settings the
@@ -1892,7 +2513,7 @@ const JOB_FORM = [
     ["block time share", "blocks.block_time_share", "num", { placeholder: "default", tip: "the share of search.time_budget_s the block search gets" }],
     ["local sinks below (/s)", "blocks.local_sinks", "num", { placeholder: "off", tip: "by-products made slower than this end in a chest in their block" }],
     ["robot links below (/s)", "blocks.bot_links", "num", { placeholder: "off", tip: "links between blocks this slow go by robots" }],
-    ["templates", "templates", "check", { def: true, tip: "ready-made layouts for simple blocks (machine columns)" }],
+    ["templates", "blocks.templates", "check", { def: true, tip: "ready-made layouts for simple blocks (machine columns)" }],
     ["repack", "blocks.repack", "check"],
     ["merge", "blocks.merge", "check"],
   ] },
@@ -1921,7 +2542,7 @@ const JOB_FORM = [
 ];
 
 const G = { data: null, lists: { files: [], items: [], belt_tiers: [], machines: [], inserters: [], modules: [], beacons: [], poles: [] } };
-async function loadGame(data) {
+async function loadGame(data, msgEl) {
   const want = data || "recipes.json";
   if (G.data === want) return;
   G.data = want;
@@ -1929,14 +2550,16 @@ async function loadGame(data) {
     G.lists = await api(`/api/game?data=${enc(want)}`);
     G.lists.items = [...G.lists.items, ...G.lists.fluids];
   } catch (e) {
-    msg($("#jobMsg"), `game data ${want}: ${e.message}`, "bad");
+    msg(msgEl || $("#jobMsg"), `game data ${want}: ${e.message}`, "bad");
     return;
   }
   for (const k of ["items", "machines", "inserters", "modules", "beacons", "poles"])
     $(`#dl-${k}`).innerHTML = G.lists[k].map((n) => `<option value="${esc(n)}">`).join("");
   // Selects whose options come from the game data.
-  $$("#jobForm select[data-opts]").forEach((s) => fillSelect(s));
-  fillForm();
+  for (const f of FORMS) {
+    $$("select[data-opts]", f.form).forEach((s) => fillSelect(s));
+    f.fill();
+  }
 }
 
 const getPath = (o, p) => p.split(".").reduce((v, k) => (v == null ? undefined : v[k]), o);
@@ -1965,7 +2588,7 @@ function fieldHtml([label, path, kind, x = {}]) {
   if (kind === "check") input = `<input type="checkbox" data-path="${path}" data-kind="check"${x.def ? ' data-def="1"' : ""}>`;
   else if (kind === "select") input = `<select data-path="${path}" data-kind="select" data-opts="${esc(JSON.stringify(x.options))}" data-none="${esc(x.none || "")}"></select>`;
   else input = `<input data-path="${path}" data-kind="${kind}"${kind === "num" || kind === "int" ? ` type="number" step="${x.step || (kind === "int" ? 1 : "any")}"` : ""}${ph}${list} spellcheck="false">`;
-  return `<label class="f"${tip}><span>${esc(label)}</span>${input}</label>`;
+  return `<label class="f"${tip} data-for="${path}"><span>${esc(label)}</span>${input}</label>`;
 }
 function fillSelect(s) {
   const o = JSON.parse(s.dataset.opts);
@@ -1975,67 +2598,6 @@ function fillSelect(s) {
   if (cur && !opts.includes(cur)) s.insertAdjacentHTML("beforeend", `<option>${esc(cur)}</option>`);
   s.value = cur;
 }
-function buildForm() {
-  $("#jobForm").innerHTML = JOB_FORM.map((sec, i) => {
-    const head = sec.toggle
-      ? `<legend><label><input type="checkbox" data-toggle="${sec.toggle}" data-sec="${i}"> ${esc(sec.title)}</label></legend>`
-      : `<legend>${esc(sec.title)}</legend>`;
-    const note = sec.note ? `<div class="note">${esc(sec.note)}</div>` : "";
-    const body = sec.table
-      ? `<table data-table="${sec.table}" data-sec="${i}"><tbody></tbody></table><button type="button" class="add" data-add="${i}">+ add</button>`
-      : sec.fields.map(fieldHtml).join("");
-    return `<fieldset data-sec="${i}">${head}${note}${body}</fieldset>`;
-  }).join("");
-  $$("#jobForm select[data-opts]").forEach((s) => fillSelect(s));
-}
-
-// The job as the JSON holds it (null when it does not parse); its indent kept when written back.
-function jobObj() {
-  const t = $("#jobText").value.trim();
-  if (!t) return {};
-  try { const v = JSON.parse(t); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; }
-}
-function writeJob(o) {
-  const m = $("#jobText").value.match(/\n( +)"/);
-  $("#jobText").value = JSON.stringify(o, null, m ? m[1].length : 2) + "\n";
-}
-
-function fillForm() {
-  const o = jobObj();
-  const form = $("#jobForm");
-  form.classList.toggle("stale", o === null);
-  if (o === null) return; // (The JSON has an error: the form waits for it to parse.)
-  for (const el of $$("[data-path]", form)) {
-    if (el.closest("table")) continue;
-    const v = getPath(o, el.dataset.path);
-    if (el.dataset.kind === "check") el.checked = v === undefined ? !!el.dataset.def : !!v;
-    else if (el.dataset.kind === "list") el.value = Array.isArray(v) ? v.join(", ") : v ?? "";
-    else if (el.tagName === "SELECT") {
-      if (v != null && ![...el.options].some((op) => op.value === String(v))) el.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`);
-      el.value = v ?? "";
-    } else el.value = v ?? "";
-  }
-  JOB_FORM.forEach((sec, i) => {
-    const fs = $(`fieldset[data-sec="${i}"]`, form);
-    if (sec.toggle) {
-      const on = o[sec.toggle] != null;
-      $(`[data-toggle]`, fs).checked = on;
-      for (const el of $$("[data-path]", fs)) el.disabled = !on;
-    }
-    if (sec.table) {
-      const rows = Array.isArray(o[sec.table]) ? o[sec.table] : [];
-      $("tbody", fs).innerHTML = rows.map((r, k) => `<tr data-row="${k}">${sec.cols.map(([label, key, kind, x = {}]) => {
-        const v = r[key] ?? "";
-        if (kind === "select") {
-          const opts = (x.none ? [""] : []).concat(x.options);
-          return `<td><select data-col="${key}" title="${esc(label)}">${opts.map((n) => `<option value="${esc(n)}"${String(v) === n ? " selected" : ""}>${esc(n || x.none)}</option>`).join("")}</select></td>`;
-        }
-        return `<td><input data-col="${key}" data-kind="${kind}" title="${esc(label)}" placeholder="${esc(label)}" value="${esc(v)}"${x.list ? ` list="dl-${x.list}"` : ""}${kind === "num" ? ' type="number" step="any"' : ""} spellcheck="false"></td>`;
-      }).join("")}<td class="x"><button type="button" data-del="${k}" title="remove">×</button></td></tr>`).join("");
-    }
-  });
-}
-
 function readField(el) {
   const v = el.value.trim();
   switch (el.dataset.kind) {
@@ -2046,52 +2608,162 @@ function readField(el) {
     default: return v === "" ? undefined : v;
   }
 }
-// A form change into the JSON.
-function formChanged(ev) {
-  const el = ev.target;
-  const o = jobObj();
-  if (o === null) { msg($("#jobMsg"), "the JSON has an error: fix it there first", "bad"); return; }
-  if (el.dataset.toggle) {
-    const sec = JOB_FORM[+el.dataset.sec];
-    setPath(o, sec.toggle, el.checked ? (o[sec.toggle] ?? structuredClone(sec.on)) : undefined);
-    writeJob(o);
-    fillForm();
-  } else if (el.dataset.col) {
-    const sec = JOB_FORM[+el.closest("table").dataset.sec];
-    const k = +el.closest("tr").dataset.row;
+
+// A job form: the fieldsets of JOB_FORM in [form], both ways with the JSON in [text]; [locks] (setting -> the phase
+// that read it) disables what a run can no longer change.
+const FORMS = [];
+class JobForm {
+  constructor(form, text, msgEl) {
+    Object.assign(this, { form, text, msgEl, locks: {} });
+    FORMS.push(this);
+    form.innerHTML = JOB_FORM.map((sec, i) => {
+      const head = sec.toggle
+        ? `<legend><label data-for="${sec.toggle}"><input type="checkbox" data-toggle="${sec.toggle}" data-sec="${i}"> ${esc(sec.title)}</label></legend>`
+        : `<legend>${esc(sec.title)}</legend>`;
+      const note = sec.note ? `<div class="note">${esc(sec.note)}</div>` : "";
+      const body = sec.table
+        ? `<table data-table="${sec.table}" data-sec="${i}"><tbody></tbody></table><button type="button" class="add" data-add="${i}">+ add</button>`
+        : sec.fields.map(fieldHtml).join("");
+      return `<fieldset data-sec="${i}">${head}${note}${body}</fieldset>`;
+    }).join("");
+    $$("select[data-opts]", form).forEach((s) => fillSelect(s));
+    form.addEventListener("input", (ev) => { if (ev.target.tagName !== "SELECT" && ev.target.type !== "checkbox") this.changed(ev); });
+    form.addEventListener("change", (ev) => { if (ev.target.tagName === "SELECT" || ev.target.type === "checkbox") this.changed(ev); });
+    form.addEventListener("click", (ev) => this.clicked(ev));
+    let timer = null;
+    text.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { const o = this.obj(); if (o) loadGame(o.data, msgEl); this.fill(); }, 300);
+    });
+  }
+  // The job as the JSON holds it (null when it does not parse); its indent kept when written back.
+  obj() {
+    const t = this.text.value.trim();
+    if (!t) return {};
+    try { const v = JSON.parse(t); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; }
+  }
+  write(o) {
+    const m = this.text.value.match(/\n( +)"/);
+    this.text.value = JSON.stringify(o, null, m ? m[1].length : 2) + "\n";
+    this.text.dispatchEvent(new Event("edited"));
+  }
+  // Every setting the form shows, for a lock query.
+  paths() {
+    const ps = new Set(["data"]);
+    for (const sec of JOB_FORM) {
+      if (sec.toggle) ps.add(sec.toggle);
+      if (sec.table) ps.add(sec.table);
+      for (const f of sec.fields || []) ps.add(f[1]);
+    }
+    return [...ps];
+  }
+  fill() {
+    const o = this.obj();
+    const form = this.form;
+    form.classList.toggle("stale", o === null);
+    if (o === null) return; // (The JSON has an error: the form waits for it to parse.)
+    for (const el of $$("[data-path]", form)) {
+      if (el.closest("table")) continue;
+      const v = getPath(o, el.dataset.path);
+      if (el.dataset.kind === "check") el.checked = v === undefined ? !!el.dataset.def : !!v;
+      else if (el.dataset.kind === "list") el.value = Array.isArray(v) ? v.join(", ") : v ?? "";
+      else if (el.tagName === "SELECT") {
+        if (v != null && ![...el.options].some((op) => op.value === String(v))) el.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`);
+        el.value = v ?? "";
+      } else el.value = v ?? "";
+    }
+    JOB_FORM.forEach((sec, i) => {
+      const fs = $(`fieldset[data-sec="${i}"]`, form);
+      if (sec.toggle) {
+        const on = o[sec.toggle] != null;
+        $(`[data-toggle]`, fs).checked = on;
+        for (const el of $$("[data-path]", fs)) el.disabled = !on;
+      }
+      if (sec.table) {
+        const rows = Array.isArray(o[sec.table]) ? o[sec.table] : [];
+        $("tbody", fs).innerHTML = rows.map((r, k) => `<tr data-row="${k}">${sec.cols.map(([label, key, kind, x = {}]) => {
+          const v = r[key] ?? "";
+          if (kind === "select") {
+            const opts = (x.none ? [""] : []).concat(x.options);
+            return `<td><select data-col="${key}" title="${esc(label)}">${opts.map((n) => `<option value="${esc(n)}"${String(v) === n ? " selected" : ""}>${esc(n || x.none)}</option>`).join("")}</select></td>`;
+          }
+          return `<td><input data-col="${key}" data-kind="${kind}" title="${esc(label)}" placeholder="${esc(label)}" value="${esc(v)}"${x.list ? ` list="dl-${x.list}"` : ""}${kind === "num" ? ' type="number" step="any"' : ""} spellcheck="false"></td>`;
+        }).join("")}<td class="x"><button type="button" data-del="${k}" title="remove">×</button></td></tr>`).join("");
+      }
+    });
+    this.applyLocks();
+  }
+  // What a phase that ran has read stays as it is: its fields disabled, with which phase read it.
+  applyLocks() {
+    const form = this.form;
+    const lockOf = (p) => this.locks[p];
+    const why = (by) => (by ? `read by ${by}, which ran: start a new run to change it` : "");
+    for (const lab of $$("[data-for]", form)) {
+      const by = lockOf(lab.dataset.for);
+      lab.classList.toggle("locked", !!by);
+      const mark = lab.closest("legend") || $("span", lab);
+      if (mark) mark.dataset.lock = by || "";
+      if (by) { lab.title = why(by); for (const el of $$("input, select", lab)) el.disabled = true; }
+    }
+    JOB_FORM.forEach((sec, i) => {
+      if (!sec.table) return;
+      const fs = $(`fieldset[data-sec="${i}"]`, form);
+      const by = lockOf(sec.table);
+      fs.classList.toggle("locked", !!by);
+      $("legend", fs).dataset.lock = by || "";
+      fs.title = why(by);
+      if (by) for (const el of $$("input, select, button", fs)) el.disabled = true;
+    });
+    // A section with nothing left to change (hidden with "only what can change").
+    for (const fs of $$("fieldset[data-sec]", form)) {
+      const open = $$("[data-for]", fs).some((l) => !l.classList.contains("locked")) || ($("table", fs) && !fs.classList.contains("locked"));
+      fs.classList.toggle("all-locked", !open);
+    }
+  }
+  // A form change into the JSON.
+  changed(ev) {
+    const el = ev.target;
+    const o = this.obj();
+    if (o === null) { msg(this.msgEl, "the JSON has an error: fix it there first", "bad"); return; }
+    if (el.dataset.toggle) {
+      const sec = JOB_FORM[+el.dataset.sec];
+      setPath(o, sec.toggle, el.checked ? (o[sec.toggle] ?? structuredClone(sec.on)) : undefined);
+      this.write(o);
+      this.fill();
+    } else if (el.dataset.col) {
+      const sec = JOB_FORM[+el.closest("table").dataset.sec];
+      const k = +el.closest("tr").dataset.row;
+      const rows = Array.isArray(o[sec.table]) ? o[sec.table] : (o[sec.table] = []);
+      const v = el.value.trim();
+      if (v === "") delete rows[k][el.dataset.col];
+      else rows[k][el.dataset.col] = el.dataset.kind === "num" ? Number(v) : v;
+      this.write(o);
+    } else if (el.dataset.path) {
+      setPath(o, el.dataset.path, readField(el));
+      this.write(o);
+      if (el.dataset.path === "data") loadGame(el.value, this.msgEl);
+    }
+  }
+  clicked(ev) {
+    const add = ev.target.closest("[data-add]");
+    const del = ev.target.closest("[data-del]");
+    if (!add && !del) return;
+    const o = this.obj();
+    if (o === null) { msg(this.msgEl, "the JSON has an error: fix it there first", "bad"); return; }
+    const sec = JOB_FORM[+(add ? add.dataset.add : del.closest("table").dataset.sec)];
     const rows = Array.isArray(o[sec.table]) ? o[sec.table] : (o[sec.table] = []);
-    const v = el.value.trim();
-    if (v === "") delete rows[k][el.dataset.col];
-    else rows[k][el.dataset.col] = el.dataset.kind === "num" ? Number(v) : v;
-    writeJob(o);
-  } else if (el.dataset.path) {
-    setPath(o, el.dataset.path, readField(el));
-    writeJob(o);
-    if (el.dataset.path === "data") loadGame(el.value);
+    if (add) rows.push(structuredClone(sec.add));
+    else rows.splice(+del.dataset.del, 1);
+    if (!rows.length && sec.table !== "targets") delete o[sec.table];
+    this.write(o);
+    this.fill();
+    if (add) $(`fieldset[data-sec="${JOB_FORM.indexOf(sec)}"] tr:last-child input`, this.form)?.focus();
   }
 }
-$("#jobForm").addEventListener("input", (ev) => { if (ev.target.tagName !== "SELECT" && ev.target.type !== "checkbox") formChanged(ev); });
-$("#jobForm").addEventListener("change", (ev) => { if (ev.target.tagName === "SELECT" || ev.target.type === "checkbox") formChanged(ev); });
-$("#jobForm").addEventListener("click", (ev) => {
-  const add = ev.target.closest("[data-add]");
-  const del = ev.target.closest("[data-del]");
-  if (!add && !del) return;
-  const o = jobObj();
-  if (o === null) { msg($("#jobMsg"), "the JSON has an error: fix it there first", "bad"); return; }
-  const sec = JOB_FORM[+(add ? add.dataset.add : del.closest("table").dataset.sec)];
-  const rows = Array.isArray(o[sec.table]) ? o[sec.table] : (o[sec.table] = []);
-  if (add) rows.push(structuredClone(sec.add));
-  else rows.splice(+del.dataset.del, 1);
-  if (!rows.length && sec.table !== "targets") delete o[sec.table];
-  writeJob(o);
-  fillForm();
-  if (add) $(`fieldset[data-sec="${JOB_FORM.indexOf(sec)}"] tr:last-child input`)?.focus();
-});
-let jobTextTimer = null;
-$("#jobText").addEventListener("input", () => {
-  clearTimeout(jobTextTimer);
-  jobTextTimer = setTimeout(() => { const o = jobObj(); if (o) loadGame(o.data); fillForm(); }, 300);
-});
+
+const NEWF = new JobForm($("#jobForm"), $("#jobText"), $("#jobMsg"));
+const jobObj = () => NEWF.obj();
+const fillForm = () => NEWF.fill();
 $("#showForm").addEventListener("change", () => { $("#jobForm").hidden = !$("#showForm").checked; });
 $("#blankJob").addEventListener("click", () => {
   $("#jobText").value = JSON.stringify({
@@ -2109,7 +2781,6 @@ $("#blankJob").addEventListener("click", () => {
   fillForm();
   msg($("#jobMsg"), "a new job: set its targets and inputs", "ok");
 });
-buildForm();
 
 // --- queue ---------------------------------------------------------------------------------------------------------
 

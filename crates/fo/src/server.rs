@@ -125,6 +125,8 @@ pub fn serve(
         .route("/api/runs/:name/file", get(api_file))
         .route("/api/runs/:name/start", post(api_start))
         .route("/api/runs/:name/command", post(api_command))
+        .route("/api/runs/:name/settings", get(api_settings).post(api_edit_job))
+        .route("/api/runs/:name/continue", post(api_continue))
         .route("/api/queue", get(api_queue))
         .route("/api/queue/:id/cancel", post(api_cancel))
         .route("/api/jobs", get(api_jobs))
@@ -253,19 +255,8 @@ async fn api_new_run(State(app): State<App>, Json(b): Json<NewRun>) -> ApiResult
     let name = b.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("{stem} {}", stamp()));
     let name = name.replace(['/', '\\'], "-");
     let run = RunDir::create(&app.runs, &name, &text, b.tuning.as_deref())?;
-    // "auto": every phase up to the search (and its emit) for a one-box job; up to the block search (and the reshape,
-    // if the job has one) for a factory, whose stitch is started by hand.
     let start: Vec<Phase> = if b.start.iter().any(|s| s == "auto") {
-        let phases = run.phases()?;
-        let last = if !run.blocks_run()? {
-            Phase::Emit
-        } else if phases.contains(&Phase::Reshape) {
-            Phase::Reshape
-        } else {
-            Phase::Blocks
-        };
-        let n = phases.iter().position(|p| *p == last).map_or(phases.len(), |i| i + 1);
-        phases[..n].to_vec()
+        auto_phases(&run)?
     } else {
         b.start
             .iter()
@@ -277,6 +268,45 @@ async fn api_new_run(State(app): State<App>, Json(b): Json<NewRun>) -> ApiResult
         queued.push(app.queue.lock().unwrap().add(&name, phase, PhaseOptions::default())?);
     }
     Ok(Json(json!({ "name": run.name(), "queued": queued })))
+}
+
+/// "auto": every phase up to the search (and its emit) for a one-box job; up to the block search (and the reshape, if
+/// the job has one) for a factory, whose stitch is started by hand.
+fn auto_phases(run: &RunDir) -> Result<Vec<Phase>> {
+    let phases = run.phases()?;
+    let last = if !run.blocks_run()? {
+        Phase::Emit
+    } else if phases.contains(&Phase::Reshape) {
+        Phase::Reshape
+    } else {
+        Phase::Blocks
+    };
+    let n = phases.iter().position(|p| *p == last).map_or(phases.len(), |i| i + 1);
+    Ok(phases[..n].to_vec())
+}
+
+/// Queues the "auto" phases ([auto_phases]) not yet run (done or stopped), running or queued: after "Create and plan",
+/// once the settings for the rest are right.
+async fn api_continue(State(app): State<App>, UrlPath(name): UrlPath<String>) -> ApiResult<Json<Value>> {
+    let run = run_of(&app, &name)?;
+    let r = run.clone();
+    let (auto, states) = tokio::task::spawn_blocking(move || -> Result<(Vec<Phase>, Vec<fo_run::PhaseState>)> {
+        Ok((auto_phases(&r)?, r.states()?))
+    })
+    .await
+    .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+    let mut q = app.queue.lock().unwrap();
+    let mut queued = vec![];
+    for p in auto {
+        let st = states.iter().find(|s| s.phase == p).map_or("", |s| s.state.as_str());
+        let in_queue =
+            q.items.iter().any(|i| i.run == name && i.phase == p && (i.state == "queued" || i.state == "running"));
+        if matches!(st, "done" | "stopped" | "running") || in_queue {
+            continue;
+        }
+        queued.push(q.add(&name, p, PhaseOptions::default())?);
+    }
+    Ok(Json(json!({ "queued": queued })))
 }
 
 async fn api_run(State(app): State<App>, UrlPath(name): UrlPath<String>) -> ApiResult<Json<Value>> {
@@ -369,6 +399,9 @@ async fn api_run(State(app): State<App>, UrlPath(name): UrlPath<String>) -> ApiR
 #[derive(Deserialize)]
 struct FileQ {
     path: String,
+    /// A file that may not be there (a phase's series, a verdict): null then, not an error.
+    #[serde(default)]
+    optional: bool,
 }
 
 async fn api_file(
@@ -381,7 +414,11 @@ async fn api_file(
         return Err(ApiError(StatusCode::BAD_REQUEST, "bad path".into()));
     }
     let p = run.root.join(&q.path);
-    let bytes = std::fs::read(&p).map_err(|_| not_found(format!("no file {}", q.path)))?;
+    let bytes = match std::fs::read(&p) {
+        Ok(b) => b,
+        Err(_) if q.optional => return Ok(Json(Value::Null).into_response()),
+        Err(_) => return Err(not_found(format!("no file {}", q.path))),
+    };
     let mime = match p.extension().and_then(|e| e.to_str()) {
         Some("json") => "application/json",
         Some("jsonl") => "application/x-ndjson",
@@ -481,6 +518,51 @@ async fn api_start(
     };
     let id = app.queue.lock().unwrap().add(&name, phase, opts)?;
     Ok(Json(json!({ "queued": id })))
+}
+
+/// Which of the job's settings (`?paths=a.b,c`, dotted) a phase that ran (or runs) has read, so they cannot change
+/// in this run any more: { "locks": { path: phase or null }, "effort": settings that never lock, "settled": the phases
+/// that ran }.
+async fn api_settings(
+    State(app): State<App>,
+    UrlPath(name): UrlPath<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
+    let run = run_of(&app, &name)?;
+    let paths: Vec<String> = q
+        .get("paths")
+        .map_or(vec![], |p| p.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect());
+    let v = tokio::task::spawn_blocking(move || -> Result<Value> {
+        let locks = run.locks(&paths)?;
+        let settled: Vec<&str> = run.settled()?.iter().map(|p| p.name()).collect();
+        Ok(json!({
+            "locks": locks.iter().map(|(k, p)| (k.clone(), json!(p.map(|p| p.name())))).collect::<serde_json::Map<_, _>>(),
+            "effort": fo_run::rundir::EFFORT,
+            "settled": settled,
+        }))
+    })
+    .await
+    .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+    Ok(Json(v))
+}
+
+#[derive(Deserialize)]
+struct EditJob {
+    job: String,
+}
+
+/// The run's job replaced, for the phases still to run: refused if a phase that ran read a setting it changes
+/// (RunDir::edit_job). { "changed": [dotted settings] }.
+async fn api_edit_job(
+    State(app): State<App>,
+    UrlPath(name): UrlPath<String>,
+    Json(b): Json<EditJob>,
+) -> ApiResult<Json<Value>> {
+    let run = run_of(&app, &name)?;
+    let changed = tokio::task::spawn_blocking(move || run.edit_job(&b.job))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+    Ok(Json(json!({ "changed": changed })))
 }
 
 #[derive(Deserialize)]

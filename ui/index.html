@@ -32,6 +32,9 @@
       <div class="run-head">
         <h2 id="runName">Pick a run</h2>
         <span id="runBest" class="muted"></span>
+        <span class="grow"></span>
+        <button id="continueBtn" hidden title="Queue the phases still to run, up to the block search (a factory of blocks) or the emit (one box)">Queue the rest</button>
+        <button id="settingsBtn" hidden title="The job's settings: those no phase that ran has read can still change, for the phases to come">Settings…</button>
       </div>
       <div id="phases" class="phases"></div>
       <div id="phaseOpts" class="phase-opts" hidden>
@@ -55,7 +58,17 @@
 
       <div class="cols">
         <div class="col-main">
-          <div class="panel">
+          <!-- A phase's details (click a phase), or the run's settings. -->
+          <div class="panel" id="detailPanel" hidden>
+            <div class="panel-head">
+              <strong id="detailTitle"></strong>
+              <span id="detailSub" class="muted"></span>
+              <span class="grow"></span>
+              <button id="detailClose" title="Close">×</button>
+            </div>
+            <div id="detail" class="detail"></div>
+          </div>
+          <div class="panel" id="layoutPanel">
             <div class="panel-head">
               <strong>Layout</strong>
               <select id="layoutPick"></select>
@@ -143,6 +156,7 @@
       <datalist id="dl-modules"></datalist><datalist id="dl-beacons"></datalist><datalist id="dl-poles"></datalist>
       <div class="row">
         <button id="createRun">Create the run</button>
+        <button id="createPlan" title="Create it and queue its plan only: look at the plan, change the settings of the phases to come, then queue the rest from the run">Create and plan</button>
         <button id="createStart" class="primary" title="Create it and queue its plan, then the search or the split and block search">Create and start</button>
         <span class="muted">Stitching a factory of blocks is started by hand, from the run's phases, once its blocks have layouts.</span>
       </div>
