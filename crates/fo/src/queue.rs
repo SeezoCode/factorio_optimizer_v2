@@ -69,9 +69,12 @@ fn hard_limit(run: &RunDir, phase: Phase, opts: &PhaseOptions) -> f64 {
         Phase::Split => 1800.0,
         Phase::Blocks => opts.limit_s.unwrap_or(budget * blocks.as_ref().map_or(0.7, |b| b.block_time_share)) + 300.0,
         // (Finishing a factory after compaction, poles and validation of 50,000 entities, takes minutes.)
-        Phase::Stitch => {
-            opts.limit_s.or(blocks.as_ref().and_then(|b| b.compact_s)).unwrap_or(f64::max(30.0, budget * 0.3)) + 1200.0
-        }
+        // (As long as the stitch compacts: what the block search left of its share counts, so reckoned again when
+        // the stitch starts.)
+        Phase::Stitch => match &config {
+            Some(c) => fo_run::phases::stitch::compact_time(run, c, opts).0 + 1200.0,
+            None => f64::max(30.0, budget * 0.3) + 1200.0,
+        },
         Phase::Reshape => opts.limit_s.unwrap_or(budget * blocks.as_ref().map_or(0.1, |b| b.repack_share)) + 300.0,
         // (The merged factory's full compaction comes after the merges.)
         Phase::Merge => opts.limit_s.unwrap_or(budget * blocks.as_ref().map_or(0.3, |b| b.merge_share)) + 1500.0,
@@ -340,6 +343,16 @@ impl Queue {
                 break;
             }
             let it = &mut self.items[idx];
+            // (Its time limit as of now: the stitch's depends on how the block search ended.)
+            let opts = PhaseOptions {
+                limit_s: it.limit_s,
+                until_stopped: it.until_stopped,
+                threads: Some(it.threads),
+                fresh: it.fresh,
+                level: it.level.clone(),
+                check_flags: it.check_flags.clone(),
+            };
+            it.hard_s = hard_limit(&RunDir { root: self.runs.join(&it.run) }, it.phase, &opts);
             match spawn(&self.runs, it) {
                 Ok(child) => {
                     it.state = "running".into();

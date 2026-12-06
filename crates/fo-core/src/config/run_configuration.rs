@@ -669,8 +669,8 @@ pub struct BlocksConfig {
     /// Floorplan: blocks may be turned in quarter turns (their ports turn with them).
     #[serde(default = "dv::yes")]
     pub rotate: bool,
-    /// Seconds spent compacting the stitched factory. Default: the time left for stitching by [block_time_share], at
-    /// least half a minute.
+    /// Seconds spent compacting the stitched factory. Default: the time left for stitching by [block_time_share] and
+    /// what the block search left unused of its share, at least half a minute (fo_run::phases::stitch::compact_time).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compact_s: Option<f64>,
     /// Each block is also searched at its aspect times each of these (e.g. [0.6, 1.7]), and the floorplan picks

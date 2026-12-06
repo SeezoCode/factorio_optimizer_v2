@@ -344,6 +344,11 @@ async fn api_run(State(app): State<App>, UrlPath(name): UrlPath<String>) -> ApiR
             );
         }
         s["blocks"] = json!(blocks);
+        // How long a stitch started now compacts by default, and why (the start dialog says so).
+        if let Some(c) = run.config().ok().filter(|c| c.blocks.is_some()) {
+            let (secs, why) = fo_run::phases::stitch::compact_time(&run, &c, &PhaseOptions::default());
+            s["stitch_time"] = json!({ "secs": secs, "why": why });
+        }
         // Every layout there is to show, with when it last changed.
         let mut layouts = vec![];
         let mut rels: Vec<String> =

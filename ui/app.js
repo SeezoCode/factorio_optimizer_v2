@@ -799,7 +799,7 @@ function openPhaseOpts(phase) {
   $("#optPhase").textContent = phase;
   const limited = LIMITED.has(phase);
   $("#optLimit").closest("label").hidden = !limited;
-  $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search" || phase === "merge");
+  $("#optUntil").closest("label").hidden = !(phase === "blocks" || phase === "search" || phase === "merge" || phase === "stitch");
   $("#optThreads").closest("label").hidden = !limited && phase !== "plan";
   const checked = phase === "sim" || phase === "check";
   $("#optFresh").closest("label").hidden = !limited && phase !== "check";
@@ -810,7 +810,9 @@ function openPhaseOpts(phase) {
   $("#optThreads").value = "";
   $("#optFresh").checked = false;
   const notes = {
-    stitch: "Stitches the blocks' layouts as they are now.",
+    stitch: "Stitches the blocks' layouts as they are now" + (S.detail && S.detail.stitch_time
+      ? `, then compacts for ${fmtS(S.detail.stitch_time.secs)} (${S.detail.stitch_time.why}); a limit sets another time.`
+      : "."),
     merge: "Continues from the merges kept before, unless started fresh or the stitch has a new best.",
     reshape: "Refines what it reshaped before, unless started fresh.",
     sim: "Runs the emitted test copy in the flow model at this level: the game check's verdict in minutes.",

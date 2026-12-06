@@ -8,11 +8,12 @@
 //! it floorplans afresh up to three times (Factory.kt). Each new start begins from the last valid factory's floorplan.
 //! Reshaped layouts (the reshape phase) are shapes the floorplan may pick, next to the block search's own.
 
-use super::{Ctx, Outcome};
+use super::{Ctx, Outcome, PhaseOptions};
 use crate::results::{write_result, ResultInput};
-use crate::rundir::{hash_file, Phase};
+use crate::rundir::{hash_file, Phase, RunDir};
 use anyhow::{bail, Context, Result};
 use fo_core::blocks::{assemble_factory, factory_manifest, unstitchable, AssembleContext, BlockPlan, Factory, FpState};
+use fo_core::config::RunConfiguration;
 use fo_core::search::TrialResult;
 use fo_core::util::fmt::fixed;
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,47 @@ use serde_json::json;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// How long the stitch compacts, and why: the phase's own limit, or until stopped (and while it finds smaller
+/// factories), or blocks.compact_s; by default the budget's share for stitching (1 - blocks.block_time_share) and what
+/// the block search left of its own share (it ended early: done, stopped, or its limit lowered from the page), so that
+/// the two together take search.time_budget_s; at least half a minute. While the block search runs, only the share.
+/// The queue's hard limit for the stitch is reckoned from this too.
+pub fn compact_time(run: &RunDir, config: &RunConfiguration, opts: &PhaseOptions) -> (f64, String) {
+    if opts.until_stopped {
+        return (1e7, "until stopped, or until it stops finding smaller factories".into());
+    }
+    if let Some(s) = opts.limit_s {
+        return (s, "its time limit".into());
+    }
+    let Some(cfg) = config.blocks.as_ref() else { return (30.0, "no blocks section".into()) };
+    if let Some(s) = cfg.compact_s {
+        return (s, "blocks.compact_s".into());
+    }
+    let budget = config.search.time_budget_s;
+    let share = budget * (1.0 - cfg.block_time_share);
+    let later = (if cfg.repack { cfg.repack_share } else { 0.0 }) + (if cfg.merge { cfg.merge_share } else { 0.0 });
+    let planned = budget * cfg.block_time_share * (1.0 - later);
+    let spent = if run.running(Phase::Blocks).is_some() {
+        None
+    } else {
+        run.manifest(Phase::Blocks).map(|m| (m.finished - m.started).max(0.0))
+    };
+    let unused = spent.map_or(0.0, |s| (planned - s).max(0.0));
+    let secs = f64::max(30.0, share + unused);
+    let why = if unused >= 1.0 {
+        format!(
+            "{} s of the {} s budget for stitching and the {} s the block search left of its {} s",
+            fixed(share, 0),
+            fixed(budget, 0),
+            fixed(unused, 0),
+            fixed(planned, 0)
+        )
+    } else {
+        format!("the {} s budget's share for stitching", fixed(budget, 0))
+    };
+    (secs, why)
+}
 
 /// The best factory so far: its size, and the floorplan it came from (where the next stitch starts).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -68,7 +110,9 @@ pub(super) fn load_variants(ctx: &Ctx, bps: &[BlockPlan]) -> Result<Vec<Vec<Arc<
 
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let (config, tuning, data, _) = ctx.setting()?;
-    let Some(cfg) = config.blocks.clone() else { bail!("the job has no blocks section") };
+    if config.blocks.is_none() {
+        bail!("the job has no blocks section")
+    }
     let (split, bps) = super::blocks::split_and_plans(ctx, &data, &config, &tuning)?;
     let variants = load_variants(ctx, &bps)?;
     let dir = ctx.run.dir(Phase::Stitch);
@@ -85,16 +129,12 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         .map(|b| b.state.clone())
         .filter(|s| s.plus.len() == bps.len())
         .or_else(|| split.geometry.state.clone());
-    let secs = ctx
-        .opts
-        .limit_s
-        .or(cfg.compact_s)
-        .unwrap_or_else(|| f64::max(30.0, config.search.time_budget_s * (1.0 - cfg.block_time_share)));
+    let (secs, why) = compact_time(&ctx.run, &config, &ctx.opts);
     let deadline = Instant::now() + Duration::from_secs_f64(secs);
     ctx.say(&format!(
-        "stitching {} blocks, compacting for {} s{}",
+        "stitching {} blocks, compacting {}{}",
         bps.len(),
-        fixed(secs, 0),
+        if ctx.opts.until_stopped { why } else { format!("for {} s ({why})", fixed(secs, 0)) },
         saved.as_ref().map_or(String::new(), |b| format!("; the best so far is {} x {}", b.w, b.h))
     ));
 
@@ -239,4 +279,52 @@ pub(super) fn write_factory(
         json!({ "what": what, "file": rel.to_string_lossy(), "w": f.layout.w, "h": f.layout.h, "valid": f.success() }),
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rundir::Manifest;
+
+    #[test]
+    fn the_stitch_gets_what_the_block_search_left_of_the_budget() {
+        let parent = std::env::temp_dir().join(format!("fo_stitch_time_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&parent);
+        let job = serde_json::json!({
+            "targets": [{ "name": "automation-science-pack", "amount": 1 }],
+            "search": { "time_budget_s": 1800 },
+            "blocks": { "max_machines": 20 },
+        });
+        let run = RunDir::create(&parent, "r", &job.to_string(), None).unwrap();
+        let config = run.config().unwrap();
+        let time = |o: &PhaseOptions| compact_time(&run, &config, o);
+        let none = PhaseOptions::default();
+        // No block search yet: its share only, a tenth of the budget.
+        assert!((time(&none).0 - 180.0).abs() < 1e-6);
+        // The block search ended after 592 of its 1620 s (its limit lowered from the page): the stitch gets the rest.
+        let m = |secs: f64| Manifest {
+            phase: Phase::Blocks,
+            state: "done".into(),
+            started: 1000.0,
+            finished: 1000.0 + secs,
+            inputs: Default::default(),
+            summary: String::new(),
+        };
+        run.write_manifest(&m(592.0)).unwrap();
+        let (secs, why) = time(&none);
+        assert!((secs - (1800.0 - 592.0)).abs() < 1e-6, "{secs}");
+        assert!(why.contains("1028 s the block search left"), "{why}");
+        // A block search that took its whole share, or longer: the share.
+        run.write_manifest(&m(2000.0)).unwrap();
+        assert!((time(&none).0 - 180.0).abs() < 1e-6);
+        // While the block search runs (this process claims it): the share, whatever an old manifest says.
+        run.write_manifest(&m(10.0)).unwrap();
+        run.claim(Phase::Blocks).unwrap();
+        assert!((time(&none).0 - 180.0).abs() < 1e-6);
+        run.release(Phase::Blocks);
+        // The phase's own limit, or until stopped, comes first.
+        assert_eq!(time(&PhaseOptions { limit_s: Some(42.0), ..Default::default() }).0, 42.0);
+        assert!(time(&PhaseOptions { until_stopped: true, ..Default::default() }).0 > 1e6);
+        let _ = std::fs::remove_dir_all(&parent);
+    }
 }

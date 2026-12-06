@@ -729,8 +729,10 @@ belts and pipes, in one blueprint:
    route at any size: around 30 machines a block (`max_machines` 30 to 32, `fluid_weight` 1.5) is what worked.
 5. Rows and columns that only straight belts, straight pipes or underground spans cross are removed
    (`compact`, on by default; the factory is validated again, and kept as stitched if that ever fails).
-   Compaction then continues for `compact_s` seconds (default: the stitching share of the budget; `--compact=<s>`
-   on the command line): wherever every longest chain of blocks across the factory can lose a padding line, it
+   Compaction then continues for `compact_s` seconds (`--compact=<s>` on the command line). By default it is the
+   stitching share of the budget plus whatever the block search left of its own share (ended early: done, stopped,
+   or its limit lowered from the page), so the two together take `search.time_budget_s`; the stitch's start dialog
+   shows how long and why, and a limit there, or "until stopped", overrides it. Wherever every longest chain of blocks across the factory can lose a padding line, it
    does, as long as the corridors still route; when that stalls, the blocks are floorplanned again from where they
    are with a fresh seed and a lighter price on belt length. Every smaller valid factory is saved on the way.
    With `shape_variants` (e.g. `[0.6, 1.7]`) each block is also searched at its aspect times those factors, as
@@ -1160,7 +1162,8 @@ values it used as `tuning.json` in its run folder. The ones that matter most:
 The full list with explanations is in `crates/fo-core/src/config/tuning.rs`; measurements in
 [docs/TUNING.md](docs/TUNING.md). The block options `link_belt_share` (a link between blocks above this share
 of a belt gets a second belt), `split_at_weight` (how much `split_at` items' traffic counts when grouping
-machines into blocks) and `block_time_share` (budget share for generating blocks; the rest is for stitching)
+machines into blocks) and `block_time_share` (budget share for generating blocks; the rest, and what the block search leaves unused, is
+for stitching)
 sit in the job's `blocks` section.
 
 ### What the terminal shows

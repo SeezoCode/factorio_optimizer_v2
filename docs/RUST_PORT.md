@@ -1236,3 +1236,12 @@ sandbox's mod-list also names the recycler, off).
   one argument (`main::split_flags` reads quotes, `queue::join_flags` writes them). Missed in the jobs cleanup
   (18:15): plan_parity still read the retired jobs from jobs/ and failed; it and the other parity tests that read a
   golden's job file now go through `common::job_file` (in place, else under tests/golden/jobs_retired/).
+- 2026-12-06 22:50 UTC: the stitch gets what the block search left of the budget. On the user's chemical run (budget
+  1800 s) the block search was cut short at 592 s from the page (limit −300 five times), and the stitch then
+  compacted for its fixed share, 180 s (`budget × (1 − block_time_share)`): routing three floorplans took 149 s of it,
+  so compaction had half a minute and was still squeezing lines out when the time was up. Now
+  `phases::stitch::compact_time` gives it the share plus what the block search left of its own (from the blocks
+  manifest; none while the block search runs), so the two take the budget together (here 1208 s); the phase's limit,
+  "until stopped" (new for the stitch) and `blocks.compact_s` still come first. The queue's hard limit for the stitch
+  is reckoned the same way, again when the item starts (before: `budget × 0.3 + 1200`, which could have killed a
+  stitch given more). The run's detail (`stitch_time`) and the stitch's start dialog say how long and why.
