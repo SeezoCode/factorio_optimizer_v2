@@ -285,8 +285,12 @@ The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it ca
   With Factorio installed the game's own icons are used (`FACTORIO_DATA` points elsewhere).
 - **Verdicts**: the flow model's and the game's, each port's packs against its plan, packs by hour, the recipes
   short; each help level's blueprints to copy.
-- **New run**: the repository's job files (`jobs/`, `docs/examples/`, `docs/community_benchmark/jobs/`), edited and
-  checked in place; create the run, or create and start it.
+- **New run**: the repository's job files (`jobs/`, `docs/examples/`, `docs/community_benchmark/jobs/`), or a new job
+  ("New job"), edited and checked in place; create the run, or create and start it. A form next to the JSON sets the
+  main settings (game data, machines, targets, inputs and outputs with their edges, belts and inserters, search time
+  and threads, a factory of blocks, the sushi loop, power, fluids, beacons and modules), with the names of the job's
+  game data to pick from. The two follow each other: a form change rewrites the JSON (settings the form has no field
+  for stay; an emptied field goes, so its default applies), a JSON change fills the form.
 - **Queue**: what runs and waits, with its core budget and time limits (a phase over its limit is stopped, then
   killed).
 - **Results**: every layout's verdicts by help level, grouped by what the layouts make (`fo results` prints the same
@@ -512,7 +516,33 @@ Unknown keys are an error. Everything except `targets` has a default.
   top of `route.splitter_cost`. On chemical science at 37 x 37 it routed 2 of 6 seeds against 0 of 6 without it, at
   38 x 38 6 of 6 against 3 of 6.
 - `recycling`, `mixed_outputs` and `heat`: see [Space Age](#space-age).
+- `sushi`: low-rate items on one belt loop, see [Sushi loop](#sushi-loop-low-rate-items-on-one-belt).
 - The old CP-SAT fields (`forbidden_places`, source `force`) are still accepted so old job files load, but do nothing.
+
+### Sushi loop: low-rate items on one belt
+
+```json
+"sushi": { "max_rate": 0.01 }
+```
+
+Items the block both makes and uses up, each made at fewer than `max_rate` per second, share one belt that runs in
+a loop instead of getting a belt each (Py logistic science: 58 of its 121 item belts carry under 0.01/s). The loop
+passes every machine that makes one of them (each puts its item on with one inserter), then every machine that uses
+some (each takes its own with one inserter, filtered to them), and runs back into its own start. Each maker's
+inserter works only while the whole loop holds fewer than a few of its item. One belt of the loop reads all of it
+("read entire belt") on a green wire to the makers' inserters, and each has the condition item < N: what its users
+take in two laps, at least 2. So nothing is lost into a chest, nothing piles up at an end, and no item can fill the
+loop and shut the others out. A user's inserter waits for its own items among the others, so it is picked for three
+times its rate.
+
+Not on it: targets, fluids, what comes in or leaves (a by-product's surplus too), mixed outputs, ring carriers,
+catalysts, and what spoils or is recycled. A machine puts at most one item on it, since its inserter has one gate (the
+rarest item wins). The validator checks that the loop is closed, that every maker is gated by a belt of the loop, and
+that every user picks up downstream of every maker of its items. There is one loop per box or block. In a factory of
+blocks the split sees every item on its own, then each block puts on its loop the items that only its machines make
+and use; items that cross blocks keep their own belts (the plan and split phases say which went where). On
+`tests/jobs/t3.json` with `max_rate` 0.6 (circuits, inserters and transport belts on the loop) the flow model makes
+both sciences at 100%. Not yet checked in game.
 
 ### Big jobs: a factory of blocks
 
@@ -1154,8 +1184,9 @@ and practically useless:
   factory. On a dead-end lane it is not safe: once the lane backs up, gaps open at the feed at the rate the
   machines consume, and the merge's priority decides which item fills them, not the recipe, so the mix drifts until
   every machine waits for an item stuck behind the others. Done safely it is a loop with one inserter per item
-  allowed to add only while the loop holds fewer than N of it (belts read their contents into a circuit); that needs
-  loops in the validator and an in-game check first.
+  allowed to add only while the loop holds fewer than N of it: the [sushi loop](#sushi-loop-low-rate-items-on-one-belt)
+  does that for low-rate items. For a column's main ingredients the loop would carry full rates past inserters that
+  wait for their item among the others; not tried.
 - **Searching identical blocks once.** In the six-science split no two blocks are alike: the four copper columns
   have 32 furnaces each but different ore rates, port sides and outputs. It would take a split that makes blocks
   alike on purpose.
@@ -1168,7 +1199,8 @@ and practically useless:
 Some 2.0 facts are marked `VERIFY` in `crates/fo-core/src/data/game_constants.rs` (inserter rates, underground
 pairing details, fluid input side, wire format, Space Age fluid connections, inserter filters, beacon profile and
 module requests, which tile and lane a recycler drops on, whether poles freeze on Aquilo, blacklist filters).
-[docs/VERIFY.md](docs/VERIFY.md) has a blueprint for each.
+[docs/VERIFY.md](docs/VERIFY.md) has a blueprint for each. The sushi loop (a belt reading the whole loop, gates on
+its makers) has run in the flow model only.
 
 ### Checking a layout in the real game
 

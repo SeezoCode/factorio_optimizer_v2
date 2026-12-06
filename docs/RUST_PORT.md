@@ -158,7 +158,7 @@ make.sh's line needed them in the checkout it ran in, or their folder as a third
 | config | config/ | exact: 104 job files + 32 edge cases, tuning, overrides (tests/config_parity.rs) |
 | emit: codec, blueprints | emit/Encode.kt, Blueprint.kt | exact: 15 blueprints up to 58k entities, every feature (tests/blueprint_parity.rs) |
 | emit: verify kit | emit/VerifyKit.kt | exact: 28 cases + t1-hand, as data (resources/verify_kit.json) |
-| plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon (both solvers at their 600 s limit on the large ones, so time-limited incumbents): identical on py_science_1 and the automation pack; fewer machines everywhere else (chem_margin 424 vs 487, chem_margin3 425 vs 489, chem_margin5 432 vs 505, py_red_factory 101 vs 197, py_red_auto 24 vs 26) at a program cost 1.9 % above Kotlin's on chem_margin, equal on chem_margin3, and 5 %, 43 % and 7 % below on the others |
+| plan | plan/ | identical on 49 base/Space Age/Krastorio plans incl. quality, recycling, margin, beacons, burners, silos (tests/plan_parity.rs); Pyanodon (both solvers at their 600 s limit on the large ones, so time-limited incumbents): identical on py_science_1 and the automation pack; fewer machines everywhere else (chem_margin 424 vs 487, chem_margin3 425 vs 489, chem_margin5 432 vs 505, py_red_factory 101 vs 197, py_red_auto 24 vs 26) at a program cost 1.9 % above Kotlin's on chem_margin, equal on chem_margin3, and 5 %, 43 % and 7 % below on the others; the Py sciences replanned with SCIP for the fixed-charge program (2026-12-06, the container, 5000 nodes): military 12, automation 13, Py 1 29, logistic 137, Py 2 221, chemical 339, Py 3 517, production 767, Py 4 979 machines (the Kotlin plans the campaign laid out: 13, 13, 50, 386, 411, 487, 569, 838, 989); production took 73 min, Py 4 46 min, Py 3 74 min |
 | validate | validate/ | exact: 62 layouts (54 search trials of 32 base/Space Age/Krastorio jobs, 6 Pyanodon factories up to 58k entities, 2 hand-made edge-case blueprints) and 2404 seeded breakages of them; every error type, same errors in the same order, word for word, except 10 breakages (blessed): the split-output errors of one machine in another order, or a short max flow leaving another consumer short by the same amount; 4-5x faster (tests/validate_parity.rs) |
 | route | route/ | exact: the path finder and pipe router on every routing run of the trials (124 runs: feedback rounds, spread retries, near misses with the longer endgame; 2 beacon trials with their spots), same entities, log, congestion history (f32, as a map), conflicts, direct insertion, chain statistics (tests/route_parity.rs); 2-3x faster. Since 2026-12-06 65 of the 126 runs take other equally good choices or endgame draws and are blessed; each still succeeds or fails as Kotlin's did |
 | route: ports, ends, control, drains | route/RingPorts.kt, PortEnds.kt, SurplusControl.kt, LoopGates.kt, OverflowLast.kt, Spoilage.kt (placeDrains) | exact: ring ports, port ends, cracking control, loop gates and drains of the 64 trial attempts that reach them, and 5001 more calls of every public function (other belts and boxes, walled ports, exit rooms, fluid voids, overflow exits, provider bars and levels, drains with other chests, inserters and blocked tiles; finished layouts; 7 Pyanodon blocks from solves/*/resume; the Kotlin tests' cases) (tests/route_helpers_parity.rs; tile sets, exit rooms and the circuit wires add_loop_gates adds compared as sets) |
@@ -1083,3 +1083,37 @@ sandbox's mod-list also names the recycler, off).
   `cargo clippy --workspace --all-targets` gives the warnings it gave before; `cargo test --workspace`: 274 passed
   (the emulation's 5 tests gone, one for `shuffle` added), 3 ignored, and config_parity, blueprint_parity and
   split_parity failed as before without the local solves/.
+- 2026-12-06 13:40 UTC: the sushi loop (config `sushi.max_rate`, readme "Sushi loop"). Items the machines make and
+  use up, made at under `max_rate` per second, share one belt that runs in a loop (makers first, then users, back
+  into its first belt, from behind or a side) instead of a belt each. The planner picks them (`sushi_items`: not
+  targets, fluids, supplied, output, mixed, ring carriers, catalysts, spoiling or recycled items; one per maker, the
+  rarest first) and plans them like any item; `plan::sushi` folds them into the loop net ("sushi-1", one maker and
+  one user terminal per machine): for one box the whole plan (the plan phase, `fo diag`, `fo sweep`, `fo fuzz`,
+  calibration), in a factory of blocks each block plan the items only its machines make and use
+  (`with_sushi_loops` after the split; the factory plan lists them and keeps an empty loop net so the stitch numbers
+  loop belts by it and the finish gates them). The router closes the chain (`PathFinder::closing`, goals behind or
+  beside the loop's first belt, no stubs or branches, no sink), picks users' inserters for three times their rate
+  (they wait for their own items among others: 66% green science with basic inserters before). `route::sushi_gates`
+  wires one belt of each loop ("read entire belt") on green wire to every maker's inserter with the condition
+  item < max(2, ceil(2 rate lap)); the trial, the finish and the resume add them after the loop gates. The validator
+  gives DEADLOCK for a loop that ends or a maker without its gate, STARVED for a user upstream of a maker. A first
+  design, a straight belt ending in a chest gated on the belt backing up, jammed in the flow model: the makers run
+  flat out while the end chest fills, or the belt stops. Found on the way: the flow model loader read `read_mode`
+  and `hand_mode` with `as_u64`, which is None for the 2.0 the model writes, so "entire belt" readers pulsed and
+  catalyst loop gates (and these) were not gated in sims; `load::whole` takes 2 and 2.0. `tests/jobs/t3.json` with
+  `max_rate` 0.6: circuits, inserters and transport belts on the loop, 17 x 17 (score 340.3, 60 trials, 90 s), the
+  flow model L0 PASS at 100% / 100%. Tests: tests/sushi.rs (the t3 loop routed, closed, gated and valid; DEADLOCK
+  without a gate and cut open; on the stitch goldens' t3 with blocks of 5, each block folds exactly its own items).
+- 2026-12-06 15:00 UTC: block search on easy blocks. A factory of the base game (ten-science job, 123 machines, ten
+  blocks of 3 to 20 machines, run from the UI) ended its block search after 36 s of a 15,340 s budget and left no
+  block files: every block's turn "failed". A shape variant's search ended its first turn (blocks of the base game
+  route in under a second) before its block's own search had a layout, and the turn reported a better layout of the
+  block with an empty list of its layouts (`Engine::best` knew only the block's own search and templates). The blocks
+  phase took the list's first element while holding its save lock: the panic poisoned the lock, and every later turn
+  of every block panicked on it, so every search counted as done. Pyanodon blocks take minutes to route, so the own
+  search always came first. Now a block's best falls back to its shape variants' layouts while it has none of its own,
+  the engine reports what each block has at the start (templates, saved layouts) so their files are written before any
+  turn ends, the phase skips an empty list and takes a poisoned lock as it is, and a failed turn's line says why. The
+  same job with a 180 s limit here: no failures, the search runs its limit (212 s with the turns under way) and keeps
+  finding smaller shapes, every block file written. Also: the UI's New run tab has a form for the job's main settings
+  next to the JSON (readme "The browser UI"), with the names of the job's game data from `/api/game`.
