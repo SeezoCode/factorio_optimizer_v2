@@ -2,7 +2,9 @@
 
 Milestones in build order, with where each acceptance test lives. "In game" items need a person with the game;
 see [VERIFY.md](VERIFY.md). The v2 milestones (D0–D7, [PLAN_V2.md](PLAN_V2.md)) come first; the v1 record (M0–M7)
-follows.
+follows. The tests named here (`PlanTest`, `PlacerTest`, ...) are the Kotlin version's, removed with it on
+2026-12-06 (they are in the history up to commit a1f46bc); the Rust port's tests in `crates/*/tests` cover the same
+ground against the Kotlin version's outputs (`tests/golden`, see [RUST_PORT.md](RUST_PORT.md#parity)).
 
 ## D0 Facts — done in code, in-game check open
 
@@ -193,7 +195,7 @@ Night of 2026-10-24 (see [NIGHT_LOG.md](NIGHT_LOG.md)):
   `emit`, `viz`, `legacy.cpsat`). Machine counts use crafting speed; recipes are found by product through
   `RecipeIndex`, with `recipe_overrides`. Stage 1 writes `plan.json`.
 - `PlanTest`: T2 gives 1 circuit and 2 cable machines, one cable net, iron and copper sources; T3 nets and flows
-  match `src/test/resources/jobs/t3_expected.json`; strict config parsing.
+  match `tests/jobs/t3_expected.json`; strict config parsing.
 - `LegacyCpSatTest`: `--engine=cpsat` still solves.
 - Deviation: `pressing` is in the default categories, because `transport-belt` is a pressing recipe in the 2.0
   data and would otherwise become a raw input.
@@ -237,18 +239,18 @@ Night of 2026-10-24 (see [NIGHT_LOG.md](NIGHT_LOG.md)):
 - `SearchTest`: box area never grows across improvements; the written blueprint decodes and re-validates;
   `flush` rewrites the best result. Checked by hand: SIGTERM to a running search rewrites the best result and
   logs `stopped: interrupted` (Ctrl-C does the same in a terminal).
-- Calibration (`--calibrate`) refitted q(k) and the area factor from 17,013 routed chains over T1–T4;
-  results are in `src/main/resources/tuning.json` (area factor 2.375, q(k) = 1.0 up to k = 4).
+- Calibration (`--calibrate`, now `fo calibrate`) refitted q(k) and the area factor from 17,013 routed chains
+  over T1–T4; results are in `data/tuning.json` (area factor 2.375, q(k) = 1.0 up to k = 4).
 
 ## M7 Benchmark — partly done
 
 - T3 and T4: see the table in [TUNING.md](TUNING.md#benchmarks).
-- Six-science (`src/main/resources/config.json`, 161 machines): no valid layout within the budget. Routing
+- Six-science (`data/config.json`, 161 machines): no valid layout within the budget. Routing
   diverges at 118 x 118 (belt length doubles as history grows) and plateaus at 60–90 conflicts at 160 x 160,
   mostly belts forced through the same corridors beside machine access slots. It needs placement with
   deliberate belt corridors, more direct insertion, or v2 lane sharing / weaving.
 - Comparison with community layouts: [COMMUNITY_BENCHMARK.md](COMMUNITY_BENCHMARK.md) measures 15 factorio.school
-  designs against the solver on the same jobs (tools in `tools/blueprints/`).
+  designs against the solver on the same jobs (tools: `fo bp`).
 
 ## Beyond the plan
 

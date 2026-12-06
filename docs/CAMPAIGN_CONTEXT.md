@@ -5,6 +5,18 @@ session. It is written so that work can resume from it alone (after a context re
 current; the log of what was tried is [CAMPAIGN_LOG.md](CAMPAIGN_LOG.md), the results table is in the
 [readme](../readme.md#py-science-campaign) and the detail per science in [PY_SCIENCE_PROGRESS.md](PY_SCIENCE_PROGRESS.md).
 
+**Since 2026-12-06 the optimizer is the Rust workspace alone**: the Kotlin program and the Python tools were removed
+(they are in the history up to commit a1f46bc). The Environment, Tools and help-level sections below give today's
+commands; the dated notes under "Current state" keep the commands as they were run then. Old to new: the /opt/fo
+snapshots of `./gradlew installDist` → `cargo build --release -j 2`; solve.sh, solve_queue.sh → `fo run <job>` (or
+the `fo serve` queue); resume.sh → `fo phase <run> blocks`; verify.py → `fo-check`; go.sh → `fo-check <copy>
+<flags>` or `fo phase <run> check`; launch.py's levels → `--level L`; tag.py → `fo-check tag`; live.py and
+probes/lua.py → `fo-check live`, `fo-check probe`; probes/sum.py, chainlive.py, sa.py → `fo-check sum`, `fo-check
+peek --chain`, `fo-check samples`; samp.sh, samp_bash.sh → `fo-check probe ... --every S --append FILE`; stop.sh →
+`fo-check stop`; the tools/flow-sim scripts → `flow-sim compare|replay|sweep|...`; progress.py → `fo results`;
+builds_page.py (the builds page below) → the Results tab of `fo serve`. The mods moved from tools/ to mods/
+(factorio-optimizer-verify, factory-flow, flow-combinator, factorio-optimizer-exporter, flow-sim-probe).
+
 ## The task (from the user, 2026-11-26)
 
 - Make **every Py science work**: the 11 jobs in `jobs/py_sciences/` (automation, py-1, logistic, py-2, military,
@@ -63,35 +75,38 @@ sunday 20:00 to next sunday 6.12 20:00"
 
 Set up as in [CLOUD_SETUP.md](CLOUD_SETUP.md); the container is lost when the session ends, so redo it there.
 
-- Java 25: `/opt/jdk/jdk-25*` (the container's own JAVA_HOME is Java 21: always set JAVA_HOME explicitly).
-- Build: `JAVA_HOME=/opt/jdk/jdk-25.0.5.1+2 ./gradlew -q jar -Porg.gradle.java.installations.paths=$JAVA_HOME`, then
-  snapshot: `V=/opt/fo/$(date +%m%d-%H%M); cp -r build/install/factorio_optimizer_v2 $V; cp build/libs/*.jar $V/lib/;
-  ln -sfn $V /opt/fo/current`. **Never run installDist while a solve runs** (it overwrites the jars under the JVM);
-  solve.sh and resume.sh run `/opt/fo/current`. (The m2 queue's `solve_queue.sh` still runs build/install.)
+- Build: `cargo build --release -j 2` (HiGHS and LuaJIT need cmake, g++ and libclang-dev) gives
+  `target/release/{fo,fo-check,flow-sim,plan-sim}`. Keep `-j 2` while game checks run: the cores are shared.
 - Factorio 2.1.24 headless `/opt/factorio`, mods `/opt/factorio-user/mods` (23 Py mods; graphics mods without
   images from branch `mods-upload`), `/usr/share/factorio -> /opt/factorio/data`.
-- `FACTORIO=/opt/factorio/bin/x64/factorio FACTORIO_USER_DIR=/opt/factorio-user` for verify.py (go.sh sets them).
+- `FACTORIO=/opt/factorio/bin/x64/factorio FACTORIO_USER_DIR=/opt/factorio-user` for `fo-check` and
+  `fo export-data` (these are also their defaults on Linux).
 - The shell profile cannot be edited (blocked); set variables per command.
-- `FO_NO_IMAGES=1`: the optimizer writes no PNGs (new switch in `viz/Render.kt`). Draw one later with
-  `--render=<dir>` (without the variable).
+- No pictures are written (the browser UI, `fo serve`, draws every layout).
 
-## Tools of the campaign (`tools/py-campaign/`)
+## Tools of the campaign (`fo`, `fo-check`, `flow-sim`)
 
-- `solve_queue.sh <suffix> <margin> <threads> <science...>`: solves `jobs/py_sciences/<science>.json` into
-  `solves/<science>_<suffix>` one after another (job written to `solves/jobs/<science>_<suffix>.json`).
-- `resume.sh <layout>`: continue a failed factory solve with the current snapshot (keeps finished blocks); logs to
-  `solves/queue_resume.log`. Delete a failed run's old `end` line from its queue log first, or launch.py may take a
-  preview for the finished layout.
-- `go.sh <run> <layout> <verify flags>`: copies a layout into `solves/<run>` and starts verify.py in the background
-  (`verify.out`, `cmd.txt`).
-- `launch.py add <run> <layout> <level> [flags]`, `launch.py sched --max N` (scheduler loop, keeps N games
-  running, queue in `solves/campaign_queue.json`, log `solves/sched.log`), `launch.py status`.
-- `watch.sh`: the Monitor script (re-arm it every 30 min: Monitor command `tools/py-campaign/watch.sh`).
-- Probes in `tools/factorio-verify/probes` (README there): `sum.py <run>` packs by hour for a live or finished run.
+- Solve: `fo run jobs/py_sciences/<science>.json --name <science>_<suffix>` makes `runs/<science>_<suffix>/` and runs
+  plan, split and the block search (`--limit S`, `--until-stopped`); a factory of blocks is stitched on command
+  (`fo phase runs/<run> stitch`, then `fo phase runs/<run> emit`). More block time: `fo phase runs/<run> blocks` (it
+  goes on from the saved layouts). Steering: `fo cmd runs/<run> blocks "limit +600"` (or the page).
+- Queue: `fo serve --cores 4` keeps the cores busy with queued phases, each with a time limit; the queue is in
+  `runs/queue.json`.
+- A game check at a level: `fo phase runs/<run> check --level L1c [--check-flags "..."]` (into `check/`, with the
+  verdict), or `fo-check <folder> --level L1c <flags>` on any run or old check folder. A stopped check saves a
+  checkpoint and goes on from it when started again (`--resume`; the check phase unless `--fresh`).
+- The flow model first: `fo phase runs/<run> sim --level L1c` (minutes; `sim/verdict.json`), `flow-sim` for more
+  (`compare`, `replay`, `sweep`, `verdicts`, `series`; README "The flow simulator").
+- Watching: the page's Live panel, `fo log runs/<run> --follow`, `fo-check running`, `fo-check sum <check>` (packs by
+  hour of a live or finished check).
+- Probes in `mods/factorio-optimizer-verify/probes` (README there): `fo-check probe <check> <probe.lua>`; queries in
+  `mods/factorio-optimizer-verify/live`: `fo-check live <check> <query.lua> [--mod flow-combinator]`.
+- The results table: `fo results --legacy solves --write readme.md` (between the campaign markers; `--legacy` adds
+  this campaign's old check folders in solves/).
 
 ## Help levels (most help first)
 
-| Level | Name | Flags (see launch.py) | Warm-up / measured |
+| Level | Name | Flags (`Level` in crates/fo-check/src/options.rs) | Warm-up / measured |
 |---|---|---|---|
 | L5 | fed | `--prime-full --feed-short full --void-full` | 1 h / 3 h |
 | L4 | ideal | `--prime-full --flow --virtual-bots --vb-fluids --meter 1.02 --meter-start --void-full` | 2 h / 6 h |
@@ -100,14 +115,14 @@ Set up as in [CLOUD_SETUP.md](CLOUD_SETUP.md); the container is lost when the se
 | L1s | built + starters | L1 + `--seed-through` (starters all along) | 2 h / 10 h |
 | L3 | rules | fair set + the rule set (script) | 2 h / 22 h (big factories 10 h) |
 | L2 | mod | fair set + `--flow-mod` + the rule set less `--flow` | 2 h / 22 h (big factories 10 h) |
-| L1c | circuit | fair set + `--circuit`: a flow combinator (tools/flow-combinator) beside each machine runs the flow program on its wires (the machine's own red network; the bus over the poles); real parts, a programmable combinator | 2 h / 10 h |
+| L1c | circuit | fair set + `--circuit`: a flow combinator (mods/flow-combinator) beside each machine runs the flow program on its wires (the machine's own red network; the bus over the poles); real parts, a programmable combinator | 2 h / 10 h |
 | L1 | built | fair set + `--pull-built --self-exit-built --reserve-built --reserve-self` (real parts only; before 04:35 on 11-27 it had `--flow --no-pull --pull-built`: those runs are level L1f) | 2 h / 22 h (big factories 10 h) |
 | L0 | plain | `--prime-all` only | 2 h / 22 h |
 
-Ranking for "fairest pass" (launch.py, builds_page.py): L5, L4, L3s, L2s, L1s, L3, L2, L1c, L1, L0 (a level with starters
-all along counts as more help than any level without). Extras a run adds (`--loop-deep 7`, `--carrier-kit run`,
-`--rate-cap 1.5`, ...) are listed per run in solves/<run>/cmd.txt; check fixes (place chests, ground pickup, relief
-limits, heated fluids, the kit's bootstrap) apply to every run started after them.
+Ranking for "fairest pass" (`fo results`; launch.py and builds_page.py then): L5, L4, L3s, L2s, L1s, L3, L2, L1c, L1,
+L0 (a level with starters all along counts as more help than any level without). Extras a run adds (`--loop-deep 7`,
+`--carrier-kit run`, `--rate-cap 1.5`, ...) are listed per run in solves/<run>/cmd.txt; check fixes (place chests,
+ground pickup, relief limits, heated fluids, the kit's bootstrap) apply to every run started after them.
 
 Fair set: `--prime-all --carrier-kit --seed-stop 7200 --real-voids --relief --relief-exits --exit-catalyst` (a warm start, empty
 carriers and loop starters in the first two hours only, Py's own voids for fluids, overflow exits built from real
@@ -117,7 +132,7 @@ parts). Rule set (from the night logs of 2026-11-17 to 11-25): `--flow --quota-w
 --share-wait-on --seed-own-wait --relief-own-jam --splitter-priority`. The exact command lines of the desktop runs
 were lost with the desktop's scratchpad; this is reconstructed from the logs.
 
-"Works" at a level: verify.py's verdict passes (every machine crafted, the pack at its planned rate within 5% at the
+"Works" at a level: the check's verdict passes (every machine crafted, the pack at its planned rate within 5% at the
 port over the measured window) over the level's full measured window.
 
 ## State before the campaign (from the night logs, desktop, 10 cores)
@@ -177,8 +192,9 @@ As of 2026-12-05 02:50 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   parked: its barrels drift between the barrel loops (the water-barrel loop over plan, the tall-oil loop starved);
   closing every belt end in the model gives 40.6% only. py2's L1c fix (12-04): the fish loop's stock queued past its
   own breeders (layout), then outside users over plan (loop_keep 4 lets the loop grow to carry them).
-- **Checkpoints**: verify.py saves the running game every 20 real minutes to <out>/checkpoint; after a container
-  restart run `scratchpad/start_<solve>.sh resume` (it passes --resume and appends to verify.out). Keep functions out
+- **Checkpoints**: the check saves the running game every 20 real minutes to <out>/checkpoint; after a container
+  restart start it again with `--resume` (`fo phase <run> check` does unless `--fresh`; then: the scratchpad's
+  `start_<solve>.sh resume`, which passed --resume and appended to verify.out). Keep functions out
   of the verify mod's storage (a save cannot hold them; the server dies).
   New since 20:00: share_hands (a maker's direct handover in its output shares), fix_crafts_mean.py (tag.py tags the
   max crafts of a recipe's machines: chem's fish breeders 175% of plan; to be changed to the mean).
@@ -186,8 +202,8 @@ As of 2026-12-05 02:50 UTC (the campaign ends 2026-12-06 19:00 UTC; the cloud co
   `ahead` (a working machine asks while it holds under N crafts' worth) is not more-is-better: chem 2: 76.6, 3: 92.6,
   4: 51.3%. A java planner here ignores nice (it took a whole core from the checks at nice 19): pause one with
   kill -STOP while four checks run.
-- **Live game queries**: `tools/factorio-verify/live.py SOLVE QUERY.lua [--mod flow-combinator] [--set K=V]` finds a
-  running check's server and runs Lua over RCON; queries in tools/factorio-verify/live/ (why.lua: every cell's
+- **Live game queries**: `fo-check live SOLVE QUERY.lua [--mod flow-combinator] [--set K=V]` (then live.py) finds a
+  running check's server and runs Lua over RCON; queries in mods/factorio-optimizer-verify/live/ (why.lua: every cell's
   decision, run with --mod flow-combinator; walk.lua: a machine chain behind items, --set 'ITEMS="a,b"'; trace.lua:
   a belt from a position; cell.lua: two cells' bus channels; probs.lua: every recipe chance to script-output).
   Factorio 2.0 API notes: defines.inventory.crafter_input/crafter_output; get_fluid_contents() (not fluidbox);

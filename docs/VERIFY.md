@@ -1,14 +1,14 @@
 # In-game verification kit
 
 The generator relies on a handful of Factorio 2.0 facts that were taken from the Lua API docs or from memory
-and are marked `VERIFY` in `src/main/kotlin/data/GameConstants.kt`. Each blueprint in `docs/verify/` tests one
+and are marked `VERIFY` in `crates/fo-core/src/data/game_constants.rs`. Each blueprint in `docs/verify/` tests one
 of them. Import them in an editor or sandbox save (`/editor`), add power (an electric-energy-interface next
-to the medium pole), and record the result below. Fix `GameConstants.kt` if a check fails.
+to the medium pole), and record the result below. Fix `game_constants.rs` if a check fails.
 
 Regenerate the strings with:
 
 ```sh
-./gradlew run --args="--verify-kit=docs/verify"
+fo verify-kit docs/verify
 ```
 
 | File | Fact | What to look for | Result |

@@ -1,7 +1,7 @@
 # Tuning notes
 
-Defaults live in `src/main/kotlin/config/Tuning.kt`; `src/main/resources/tuning.json`, when present, overrides
-them (it is written by `--calibrate`). Numbers below are trial success rates: one trial = anneal, route with up
+Defaults live in `crates/fo-core/src/config/tuning.rs`; `data/tuning.json` (built into the program) overrides
+them (it is written by `fo calibrate`). Numbers below are trial success rates: one trial = anneal, route with up
 to three feedback rounds, power, validate, at a fixed square box, 6–8 seeds.
 
 ## Placer weights
@@ -97,9 +97,9 @@ Weight 1 is the default (`access_demand`; `access_belt_tiles` 3 belt tiles per t
 
 ## Night sweeps (2026-10-24)
 
-`SweepTest` (`SWEEP=<spec>`; parallel single trials at fixed sizes, 8–12 seeds per cell) on chemical science
-0.5/s at 36–38, the 54-machine job (plates as inputs) at 50–52 and the 110-machine job from ore at 64–70, sizes
-at the edge of what routes. Full tables in [NIGHT_LOG.md](NIGHT_LOG.md).
+`SweepTest` (`SWEEP=<spec>`, now `fo sweep <spec>`; parallel single trials at fixed sizes, 8–12 seeds per cell)
+on chemical science 0.5/s at 36–38, the 54-machine job (plates as inputs) at 50–52 and the 110-machine job
+from ore at 64–70, sizes at the edge of what routes. Full tables in [NIGHT_LOG.md](NIGHT_LOG.md).
 
 - **Router present-cost growth** was the one strong lever: successes out of 60 for `p_mult` 1.5 / 1.3 / 1.2 /
   1.1 were 7 / 9 / 13 / 19. Defaults are now `p_mult` 1.1, `max_iterations` 120, `stagnation_stop` 40
@@ -152,9 +152,9 @@ rounds; "closest" = conflicts + 10 x unrouted chains of the trial's closest rout
 
 ## Calibration
 
-`--calibrate` over T1–T4 (60 s each) collected 17,013 routed chains: the median of belt tiles / HPWL is 1.0 up
-to 4 terminals and 1.26 at 5, so q(k) was flattened for small k. The smallest box over machine area was 2.78
-(T1), 3.0 (T2), 2.5 (T3) and 4.9 (T4); the area factor for s_lo is now 0.95 x 2.5 = 2.375 instead of 1.8.
+`--calibrate` (now `fo calibrate`) over T1–T4 (60 s each) collected 17,013 routed chains: the median of belt tiles
+/ HPWL is 1.0 up to 4 terminals and 1.26 at 5, so q(k) was flattened for small k. The smallest box over machine
+area was 2.78 (T1), 3.0 (T2), 2.5 (T3) and 4.9 (T4); the area factor for s_lo is now 0.95 x 2.5 = 2.375 instead of 1.8.
 
 ## Benchmarks
 

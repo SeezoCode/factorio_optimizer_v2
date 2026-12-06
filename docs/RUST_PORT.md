@@ -41,7 +41,8 @@ The user's fixes on the way:
 - **The flow model's input built from the optimizer's own layout** (no game needed); the game export stays as a
   calibration test (the same blueprint both ways must give the same model).
 - **Game check launcher in Rust** (headless server over RCON), results in the same run folder and UI. The in-game
-  mods stay Lua (tools/factorio-verify/control.lua, tools/factorio-exporter, tools/flow-combinator, tools/factory-flow).
+  mods stay Lua (mods/: factorio-optimizer-verify, the check's; factorio-optimizer-exporter, flow-combinator,
+  factory-flow, flow-sim-probe; under tools/ until 2026-12-06).
 
 ## Workspace
 
@@ -58,9 +59,24 @@ crates/fo-check         the in-game check's launcher (verify.py), help levels (l
                         tagging (tag.py), the game data export (export.py): a library and the `fo-check` binary
 crates/fo-blueprints    community blueprints (tools/blueprints): metrics and layout patterns, test copies, the
                         benchmark tables, factorio.school search and download; a library run by `fo bp`
+crates/flow-sim/bench   the simulator's speed bench (bench.sh, unpack.sh, six models)
 ui/                     the browser UI (static files)
-tests/golden/           outputs of the Kotlin version for parity checks (kept after the Kotlin code is gone)
+data/                   built-in data, compiled into fo-core: the game data (recipes.json: base and Space Age) and
+                        the example job and tuning (config.json, example_config.json, tuning.json); the
+                        Pyanodon and Krastorio 2 exports (pyanodon.json, krastorio2.json), read as files
+jobs/                   example jobs (the Pyanodon sciences, rocket silo, Krastorio 2)
+mods/                   the in-game mods, Lua: factorio-optimizer-verify (the check's, with probes/ and live/),
+                        factorio-optimizer-exporter, flow-combinator (with its programs), factory-flow,
+                        flow-sim-probe
+tests/jobs/             the small jobs the tests run (t1..t4, acid, cross, fork, pair)
+tests/placements/       saved placements of the Kotlin tests (no Rust test reads them)
+tests/golden/           outputs of the Kotlin version for parity checks, regression data now (FO_BLESS=1 writes
+                        them anew where a test supports it); the programs that wrote them are in the history up
+                        to commit a1f46bc
 ```
+
+Until 2026-12-06 the repository also held the Kotlin version (src/, the Gradle build, `optimize`) and the Python tools
+(tools/); they are in the history up to commit a1f46bc.
 
 ## Conventions (every module)
 
@@ -110,16 +126,19 @@ Nothing is ported until it matches. Levels:
 3. **Equivalent**: planner (HiGHS instead of OR-Tools GLOP/SCIP; an LP's optimum need not be unique: compare objective,
    machine counts and validity), searches and factories (same success rate and sizes within noise on the benchmark jobs).
 
-Golden outputs come from the Kotlin build (`build/install/factorio_optimizer_v2`, JDK 25 here: `apt-get install
-openjdk-25-jdk-headless`, then `./gradlew installDist`) and live in `tests/golden/`; `tests/golden/make.sh` regenerates
-them with the Java programs in `tests/golden/src/` (run from the repository root). The Kotlin tests (src/test/kotlin) are ported as Rust tests.
+Golden outputs came from the Kotlin build (`build/install/factorio_optimizer_v2`, JDK 25 here: `apt-get install
+openjdk-25-jdk-headless`, then `./gradlew installDist`) and live in `tests/golden/`; `tests/golden/make.sh` regenerated
+them with the Java programs in `tests/golden/src/` (run from the repository root). The Kotlin tests (src/test/kotlin)
+are ported as Rust tests. The Kotlin build, make.sh and the Java programs were removed on 2026-12-06 (in the history
+up to commit a1f46bc); the goldens stay as regression data, their file names and the paths inside them rewritten for
+the new layout (plans/tests__jobs__t1.json.gz was plans/src__test__resources__jobs__t1.json.gz; gzip -9 -n).
 
-Beyond the trials, a part's dump program (PowerDump.java, RouteHelpersDump.java) calls each public function on inputs
-taken from the trial stages, varied, and writes every call with its arguments and result. To keep them small, entity
+Beyond the trials, a part's dump program (PowerDump.java, RouteHelpersDump.java) called each public function on inputs
+taken from the trial stages, varied, and wrote every call with its arguments and result. To keep them small, entity
 lists go once per group (the validator dump's compact form) and calls name them by index or as a change of another
 list (`{"base", "set", "add"}`); a Kotlin lambda argument goes as the table of its values (an item per net, a level
-per item). RouteHelpersDump.java also reads Pyanodon blocks factory runs (solves/*/resume, not in the repository):
-make.sh's line needs them in the checkout it runs in, or their folder as a third argument.
+per item). RouteHelpersDump.java also read Pyanodon blocks factory runs (solves/*/resume, not in the repository):
+make.sh's line needed them in the checkout it ran in, or their folder as a third argument.
 
 ## Status
 
@@ -143,11 +162,11 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | diagnostic tools | src/test/kotlin DiagTest, RecheckTest, BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest, TemplateDiagTest | crates/fo/src/tools.rs: `fo diag` (single trials of a job, a run's plan, a saved plan or one block of a factory run; why routing fails; each trial's layout in the run's diag/ for the UI instead of a PNG), `fo recheck` (saved block layouts validated again, also as the factory sees them, with cracking control), `fo sweep`, `fo fuzz` (random jobs; the same seed makes the same jobs, though not Kotlin's). `fo templates` (TemplateDiagTest: each block's templates or the notes on why it got none, ports a template leaves out; `--caps`: the recipes the split keeps apart and their caps). LpFileTest: plan-sim's lp-solve |
 | plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
 | game check launcher, levels, analysis scripts | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels); the scripts run by hand: tools/factorio-verify/{shortfall,why,stall,pipes,starve,chains,nets,live,blocks,bench}.py, probes/ (lua.py, peek2.py, chainlive.py, item.py, sum.py, sa.py, samp.sh, stop.sh, clean.py), tools/factory-flow/pack.py | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). The scripts run by hand are `fo-check` subcommands (shortfall, why, stall, pipes, starve, chains, nets; running, live, probe, peek, sum, samples, stop, clean; blocks, bench, pack: fo-check's analysis/, live.rs, probes.rs, blocks.rs, bench.rs, pack.rs), compared with the scripts on the reports of solves/ and on checks run with --dump (t3, van_chem, logi_x3, py3_L5), on a running check, and in the game once each; tested on hand-made and committed reports (tests/{analysis,probes,live,blocks,bench}.rs); 14 Python bugs fixed (below). Not ported: overflow_last.py (the optimizer does it), probes/mod.py (its query is missing), go.sh. The levels' blueprints (the factory and the test copy with the parts the check builds at L1c, L1, L1s, L2, L2s) are written by the emit phase (emit/levels/, see "Level blueprints"), so `--built` merging is no longer needed for them |
-| flow model from layout, sim phase | tools/flow-sim | crates/flow-sim (the simulator, moved; `run::run_model` with a progress callback and a stop flag) and its `model` module: the simulator's input built from a layout, a blueprint or a run folder without the game (`model_from_layout`, `model_from_blueprint`, `model_from_run`; `flow-sim model`), game values from the data and a probe of the game's prototypes (resources/protos_*.json.gz, tools/flow-sim/probe). On 4 runs (base, base with beacons, two Pyanodon up to 2295 entities) the built model equals the game's export field by field and the simulator's report is the same (tests/model.rs, fixtures small, gzip); the 13 distinct layouts of a local solves/ folder (Pyanodon, 288 to 58 264 entities) build in under 2 s, pass the plausibility checks and run, and on the two level-0 runs the game checked the model's entities, sources, sinks and primes equal the game's export and the simulator passes them as the game did, within a few packs an hour of the game's count; a good factory passes, the same factory with its inserters into one recipe removed fails. The flow-control parts of the built levels are built as the check builds them (`model::control`, `voids.rs`): L1c's flow combinators, L1 and L1s's relief, pull and self-exit deciders, relief exits and reserve gates, real voids and helper poles; on t3 at L1c and L1, Py automation at L1c and L1 and Py science 1 at L1 (up to 2540 entities) the model equals the game's export with the game's unit numbers and the report is the same, and the reserve gates equal the game's export 1,481 ticks into a run. Not built: belt_hold (no level asks for it), params.flow's script rules and params.bots's robots (the simulator does not run them from params, and the designs have no robots), warned about. The sim phase (fo-run phases/sim.rs): the emitted test copy under a help level's params (fo_check::build_params, `--level`, `--check-flags`; L0 when none), built and run through the level's warm-up and measured window, live status (game hour, speed, packs by hour), stop; sim/report.json, sim/verdict.json, sim/model.json.gz. The check phase (phases/check.rs): fo_check::check with its lines as the phase's log, stop saves a checkpoint, started again it goes on from it unless fresh; check/verdict.json beside the game's report. The page shows both verdicts (a bar per port against its plan, packs by hour, recipes short). Test: crates/fo-run/tests/sim_check_run.rs on a run of jobs/t3.json (red and green science, 0.5/s each, planned, searched and emitted): the flow model passes it at L0 (both packs 100% of plan over 10 minutes' warm-up and an hour measured, 0.3 s) and at L1c (a flow combinator per machine, its program run without an error, both packs 100%, 1.4 s), a stop ends a 1000-hour run early with a report of the part that ran, an unknown level fails with the levels named, and the game passes it at L0 (100% and 101%, 14 s). Level blueprints (`model::parts`, emit/levels/): the parts the model builds, as blueprint entities; on the six built-level fixtures (t3 at L1c and L1, Py automation at L1c and L1, Py science 1 at L1 and L1c, up to 2538 entities, 541 wires and 65 cells; Py science 1 at L1c also a calibration fixture now) the test copy's blueprint equals the game's blueprint of its built copy entity for entity (name, place, direction, circuit settings, wires) and merge_built's parts, and each cell carries the program the check gives it (tests/level_blueprints.rs); built again by the game, the L1 and L1c blueprints come out the same and the flow-combinator mod sets up every cell from its tag; the page offers each level's blueprints to copy |
+| flow model from layout, sim phase | tools/flow-sim | crates/flow-sim (the simulator, moved; `run::run_model` with a progress callback and a stop flag) and its `model` module: the simulator's input built from a layout, a blueprint or a run folder without the game (`model_from_layout`, `model_from_blueprint`, `model_from_run`; `flow-sim model`), game values from the data and a probe of the game's prototypes (resources/protos_*.json.gz, mods/flow-sim-probe). On 4 runs (base, base with beacons, two Pyanodon up to 2295 entities) the built model equals the game's export field by field and the simulator's report is the same (tests/model.rs, fixtures small, gzip); the 13 distinct layouts of a local solves/ folder (Pyanodon, 288 to 58 264 entities) build in under 2 s, pass the plausibility checks and run, and on the two level-0 runs the game checked the model's entities, sources, sinks and primes equal the game's export and the simulator passes them as the game did, within a few packs an hour of the game's count; a good factory passes, the same factory with its inserters into one recipe removed fails. The flow-control parts of the built levels are built as the check builds them (`model::control`, `voids.rs`): L1c's flow combinators, L1 and L1s's relief, pull and self-exit deciders, relief exits and reserve gates, real voids and helper poles; on t3 at L1c and L1, Py automation at L1c and L1 and Py science 1 at L1 (up to 2540 entities) the model equals the game's export with the game's unit numbers and the report is the same, and the reserve gates equal the game's export 1,481 ticks into a run. Not built: belt_hold (no level asks for it), params.flow's script rules and params.bots's robots (the simulator does not run them from params, and the designs have no robots), warned about. The sim phase (fo-run phases/sim.rs): the emitted test copy under a help level's params (fo_check::build_params, `--level`, `--check-flags`; L0 when none), built and run through the level's warm-up and measured window, live status (game hour, speed, packs by hour), stop; sim/report.json, sim/verdict.json, sim/model.json.gz. The check phase (phases/check.rs): fo_check::check with its lines as the phase's log, stop saves a checkpoint, started again it goes on from it unless fresh; check/verdict.json beside the game's report. The page shows both verdicts (a bar per port against its plan, packs by hour, recipes short). Test: crates/fo-run/tests/sim_check_run.rs on a run of tests/jobs/t3.json (red and green science, 0.5/s each, planned, searched and emitted): the flow model passes it at L0 (both packs 100% of plan over 10 minutes' warm-up and an hour measured, 0.3 s) and at L1c (a flow combinator per machine, its program run without an error, both packs 100%, 1.4 s), a stop ends a 1000-hour run early with a report of the part that ran, an unknown level fails with the levels named, and the game passes it at L0 (100% and 101%, 14 s). Level blueprints (`model::parts`, emit/levels/): the parts the model builds, as blueprint entities; on the six built-level fixtures (t3 at L1c and L1, Py automation at L1c and L1, Py science 1 at L1 and L1c, up to 2538 entities, 541 wires and 65 cells; Py science 1 at L1c also a calibration fixture now) the test copy's blueprint equals the game's blueprint of its built copy entity for entity (name, place, direction, circuit settings, wires) and merge_built's parts, and each cell carries the program the check gives it (tests/level_blueprints.rs); built again by the game, the L1 and L1c blueprints come out the same and the flow-combinator mod sets up every cell from its tag; the page offers each level's blueprints to copy |
 | flow-sim scripts | tools/flow-sim/{compare,replay,verdicts,series,mseries,supply,sweep,export_live,dump_protos}.py, the fixers (fix_probs, add_fuel_cats, add_util, add_share_hands, fix_crafts_mean), tools/flow-combinator/test/sandbox.py | `flow-sim` subcommands (crates/flow-sim tools/): compare, replay, verdicts, series, mseries, supply, sweep, upgrade, with the scripts' options; old exports upgraded as they are read (`flow_sim::upgrade`: chances, fuel categories, util, when missing); `fo-check export-live`, `dump-protos`, `sandbox` (live.rs, protos.rs, sandbox.rs). Compared with the scripts on the exports and reports of a local solves/ (the same output but for ties in series' order) and in the game (the committed protos regenerated byte for byte, the same live export, sandbox's lines, a replay through that day's check); 8 Python bugs fixed (section "The flow-sim scripts"). Tested without the game or solves/ on gzipped fixtures holding each script's own lines (tests/tools.rs). Not ported: add_share_hands.py, fix_crafts_mean.py (they changed what the cells were told, not a field the exporter missed) |
 | community blueprints, game data export | tools/blueprints/analyze.py, testcopy.py, benchmark.py, fetch.py; tools/factorio-exporter/export.py | crates/fo-blueprints, `fo bp` (analyze, testcopy, benchmark, fetch); fo-check export.rs, `fo export-data` (the mod stays Lua). Tested by behaviour on hand-made blueprints with known answers, fake site and clock for fetch, fake game for the export (55 tests). Against the Python tools: the same analysis on 20 of 22 repository blueprints and a live community one (the 2 others are Python bugs); test copies scored against the optimizer's own ports. A real export (Factorio 2.1.24) matches recipes.json in every value it has. Python bugs fixed (below) |
-| campaign pages, scripts | tools/py-campaign/builds_page.py, progress.py; go.sh, solve.sh, solve_queue.sh, resume.sh, watch.sh, launch.py | crates/fo/src/results.rs: `fo results` (the progress table as markdown, `--write` between a file's markers; `--json`) and the page's Results tab (`/api/results`): each science by help level, the best game verdict and below it the flow model's, opened to its layouts with their own verdicts, a run link and the blueprint string to copy. Verdicts come from each run's sim and check phases, kept per level (fo-run verdicts: `<phase>/levels/<L>.json`, `<phase>/history.jsonl`), and from the old campaign folders (solves/: cmd.txt, level.txt, verify.out) with `--legacy`; the sciences, names and notes from docs/campaign.json. The scripts are the queue and phases now: solve.sh, solve_queue.sh and resume.sh are queued runs (`fo queue`, phases resumed from the run folder), go.sh a check phase on a copied layout, watch.sh the page's live view, launch.py's levels the check phase's `--level`. Tested: the old folders' table is progress.py's, cell for cell, but for ties (two checks equally good: progress.py kept the first, the results the latest) |
-| remove Kotlin + Python | | |
+| campaign pages, scripts | tools/py-campaign/builds_page.py, progress.py; go.sh, solve.sh, solve_queue.sh, resume.sh, watch.sh, launch.py | crates/fo/src/results.rs: `fo results` (the progress table as markdown, `--write` between a file's markers; `--json`) and the page's Results tab (`/api/results`): each science by help level, the best game verdict and below it the flow model's, opened to its layouts with their own verdicts, a run link and the blueprint string to copy. Verdicts come from each run's sim and check phases, kept per level (fo-run verdicts: `<phase>/levels/<L>.json`, `<phase>/history.jsonl`), and from the old campaign folders (solves/: cmd.txt, level.txt, verify.out) with `--legacy`; the sciences, names and notes from docs/campaign.json. The scripts are the queue and phases now: solve.sh, solve_queue.sh and resume.sh are queued runs (the queue of `fo serve`, phases resumed from the run folder), go.sh a check phase on a copied layout, watch.sh the page's live view, launch.py's levels the check phase's `--level`. Tested: the old folders' table is progress.py's, cell for cell, but for ties (two checks equally good: progress.py kept the first, the results the latest) |
+| remove Kotlin + Python | src/ (main, test), build.gradle.kts, settings.gradle.kts, gradle.properties, gradle/, gradlew, gradlew.bat, optimize, optimize.bat; tools/ (the Python tools and the shell scripts beside them); tests/golden/src/*Dump.java, tests/golden/make.sh, tests/golden/check/dump.py | done (2026-12-06): the Kotlin version, its Gradle build and the Python tools removed (all in the history up to commit a1f46bc). What the Rust side uses moved: the game mods to mods/ (factorio-optimizer-verify with probes/ and live/, factorio-optimizer-exporter, flow-combinator, factory-flow, flow-sim-probe), src/main/resources/*.json to data/ beside pyanodon.json and krastorio2.json (compiled in by fo-core's loader; `fo calibrate --write` defaults to data/tuning.json), the test jobs and placements to tests/jobs and tests/placements, the flow-sim bench (bench.sh's Python now awk) and CHECK_SCRIPTS.md into crates/flow-sim. The goldens stay as regression data, renamed and the paths in them rewritten (gzip -9 -n); java_random.txt kept. Not kept: the Kotlin version's own page (src/main/resources/ui; the page is ui/), tools/py-campaign/builds_page.html (`fo results` and the Results tab), tools/flow-sim/recipe_probs.tsv (fix_probs.py's cross-check; the upgrade takes chances from the game data), and the scripts already listed as not ported. `flow-sim replay` keeps that day's verify.py from today's data/recipes.json; runs from 2026-12-06 on have no verify.py to replay with. readme.md and the docs a reader runs commands from name `cargo build --release`, `fo`, `fo-check`, `flow-sim`; the dated logs are left as written |
 
 ## Known differences from the Kotlin version
 
@@ -502,7 +521,7 @@ fetch.py:
 
 export.py, compared with the data in the repository: a base game + Space Age export from Factorio 2.1.24 here (8 s; 662
 recipes, 342 items, 17 crafting machines, 4 belts, 6 inserters; mods base, elevated-rails, quality, recycler,
-space-age) matches src/main/resources/recipes.json in every value it has. That covers all 1063 translated names, which
+space-age) matches data/recipes.json in every value it has. That covers all 1063 translated names, which
 the locale dump gives as the player's translation did. The only line that changes is the exporter's version (0.1.0 →
 0.1.1). 335 lines are added, fields the committed control.lua already writes but recipes.json predates:
 
@@ -548,9 +567,9 @@ checked for what it should do instead).
   capacities from the recipe's amounts and the boxes the recipe leaves unused), pipe connections on tile centres, belt
   lanes and links, burner fuel put in the fuel slots first, modules and beacons, and the check's sources, sinks,
   primes and warm start. Values the data files lack (fluid box positions and volumes, belt speeds, inserter vectors,
-  beacon profiles, force bonuses) come from a probe of the game: `tools/flow-sim/probe` (a mod) and
-  `tools/flow-sim/dump_protos.py` write `crates/flow-sim/resources/protos_{vanilla,py}.json.gz` (Factorio 2.1.24;
-  run it again when the game or the mods change).
+  beacon profiles, force bonuses) come from a probe of the game: `mods/flow-sim-probe` (a mod) and `fo-check
+  dump-protos` (then tools/flow-sim/dump_protos.py) write `crates/flow-sim/resources/protos_{vanilla,py}.json.gz`
+  (Factorio 2.1.24; run it again when the game or the mods change).
 - The simulator's results depend on the order of the model's entities. The game's export lists them in its spatial
   index's order, which the model now reproduces (measured, game.rs `order_key`: 32-tile cells by column, then 2-tile
   cells by column, newest first in a cell); a search of the surface by the check (poles, belts at a spot) comes back
@@ -600,16 +619,17 @@ checked for what it should do instead).
   include_in_crafting (setting one is an error); a belt whose wire connector the check asks for (with or_create) has
   a control behaviour from then on, reading in pulses, wired or not; Py's overflow valve's fluid box joins the
   segment on its two-way side.
-- Found in the check (tools/factorio-verify/control.lua, unchanged): at L1c a rocket silo's cell is placed and wired
-  to the poles but gets no program (the cell code sets the machine's circuit_read_contents outside a pcall, which a
-  silo's control behaviour lacks, and the error ends that machine's part; the silo then runs uncontrolled). The
-  model does the same, so the simulator predicts the check; a fix belongs in the check (skip what a silo cannot
+- Found in the check (mods/factorio-optimizer-verify/control.lua, unchanged): at L1c a rocket silo's cell is placed
+  and wired to the poles but gets no program (the cell code sets the machine's circuit_read_contents outside a pcall,
+  which a silo's control behaviour lacks, and the error ends that machine's part; the silo then runs uncontrolled).
+  The model does the same, so the simulator predicts the check; a fix belongs in the check (skip what a silo cannot
   read), and no layout at hand has a silo at L1c to test it on. A port belt the check's helper poles cannot reach
   stays unwired (one on Py automation, in the game as in the model).
-- Found in the old exporter (tools/factorio-verify/control.lua, unchanged): the export's recipes have no `category`
-  in Factorio 2.1 (it reads `RecipePrototype.category`, replaced by `categories`; the loader does not use it, the
-  built model leaves it out); `params.export_model` carries the local path the export was written to (left out of
-  the fixtures). No bug of the exporter changed the model: on the four calibration runs it equals the built one.
+- Found in the old exporter (mods/factorio-optimizer-verify/control.lua, unchanged): the export's recipes have no
+  `category` in Factorio 2.1 (it reads `RecipePrototype.category`, replaced by `categories`; the loader does not use
+  it, the built model leaves it out); `params.export_model` carries the local path the export was written to (left
+  out of the fixtures). No bug of the exporter changed the model: on the four calibration runs it equals the built
+  one.
 
 ### The flow-sim scripts (2026-12-06): `flow-sim` and `fo-check` subcommands
 
@@ -784,9 +804,9 @@ sandbox's mod-list also names the recycler, off).
   has no cell programs (no setup event, so the mod writes no tags), and the check revives the blueprint with
   `raise_revive` only under params.raise_built, so a cell built by the check from a tagged blueprint gets its program
   only then (a player's build always raises the event).
-- Found in the check (tools/factorio-verify/control.lua, unchanged): a helper pole can stand on a pipe. Its spot
-  comes from find_non_colliding_position, which finds a tile corner free, and create_entity then puts the pole on the
-  tile's centre without asking (two on Py science 1 at L1c, on an `ht-pipes` and an `ht-pipes-to-ground`, in the
+- Found in the check (mods/factorio-optimizer-verify/control.lua, unchanged): a helper pole can stand on a pipe. Its
+  spot comes from find_non_colliding_position, which finds a tile corner free, and create_entity then puts the pole on
+  the tile's centre without asking (two on Py science 1 at L1c, on an `ht-pipes` and an `ht-pipes-to-ground`, in the
   game's copy as in the model). The level's blueprint holds both, as the game's own blueprint of the copy does, and
   levels.json warns of each ("stands on a ..."): the game builds only one of them from a blueprint. A fix belongs in
   the check (ask for the spot with force_to_tile_center, or snap it before the search).
@@ -961,3 +981,16 @@ sandbox's mod-list also names the recycler, off).
   check): the same but for 8 Python bugs, fixed, among them replay.py, which could no longer replay a run from before
   2026-12-03 (today's exporter calls a helper that day's control.lua lacks). Tests on gzipped fixtures holding the
   scripts' own lines (crates/flow-sim/tests/tools.rs).
+- 2026-12-06 07:33 UTC: the Kotlin version and the Python tools removed (status row "remove Kotlin + Python"): src/,
+  the Gradle build, `optimize` and `optimize.bat`, tools/, and the programs that wrote the goldens (tests/golden/src,
+  make.sh, check/dump.py), all in the history up to commit a1f46bc. What the Rust side uses moved: the game mods to
+  mods/ (one folder each), src/main/resources/*.json to data/ (fo-core's loader and `fo calibrate --write` follow),
+  the test jobs and placements to tests/jobs and tests/placements, the flow-sim bench (python3 in bench.sh replaced
+  by awk) and CHECK_SCRIPTS.md into crates/flow-sim. The goldens are renamed, with the paths in them rewritten
+  (gzip -9 -n); java_random.txt is kept. `flow-sim replay` keeps that day's verify.py from today's data/recipes.json.
+  readme.md describes the Rust tool (`cargo build --release`, `fo` with its server and page, `fo-check`, `flow-sim`,
+  the tests); STATUS, TUNING, VERIFY, CLOUD_SETUP, CAMPAIGN_CONTEXT, FLOW_SIM_CONTEXT, COMMUNITY_BENCHMARK,
+  PY_SCIENCE_PROGRESS and BELT_FACTORY_PLAN name today's commands and paths; the dated logs are left as written.
+  `cargo build --workspace` has no warnings; `cargo test --workspace`: 278 passed, 3 ignored, and 3 failed in a
+  checkout without the local solves/ (config_parity, blueprint_parity and split_parity read untracked job files and
+  layouts there, as before); with those files present all three pass.
