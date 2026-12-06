@@ -76,11 +76,16 @@ pub struct PlannerTuning {
     pub surplus_cost_item: f64,
     pub surplus_cost_fluid: f64,
     /// Branch-and-bound nodes each search of the planner's integer program (recipes at whole machines) may take: a
-    /// work limit, so the same job plans the same however busy the machine is. The planner searches up to three times
-    /// (each from the best of the one before), so this is the knob for how long planning may take. SCIP on Py science
-    /// 1's first search (1331 recipes, an Apple M5): 5000 nodes 39 s for 302.0, 20 000 (the Kotlin version's) 107 s
-    /// for 295.3. The whole plan at 5000 nodes in the cloud container (4 shared cores): 573 s, 29 machines.
+    /// work limit, so the same job plans the same however busy the machine is. With [fixed_charge_rounds] the knob for
+    /// how long planning may take. SCIP on Py science 1's first search (1331 recipes, an Apple M5): 5000 nodes 39 s
+    /// for 302.0, 20 000 (the Kotlin version's) 107 s for 295.3. The whole plan at 5000 nodes in the cloud container
+    /// (4 shared cores): 573 s, 29 machines.
     pub fixed_charge_nodes: i64,
+    /// Searches of that program at most. Each after the first starts from the best so far, whose cost bounds every
+    /// recipe's machine count far more tightly (the program's big-M), and adds the recipes that could stand in for
+    /// some of its chain: a reformulation the solver cannot make on its own. The rounds stop early once one finds
+    /// nothing cheaper. 1: one search.
+    pub fixed_charge_rounds: usize,
     /// Share of the tiles around a machine its belt inserters may take. A recipe whose machines would need more gets
     /// more machines, each with a smaller share (fast machines with productivity need this most).
     pub access_share: f64,
@@ -127,6 +132,7 @@ impl Default for PlannerTuning {
             surplus_cost_item: 10.0,
             surplus_cost_fluid: 0.1,
             fixed_charge_nodes: 5_000,
+            fixed_charge_rounds: 3,
             access_share: 0.75,
             beacon_side: true,
             di_consumers_per_producer: 0,

@@ -737,6 +737,7 @@ pub fn solve_rates<'a>(
                 area: &area,
                 start: &best,
                 nodes: tun.fixed_charge_nodes,
+                rounds: tun.fixed_charge_rounds,
             })
         };
         if let Some(fc) = &fc {
@@ -929,6 +930,8 @@ struct FixedCharge<'s, 'a> {
     area: &'s dyn Fn(&RecipeChoice) -> f64,
     start: &'s Sol,
     nodes: i64,
+    /// Searches at most (see [fixed_charge]).
+    rounds: usize,
 }
 
 /// The planner's balance as a mixed-integer program over the candidates only: each recipe's crafts x, and y = 1 if
@@ -960,7 +963,7 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
     // more tightly than the rounds' start did, so the next search starts from a relaxation closer to whole machines.
     // Each time with the best's substitutes beside the candidates ([substitutes]).
     let mut cands: Vec<usize> = f.cands.to_vec();
-    for round in 2..=FIXED_CHARGE_ROUNDS {
+    for round in 2..=f.rounds {
         let added = substitutes(&cur.on, &cands, f);
         if std::env::var("FO_PLAN_TRACE").is_ok() {
             let names: Vec<&str> = added.iter().map(|&k| f.choices[k].recipe.name.as_str()).collect();
@@ -1014,9 +1017,6 @@ fn substitutes(sol: &Sol, cands: &[usize], f: FixedCharge) -> Vec<usize> {
         })
         .collect()
 }
-
-/// Searches of the fixed-charge program at most, each from the best of the one before (see [fixed_charge]).
-const FIXED_CHARGE_ROUNDS: usize = 3;
 
 fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     let mut p = Program::new();
