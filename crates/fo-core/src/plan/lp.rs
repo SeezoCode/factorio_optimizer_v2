@@ -34,6 +34,9 @@ const EXCLUDED_SUBGROUPS: [&str; 1] = ["empty-barrel"];
 
 /// Crafts/s every recipe a plan uses runs at least (see solve_rates).
 pub const MIN_CRAFTS: f64 = 1e-4;
+/// The price of each craft/s a used recipe runs below [MIN_CRAFTS] (a recipe that cannot be raised costs about as
+/// much as a hundred machines for a full shortfall).
+const FLOOR_PRICE: f64 = 1e6;
 
 const EPS: f64 = 1e-9;
 const INF: f64 = f64::INFINITY;
@@ -1016,6 +1019,16 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
         let big = (500.0 / mt).min(room * (1.0 + 1e-6) + 1e-9).max(start[x[j]]);
         p.add_row(-INF, 0.0, vec![(x[j], 1.0), (y[j], -big)]);
     }
+    // A recipe switched on runs at least [MIN_CRAFTS], as the exact balance after it asks ([balance_exactly]), at the
+    // same price for each craft/s it falls short (soft: a loop that cannot be raised stays below). Without it, Py
+    // science 1's best ran carbon-black-phytoplankton at half the floor; raised there by the balance, its by-products
+    // and inputs took 19 more recipes (53 recipes, whole-machine cost 281.1 -> 72 recipes, 380.9).
+    for j in 0..f.cands.len() {
+        let u = p.add_col(0.0, MIN_CRAFTS, FLOOR_PRICE);
+        p.add_row(0.0, INF, vec![(x[j], 1.0), (u, 1.0), (y[j], -MIN_CRAFTS)]);
+        debug_assert_eq!(u, start.len());
+        start.push(if start[y[j]] > 0.5 { (MIN_CRAFTS - start[x[j]]).max(0.0) } else { 0.0 });
+    }
     // The clock stays only as a safety net. Whole means within 1e-9: at HiGHS's 1e-6 the program ran Py logistic
     // science's 424 recipes at y below 1e-6, 0.03 machines' worth that each cost a whole machine in the plan (objective
     // 1321, its recipes' whole machines 4376; at 1e-9: 2097 and 2088).
@@ -1096,7 +1109,7 @@ fn balance_exactly(
     }
     let mut slack: Vec<(usize, usize)> = Vec::new(); // (choice, its slack column)
     for k in (0..choices.len()).filter(|k| chosen.contains(k) && from.x[*k] > EPS) {
-        let v = prog.add_col(0.0, MIN_CRAFTS, 1e6);
+        let v = prog.add_col(0.0, MIN_CRAFTS, FLOOR_PRICE);
         prog.add_row(MIN_CRAFTS, INF, vec![(x[k], 1.0), (v, 1.0)]);
         slack.push((k, v));
     }
