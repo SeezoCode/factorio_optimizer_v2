@@ -71,19 +71,15 @@ fn a_blocks_run_keeps_a_column_in_a_block_of_its_own_and_uses_its_template() {
         .count();
     assert!(n >= 2, "{n} blocks saved");
     let bests: Vec<_> = (0..n).map(|b| load_block(&dir, b).unwrap().into_iter().next().expect("a layout")).collect();
-    // (Each block's best as its result files show it, notes included: the saved layouts have none.)
-    let notes: Vec<Value> = (0..n)
-        .map(|b| {
-            let f = dir.join(format!("block_{}/result/layout.json", b + 1));
-            serde_json::from_str::<Value>(&std::fs::read_to_string(f).expect("the block's result"))
-                .expect("layout.json")["notes"]
-                .clone()
-        })
-        .collect();
-    let column = notes
+    // Each block's layouts keep their notes in the saved file (then "resumed": read back): the column's says so.
+    let column = bests
         .iter()
-        .position(|ns| ns[0].as_str().is_some_and(|s| s.starts_with("template: machine column")))
-        .unwrap_or_else(|| panic!("no block's best is the column: {notes:?}"));
+        .position(|t| t.notes.first().is_some_and(|s| s.starts_with("template: machine column")))
+        .unwrap_or_else(|| panic!("no block's best is the column: {:?}", bests.iter().map(|t| &t.notes).collect::<Vec<_>>()));
+    assert_eq!(bests[column].notes.last().map(String::as_str), Some("resumed"));
+    // Saved again, a layout's notes do not gather a "resumed" each time.
+    let again = fo_core::blocks::resume::block_from_json(&fo_core::blocks::resume::block_json(&[&bests[column]]).unwrap()).unwrap();
+    assert_eq!(again[0].notes, bests[column].notes);
 
     // The stitch builds a valid factory of the blocks as saved, the column among them.
     phase(&run, Phase::Stitch, Some(20.0));

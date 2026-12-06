@@ -110,6 +110,9 @@ struct SLayout {
     machines: Vec<SMachine>,
     sources: Vec<SPort>,
     outputs: Vec<SPort>,
+    /// What made it ("template: machine column of ..."); files the Kotlin version saved have none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    notes: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -357,13 +360,17 @@ pub fn block_json(layouts: &[impl std::borrow::Borrow<TrialResult>]) -> Result<S
                     .collect(),
                 sources: r.sources.iter().map(port_of_source).collect(),
                 outputs: r.outputs.iter().map(port_of_output).collect(),
+                notes: r.notes.iter().filter(|n| *n != RESUMED).cloned().collect(),
             })
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(serde_json::to_string_pretty(&ls)?)
 }
 
-/// A block's layouts from block_<n>.json's text, as finished trial results ("resumed").
+/// The note a layout read back from a file ends with.
+const RESUMED: &str = "resumed";
+
+/// A block's layouts from block_<n>.json's text, as finished trial results (their saved notes, then "resumed").
 pub fn block_from_json(text: &str) -> Result<Vec<TrialResult>> {
     let ls: Vec<SLayout> = serde_json::from_str(text)?;
     ls.into_iter()
@@ -414,7 +421,7 @@ pub fn block_from_json(text: &str) -> Result<Vec<TrialResult>> {
                 stage: "ok".into(),
                 anneal_t0: 0.0,
                 millis: 0,
-                notes: vec!["resumed".into()],
+                notes: l.notes.iter().cloned().chain([RESUMED.to_string()]).collect(),
                 sources: l
                     .sources
                     .iter()
