@@ -670,6 +670,11 @@ pub fn solve_rates<'a>(
     };
     let used_of = |sol: &Sol| -> Vec<usize> { (0..choices.len()).filter(|&k| sol.x[k] > EPS).collect() };
     let mut best = snapshot(&sol);
+    let mut best_name = "the plain program's";
+    // Other solutions balanced exactly beside [best] below: the one whose balance costs least is kept (a solution's
+    // cost before the balance is not its cost after: the integer program's can lean on slivers the balance has to
+    // replace with whole chains of recipes).
+    let mut others: Vec<(&str, Sol)> = Vec::new();
     if choices.len() > 1000 {
         let mut best_cost = true_cost(&best);
         let mut cur = best.clone();
@@ -704,6 +709,7 @@ pub fn solve_rates<'a>(
             if cost < best_cost {
                 best = cur.clone();
                 best_cost = cost;
+                best_name = "the rounds'";
             }
         }
         // Then a fixed charge per recipe: among the recipes those rounds touched, an integer program where a recipe
@@ -729,11 +735,15 @@ pub fn solve_rates<'a>(
                 nodes: tun.fixed_charge_nodes,
             })
         };
-        if let Some(full) = &fc {
-            let cost = true_cost(full);
+        if let Some(fc) = &fc {
+            let cost = true_cost(&fc.on);
             if cost < best_cost {
-                best = full.clone();
+                others.push((best_name, std::mem::replace(&mut best, fc.on.clone())));
                 best_cost = cost;
+                best_name = "the integer program's";
+                if fc.all.x.iter().zip(&fc.on.x).any(|(a, o)| *a > EPS && *o <= EPS) {
+                    others.push(("the integer program's with its slivers", fc.all.clone()));
+                }
             }
         }
         if touched.len() > first_used {
@@ -747,99 +757,39 @@ pub fn solve_rates<'a>(
             ));
         }
     }
-    // The chosen recipes, solved again exactly. The integer program accepts balances off by up to about 1e-6/s,
-    // which at Py's rates makes items from nothing (Py science 2: biofilm for nickel at 1.2e-7 crafts/s, its fibres
-    // from no recipe at all), and the rounds' solution can carry slivers. Here the plain program balances every item
-    // exactly with the chosen recipes, others allowed at 100 times their machine cost where the chosen cannot; and
-    // every recipe used runs at least [MIN_CRAFTS] (a craft every 2.8 hours), so no flow is one the split, router and
-    // validator take for rounding (soft: a loop that cannot be raised stays below, at a high cost).
+    // The chosen recipes, solved again exactly ([balance_exactly]): [best]'s and each of the others', the cheapest
+    // balance kept.
     if choices.len() > 1000 || best.x.iter().any(|&v| v > EPS && v < MIN_CRAFTS) {
-        let chosen: HashSet<usize> = (0..choices.len()).filter(|&k| best.x[k] > 0.0).collect();
-        for (k, c) in choices.iter().enumerate() {
-            let ch = chosen.contains(&k);
-            prog.set_cost(x[k], area(c) * if ch { 1.0 } else { 100.0 } + if ch { 0.0 } else { 1.0 });
-            prog.set_bounds(x[k], 0.0, INF);
-        }
-        let mut slack: Vec<(usize, usize)> = Vec::new(); // (choice, its slack column)
-        for k in (0..choices.len()).filter(|k| chosen.contains(k) && best.x[*k] > EPS) {
-            let v = prog.add_col(0.0, MIN_CRAFTS, 1e6);
-            prog.add_row(MIN_CRAFTS, INF, vec![(x[k], 1.0), (v, 1.0)]);
-            slack.push((k, v));
-        }
-        let exact_opts = Options { time_limit: Some(60.0), ..Default::default() };
-        // A recipe the exact balance brings in at a sliver is left out and the balance solved again (flooring it
-        // instead snowballed: each floor needs more inputs, which bring more slivers; Py science 1 went from 63
-        // recipes to 819). One that cannot be left out (the balance fails without it) stays, as thin as it is.
-        let mut forbidden: Vec<usize> = Vec::new();
-        let mut round = 0;
-        let mut st;
-        loop {
-            st = prog.solve(&exact_opts);
-            if st.status != Status::Optimal {
-                if forbidden.is_empty() {
-                    break;
+        let mut balanced: Vec<(&str, f64, Exact)> = Vec::new();
+        let mut failed: Option<Status> = None;
+        for (name, from) in std::iter::once((best_name, &best)).chain(others.iter().map(|(n, s)| (*n, s))) {
+            match balance_exactly(&prog, &x, &choices, &area, from, &snapshot) {
+                Ok(e) => balanced.push((name, true_cost(&e.sol), e)),
+                Err(st) => {
+                    failed.get_or_insert(st);
                 }
-                // Leaving the last ones out broke the balance: let them back in and settle for the slivers.
-                for &k in &forbidden {
-                    prog.set_bounds(x[k], 0.0, INF);
-                }
-                forbidden.clear();
-                st = prog.solve(&exact_opts);
-                break;
-            }
-            let thin_new: Vec<usize> = (0..choices.len())
-                .filter(|k| {
-                    !chosen.contains(k) && {
-                        let v = st.value(x[*k]);
-                        v > EPS && v < MIN_CRAFTS
-                    }
-                })
-                .collect();
-            if thin_new.is_empty() || round == 3 {
-                break;
-            }
-            round += 1;
-            for k in thin_new {
-                prog.set_bounds(x[k], 0.0, 0.0);
-                forbidden.push(k);
             }
         }
-        if st.status == Status::Optimal {
-            let before = used_of(&best).len();
-            best = snapshot(&st);
-            let added: Vec<&str> = (0..choices.len())
-                .filter(|k| best.x[*k] > EPS && !chosen.contains(k))
-                .map(|k| choices[k].recipe.name.as_str())
-                .collect();
-            let under: Vec<&str> = slack
+        // The cheapest balanced (the first of equals: [best] before the others).
+        balanced.sort_by(|a, b| a.1.total_cmp(&b.1));
+        if balanced.len() > 1 {
+            let each: Vec<String> = balanced
                 .iter()
-                .filter(|(_, v)| st.value(*v) > 1e-9)
-                .map(|(k, _)| choices[*k].recipe.name.as_str())
+                .map(|(n, c, e)| format!("{n} {} ({} recipes)", fixed(*c, 1), used_of(&e.sol).len()))
                 .collect();
-            if !added.is_empty() {
-                warn(format!(
-                    "planner: balancing exactly took {} more recipes: {}",
-                    added.len(),
-                    added.iter().take(6).copied().collect::<Vec<_>>().join(", ")
-                ));
-            }
-            if !under.is_empty() {
-                warn(format!(
-                    "planner: {} recipes stay below {} crafts/s: {}",
-                    under.len(),
-                    crate::util::fmt::java_double(MIN_CRAFTS),
-                    under.iter().take(6).copied().collect::<Vec<_>>().join(", ")
-                ));
-            }
-            let after = used_of(&best).len();
-            if before != after {
-                warn(format!("planner: {} recipes -> {} balanced exactly", before, after));
-            }
-        } else {
+            warn(format!("planner: balanced exactly, whole-machine cost: {}; {} kept", each.join(", "), balanced[0].0));
+        }
+        if balanced.is_empty() {
             warn(format!(
                 "planner: solving the chosen recipes exactly failed ({}); the plan may be off by rounding",
-                st.status
+                failed.unwrap_or(Status::Failed)
             ));
+        } else {
+            let (_, _, e) = balanced.swap_remove(0);
+            for n in e.notes {
+                warn(n);
+            }
+            best = e.sol;
         }
     }
     let crafts: Vec<(RecipeChoice<'a>, f64)> =
@@ -970,7 +920,7 @@ struct FixedCharge<'s, 'a> {
 /// The planner's balance as a mixed-integer program over the candidates only: each recipe's crafts x, and y = 1 if
 /// it is used at all, x <= big * y, at a cost of one machine's area for y. The best solution found within the node
 /// limit (a work limit, not a clock: the same plan whatever else the machine is doing), or none.
-fn fixed_charge(f: FixedCharge) -> Option<Sol> {
+fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
     let mut p = Program::new();
     let x: Vec<usize> = f.cands.iter().map(|&k| p.add_col(0.0, INF, (f.area)(&f.choices[k]))).collect();
     let y: Vec<usize> = f
@@ -1046,19 +996,131 @@ fn fixed_charge(f: FixedCharge) -> Option<Sol> {
     }
     // A recipe the program left off (y = 0 within the solver's integrality tolerance, which HiGHS fills: y = 1e-10)
     // can still carry crafts of up to 500 machines times that y, a sliver it paid nothing for, that would cost a whole
-    // machine in the plan (Pyanodon's chem_margin: 45 of them, 380 tiles of machines). Those are dropped: what they
-    // made is made up when the chosen recipes are balanced exactly below.
-    let mut xs = vec![0.0; f.choices.len()];
+    // machine in the plan (Pyanodon's chem_margin: 45 of them, 380 tiles of machines). So the solution is read both
+    // ways, without them (what they made then made up by the exact balance) and with them, and both are balanced
+    // exactly: without them can be far worse (Py logistic science: the balance took 445 more recipes).
+    let mut on = vec![0.0; f.choices.len()];
+    let mut all = vec![0.0; f.choices.len()];
     for (j, &k) in f.cands.iter().enumerate() {
+        all[k] = sol.value(x[j]);
         if sol.value(y[j]) >= 0.5 {
-            xs[k] = sol.value(x[j]);
+            on[k] = sol.value(x[j]);
         }
     }
-    Some(Sol {
-        x: xs,
-        s: s.iter().map(|(i, &c)| ((*i).clone(), sol.value(c))).collect(),
-        out: out.iter().map(|(i, &c)| ((*i).clone(), sol.value(c))).collect(),
-    })
+    let s: IndexMap<String, f64> = s.iter().map(|(i, &c)| ((*i).clone(), sol.value(c))).collect();
+    let out: IndexMap<String, f64> = out.iter().map(|(i, &c)| ((*i).clone(), sol.value(c))).collect();
+    Some(FixedChargeSol { on: Sol { x: on, s: s.clone(), out: out.clone() }, all: Sol { x: all, s, out } })
+}
+
+/// The fixed-charge program's solution, read two ways: [on] the recipes it switched on (y = 1), [all] every recipe it
+/// ran, the slivers it left switched off included.
+struct FixedChargeSol {
+    on: Sol,
+    all: Sol,
+}
+
+/// A solution's recipes balanced exactly, and the planner's notes on it.
+struct Exact {
+    sol: Sol,
+    notes: Vec<String>,
+}
+
+/// The recipes [from] uses, solved again exactly (on a copy of [prog], the planner's plain program, [x] its recipe
+/// columns). The integer program accepts balances off by up to about 1e-6/s, which at Py's rates makes items from
+/// nothing (Py science 2: biofilm for nickel at 1.2e-7 crafts/s, its fibres from no recipe at all), and the rounds'
+/// solution can carry slivers. Here the plain program balances every item exactly with the chosen recipes, others
+/// allowed at 100 times their machine cost where the chosen cannot; and every recipe used runs at least [MIN_CRAFTS]
+/// (a craft every 2.8 hours), so no flow is one the split, router and validator take for rounding (soft: a loop that
+/// cannot be raised stays below, at a high cost). The solver's status when the program fails.
+fn balance_exactly(
+    prog: &Program,
+    x: &[usize],
+    choices: &[RecipeChoice],
+    area: &dyn Fn(&RecipeChoice) -> f64,
+    from: &Sol,
+    snapshot: &dyn Fn(&Solution) -> Sol,
+) -> std::result::Result<Exact, Status> {
+    let mut prog = prog.clone();
+    let chosen: HashSet<usize> = (0..choices.len()).filter(|&k| from.x[k] > 0.0).collect();
+    for (k, c) in choices.iter().enumerate() {
+        let ch = chosen.contains(&k);
+        prog.set_cost(x[k], area(c) * if ch { 1.0 } else { 100.0 } + if ch { 0.0 } else { 1.0 });
+        prog.set_bounds(x[k], 0.0, INF);
+    }
+    let mut slack: Vec<(usize, usize)> = Vec::new(); // (choice, its slack column)
+    for k in (0..choices.len()).filter(|k| chosen.contains(k) && from.x[*k] > EPS) {
+        let v = prog.add_col(0.0, MIN_CRAFTS, 1e6);
+        prog.add_row(MIN_CRAFTS, INF, vec![(x[k], 1.0), (v, 1.0)]);
+        slack.push((k, v));
+    }
+    let exact_opts = Options { time_limit: Some(60.0), ..Default::default() };
+    // A recipe the exact balance brings in at a sliver is left out and the balance solved again (flooring it instead
+    // snowballed: each floor needs more inputs, which bring more slivers; Py science 1 went from 63 recipes to 819).
+    // One that cannot be left out (the balance fails without it) stays, as thin as it is.
+    let mut forbidden: Vec<usize> = Vec::new();
+    let mut round = 0;
+    let mut st;
+    loop {
+        st = prog.solve(&exact_opts);
+        if st.status != Status::Optimal {
+            if forbidden.is_empty() {
+                break;
+            }
+            // Leaving the last ones out broke the balance: let them back in and settle for the slivers.
+            for &k in &forbidden {
+                prog.set_bounds(x[k], 0.0, INF);
+            }
+            forbidden.clear();
+            st = prog.solve(&exact_opts);
+            break;
+        }
+        let thin_new: Vec<usize> = (0..choices.len())
+            .filter(|k| {
+                !chosen.contains(k) && {
+                    let v = st.value(x[*k]);
+                    v > EPS && v < MIN_CRAFTS
+                }
+            })
+            .collect();
+        if thin_new.is_empty() || round == 3 {
+            break;
+        }
+        round += 1;
+        for k in thin_new {
+            prog.set_bounds(x[k], 0.0, 0.0);
+            forbidden.push(k);
+        }
+    }
+    if st.status != Status::Optimal {
+        return Err(st.status);
+    }
+    let before = (0..choices.len()).filter(|&k| from.x[k] > EPS).count();
+    let sol = snapshot(&st);
+    let mut notes = Vec::new();
+    let added: Vec<&str> =
+        (0..choices.len()).filter(|k| sol.x[*k] > EPS && !chosen.contains(k)).map(|k| choices[k].recipe.name.as_str()).collect();
+    let under: Vec<&str> =
+        slack.iter().filter(|(_, v)| st.value(*v) > 1e-9).map(|(k, _)| choices[*k].recipe.name.as_str()).collect();
+    if !added.is_empty() {
+        notes.push(format!(
+            "planner: balancing exactly took {} more recipes: {}",
+            added.len(),
+            added.iter().take(6).copied().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    if !under.is_empty() {
+        notes.push(format!(
+            "planner: {} recipes stay below {} crafts/s: {}",
+            under.len(),
+            crate::util::fmt::java_double(MIN_CRAFTS),
+            under.iter().take(6).copied().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    let after = (0..choices.len()).filter(|&k| sol.x[k] > EPS).count();
+    if before != after {
+        notes.push(format!("planner: {} recipes -> {} balanced exactly", before, after));
+    }
+    Ok(Exact { sol, notes })
 }
 
 struct MarginIn<'s, 'a> {
