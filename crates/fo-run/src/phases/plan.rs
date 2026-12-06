@@ -67,10 +67,12 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
                 "the integer program (whole machines)".to_string()
             }
             (_, "") => "the plain program".to_string(),
-            (_, "relaxed" | "round") => "rounds of whole-machine costs".to_string(),
-            (_, k) => format!("after the {k} step: balancing"),
+            (None, "relaxed" | "round") => "rounds of whole-machine costs".to_string(),
+            // (After the integer program, or the rounds without one: each plan's rates made exact.)
+            _ => "balancing the plans exactly".to_string(),
         };
-        json!({ "elapsed": t0.elapsed().as_secs_f64(), "left": -1, "what": what, "rows": rows })
+        // (No "left": the planner runs to its end.)
+        json!({ "elapsed": t0.elapsed().as_secs_f64(), "what": what, "rows": rows })
     };
     let done = AtomicBool::new(false);
     let plan = std::thread::scope(|s| {

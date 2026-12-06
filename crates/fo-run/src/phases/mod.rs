@@ -113,7 +113,8 @@ impl Ctx {
     }
 
     /// [serve_stop_only], and every second a status event from [status] (for the page's Live panel: "elapsed",
-    /// "left" (-1: no limit), "what" (the step under way) and "rows" ([label, value] pairs)).
+    /// "left" (-1: no limit; left out: it runs to its end), "what" (the step under way) and "rows" ([label, value]
+    /// pairs)).
     pub fn serve_stop_with_status(
         &self,
         done: &AtomicBool,

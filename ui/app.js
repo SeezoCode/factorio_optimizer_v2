@@ -884,7 +884,8 @@ function renderStatus() {
     } else if (s && s.what !== undefined) {
       // A phase's own status (reshape, merge): its time, the step under way, a few figures.
       const total = s.left < 0 ? 0 : s.elapsed + s.left;
-      line = `${phase} · ${fmtS(s.elapsed)} in · ${s.left < 0 ? "until stopped" : fmtS(s.left) + " left"}`;
+      // (No "left": a phase that runs to its end, as the plan does.)
+      line = `${phase} · ${fmtS(s.elapsed)} in${s.left == null ? "" : ` · ${s.left < 0 ? "until stopped" : fmtS(s.left) + " left"}`}`;
       parts.push(total ? `<div class="bar"><div style="width:${(100 * s.elapsed / total).toFixed(1)}%"></div></div>` : "");
       parts.push(`<div class="kv"><span>now</span><span>${esc(s.what || "…")}</span></div>`);
       for (const [k, v] of s.rows || []) parts.push(`<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`);

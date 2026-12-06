@@ -302,8 +302,21 @@ impl Queue {
     }
 }
 
-fn spawn(runs: &Path, it: &Item) -> Result<Child> {
+/// This program, to start phases with. On Linux a binary replaced while the server runs (a rebuild) reads as
+/// "<path> (deleted)": the one now at <path> starts the phases then.
+fn this_program() -> Result<std::path::PathBuf> {
     let exe = std::env::current_exe()?;
+    if exe.exists() {
+        return Ok(exe);
+    }
+    match exe.to_str().and_then(|s| s.strip_suffix(" (deleted)")).map(std::path::PathBuf::from) {
+        Some(p) if p.exists() => Ok(p),
+        _ => Ok(exe),
+    }
+}
+
+fn spawn(runs: &Path, it: &Item) -> Result<Child> {
+    let exe = this_program()?;
     let run = runs.join(&it.run);
     let dir = run.join(it.phase.name());
     std::fs::create_dir_all(&dir)?;
