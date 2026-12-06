@@ -25,6 +25,8 @@
 //! blocks    blocks.py: each block of a factory run checked on its own, looking for machines that lock up
 //! bench     bench.py: jobs solved through the `fo` phases and checked in the game, a line each
 //! pack      tools/factory-flow/pack.py: the factory-flow mod zipped for a game's mods folder
+//! protos    tools/flow-sim/dump_protos.py: the game's prototypes for the flow simulator's model builder
+//! sandbox   tools/flow-combinator/test/sandbox.py: a small game with the flow-combinator mod, Lua chunks over RCON
 //! ```
 
 pub mod analysis;
@@ -33,6 +35,8 @@ pub mod blocks;
 pub mod live;
 pub mod pack;
 pub mod probes;
+pub mod protos;
+pub mod sandbox;
 pub mod export;
 pub mod inputs;
 pub mod judge;

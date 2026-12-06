@@ -44,6 +44,13 @@ impl Rcon {
         }
     }
 
+    /// Reads and writes wait [timeout] at most from now on (a command the game takes minutes over).
+    pub fn set_timeout(&mut self, timeout: Duration) -> Result<()> {
+        self.sock.set_read_timeout(Some(timeout))?;
+        self.sock.set_write_timeout(Some(timeout))?;
+        Ok(())
+    }
+
     fn send(&mut self, kind: i32, body: &str) -> Result<i32> {
         let rid = self.next_id;
         self.next_id += 1;

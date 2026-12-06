@@ -38,6 +38,16 @@
 //! fo-check bench <job>... [--label run] [--tuning JSON] [--budget S] [--threads N] [--out DIR] [--warmup 600]
 //!                [--measure 600] [--no-game] [--fo PATH]           jobs solved by `fo` and checked in the game (bench.py)
 //! fo-check pack [--build DIR]                                      the factory-flow mod zipped for the game (pack.py)
+//!
+//! The flow simulator's scripts that need the game (the rest are `flow-sim` subcommands):
+//! fo-check export-live <check> [out.json]                          the flow simulator's model of a running check, as it
+//!                                                                  stands (export_live.py; default: the check's out
+//!                                                                  folder, flow_sim_live_<tick>.json)
+//! fo-check dump-protos <job.json or data file> -o OUT.json.gz [--timeout 900] [--by-recipe FILE]
+//!                                                                  the game's prototypes for the model builder
+//!                                                                  (dump_protos.py)
+//! fo-check sandbox <lua file>                                      Lua chunks (`--- tick N` between them) in a small game
+//!                                                                  with the flow-combinator mod (sandbox.py)
 //! ```
 
 use anyhow::{bail, Context, Result};
@@ -47,7 +57,7 @@ use fo_check::launch::{check, judge_saved, plan, CheckEnd, Control};
 use fo_check::options::{Level, Options};
 use fo_check::py::dumps;
 use fo_check::tag::{recipes_for, tag_run, TagArgs};
-use fo_check::{bench, blocks, live, pack, probes};
+use fo_check::{bench, blocks, live, pack, probes, protos, sandbox};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -177,6 +187,9 @@ fn run(args: &[String]) -> Result<i32> {
         Some("blocks") => return blocks_cmd(rest()),
         Some("bench") => return bench_cmd(rest()),
         Some("pack") => return pack_cmd(rest()),
+        Some("export-live") => return export_live_cmd(rest()),
+        Some("dump-protos") => return dump_protos_cmd(rest()),
+        Some("sandbox") => return sandbox_cmd(rest()),
         Some("-h" | "--help") | None => {
             println!("{}", usage());
             return Ok(0);
@@ -588,5 +601,37 @@ fn pack_cmd(mut args: Vec<String>) -> Result<i32> {
     let build = take_value(&mut args, "--build")?.map_or_else(|| env.repo.join("build"), PathBuf::from);
     positionals(args, 0, 0, "fo-check pack [--build DIR]")?;
     println!("{}", pack::pack(&env.repo.join("tools/factory-flow"), &build)?.display());
+    Ok(0)
+}
+
+/// export_live.py: the flow simulator's model of a running check, copied out of the game's script-output.
+fn export_live_cmd(args: Vec<String>) -> Result<i32> {
+    let pos = positionals(args, 1, 2, "fo-check export-live <check> [out.json]")?;
+    let c = live::find(&pos[0])?;
+    live::export_live(&c, pos.get(1).map(Path::new), &mut |l| println!("{l}"))?;
+    Ok(0)
+}
+
+/// dump_protos.py: the game's prototypes for the flow simulator's model builder.
+fn dump_protos_cmd(mut args: Vec<String>) -> Result<i32> {
+    let usage = "fo-check dump-protos <job.json or data file> -o OUT.json.gz [--timeout 900] [--by-recipe FILE]";
+    let output = match take_value(&mut args, "-o")? {
+        Some(o) => Some(o),
+        None => take_value(&mut args, "--output")?,
+    };
+    let timeout_s = take_num(&mut args, "--timeout", 900u64)?;
+    let by_recipe = take_value(&mut args, "--by-recipe")?.map(PathBuf::from);
+    let pos = positionals(args, 1, 1, usage)?;
+    let output = output.map(PathBuf::from).with_context(|| format!("-o is required\nusage: {usage}"))?;
+    let o = protos::ProtosOptions { job: PathBuf::from(&pos[0]), output, timeout_s, by_recipe };
+    protos::dump_protos(&o, &GameEnv::from_env(), &mut |l| println!("{l}"))?;
+    Ok(0)
+}
+
+/// sandbox.py: a Lua file's chunks run in a small game with the flow-combinator mod.
+fn sandbox_cmd(args: Vec<String>) -> Result<i32> {
+    let pos = positionals(args, 1, 1, "fo-check sandbox <lua file>")?;
+    let lua = std::fs::read_to_string(&pos[0]).with_context(|| pos[0].clone())?;
+    sandbox::sandbox(&lua, &GameEnv::from_env(), &mut |l| println!("{l}"))?;
     Ok(0)
 }
