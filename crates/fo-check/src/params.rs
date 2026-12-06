@@ -196,6 +196,9 @@ pub fn build_params(inputs: &CheckInputs, opts: &Options, env: &GameEnv) -> Resu
     params.insert("warmup_s".into(), a.warmup.to_value());
     params.insert("measure_s".into(), a.measure.to_value());
     params.insert("speed".into(), a.speed.to_value());
+    if a.history_s > 0.0 {
+        params.insert("history_s".into(), json!(a.history_s));
+    }
     params.insert("inserter_capacity".into(), research.get("inserter_capacity").cloned().unwrap_or(json!(0)));
     params.insert(
         "productivity".into(),

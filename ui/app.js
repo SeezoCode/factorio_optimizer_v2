@@ -179,6 +179,7 @@ async function loadDetail() {
   renderLayoutPick();
   statusDirty();
   renderVerdicts(name, d);
+  renderHistory(name, d);
 }
 
 // --- verdicts: the sim's (sim/verdict.json) and the game check's (check/verdict.json) --------------------------------
@@ -257,6 +258,394 @@ async function renderVerdicts(name, d) {
   }
   $("#verdictPanel").hidden = !html;
   $("#verdicts").innerHTML = html;
+}
+
+// --- history: the flow model's and the game check's runs over game time (<phase>/series.json) -----------------------
+// Two graphs: each target's output rate against its plan, and every recipe's crafts as a share of its plan, by time.
+
+const HIST = { key: "", docs: {}, seq: 0 };
+// Chart colours, checked for the panel surface (#24272c) with the dataviz palette validator: the categorical slots
+// in order (one per output), and the diverging pair for a share of plan (red below, a neutral grey at plan, blue above).
+const VIZ = {
+  series: ["#338ced", "#e76624", "#00a888", "#d28e05"],
+  below: "#eb6263",
+  mid: "#383838",
+  above: "#338ced",
+  grid: "#3a3f46",
+  ink: "#e3e4e6",
+  ink2: "#9aa0a8",
+  surface: "#24272c",
+};
+
+async function renderHistory(name, d) {
+  const seq = ++HIST.seq;
+  const ph = (p) => d.phases.find((x) => x.phase === p && (x.state === "done" || x.state === "stopped"));
+  const sim = ph("sim"), chk = ph("check");
+  // (Read again only when a run of either has ended since.)
+  const key = JSON.stringify([name, sim && sim.finished, chk && chk.finished]);
+  if (key === HIST.key) return;
+  const [ms, gs] = await Promise.all([
+    sim ? fileJson(name, "sim/series.json") : null,
+    chk ? fileJson(name, "check/series.json") : null,
+  ]);
+  if (seq !== HIST.seq || S.run !== name) return;
+  HIST.key = key;
+  HIST.docs = {};
+  if (ms && ms.t && ms.t.length > 1) HIST.docs.model = ms;
+  if (gs && gs.t && gs.t.length > 1) HIST.docs.game = gs;
+  const kinds = Object.keys(HIST.docs);
+  $("#historyPanel").hidden = !kinds.length;
+  if (!kinds.length) return;
+  const pick = $("#histSource");
+  const was = pick.value;
+  pick.innerHTML = "";
+  for (const k of kinds) {
+    const o = document.createElement("option");
+    o.value = k;
+    o.textContent = `${k === "model" ? "flow model" : "game check"} at ${HIST.docs[k].level}`;
+    pick.append(o);
+  }
+  if (kinds.includes(was)) pick.value = was;
+  drawHistory();
+}
+
+for (const id of ["#histSource", "#histWindow", "#histAll", "#histTable"]) $(id).addEventListener("change", () => drawHistory());
+let histResize = 0;
+window.addEventListener("resize", () => { clearTimeout(histResize); histResize = setTimeout(() => { if (!$("#historyPanel").hidden) drawHistory(); }, 200); });
+
+const hoursText = (s) => `${(s / 3600).toFixed(s % 3600 ? 1 : 0)} h`;
+const perMin = (x) => (x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
+
+// What [total] gained a second over the [win] seconds before each sample (from the build, at first).
+function ratesOver(t, total, win) {
+  const out = new Array(t.length);
+  let j = -1;
+  for (let i = 0; i < t.length; i++) {
+    while (j + 1 < i && t[j + 1] <= t[i] - win) j++;
+    const t0 = j >= 0 ? t[j] : 0, v0 = j >= 0 ? total[j] : 0;
+    out[i] = t[i] > t0 ? (total[i] - v0) / (t[i] - t0) : 0;
+  }
+  return out;
+}
+
+// [total] at game second [s]: the last sample at or before it (none before the first: 0).
+function totalAt(t, total, s) {
+  let lo = 0, hi = t.length - 1, k = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (t[m] <= s + 1e-9) { k = m; lo = m + 1; } else hi = m - 1;
+  }
+  return k >= 0 ? total[k] : 0;
+}
+
+// A recipe's share of its plan over the measured part of the run (the warm-up left out).
+function measuredPct(doc, r) {
+  const end = doc.t[doc.t.length - 1];
+  const from = Math.min(doc.warmup_s, end);
+  const span = end - from;
+  if (!(r.plan_crafts_per_s > 0) || span <= 0) return null;
+  return (100 * (totalAt(doc.t, r.total, end) - totalAt(doc.t, r.total, from))) / (r.plan_crafts_per_s * span);
+}
+
+function niceStep(span, n) {
+  const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p;
+  return 10 * p;
+}
+function hourStep(h) {
+  for (const s of [0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48]) if (h / s <= 8) return s;
+  return 96;
+}
+
+const SVGNS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function div(cls, text) {
+  const e = document.createElement("div");
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// OKLab mixing for the diverging scale.
+function hexRgb(h) { return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); }
+const toLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const toSrgb = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+function oklab(hex) {
+  const [r, g, b] = hexRgb(hex).map(toLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function fromOklab([L, A, B]) {
+  const l = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B, 3);
+  const m = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B, 3);
+  const s = Math.pow(L - 0.0894841775 * A - 1.291485548 * B, 3);
+  const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  return "#" + rgb.map((c) => Math.round(Math.max(0, Math.min(1, toSrgb(c))) * 255).toString(16).padStart(2, "0")).join("");
+}
+// 0% .. 100% .. 200% and more, in 41 steps.
+const PCT_RAMP = (() => {
+  const [lo, mid, hi] = [oklab(VIZ.below), oklab(VIZ.mid), oklab(VIZ.above)];
+  const mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f);
+  return Array.from({ length: 41 }, (_, k) => (k <= 20 ? fromOklab(mix(lo, mid, k / 20)) : fromOklab(mix(mid, hi, (k - 20) / 20))));
+})();
+const pctColor = (p) => PCT_RAMP[Math.round(Math.max(0, Math.min(200, p)) / 5)];
+
+function drawHistory() {
+  const doc = HIST.docs[$("#histSource").value];
+  const box = $("#history");
+  box.textContent = "";
+  if (!doc) return;
+  const win = +$("#histWindow").value;
+  const end = doc.t[doc.t.length - 1];
+  $("#histInfo").textContent = `${doc.t.length} samples, one every ${doc.every_s} game s; ${hoursText(Math.min(doc.warmup_s, end))} warm-up, then measured to ${hoursText(end)}`;
+  const W = Math.max(360, box.clientWidth - 2);
+  box.append(outputChart(doc, win, W));
+  box.append(recipeHeat(doc, win, W, $("#histAll").checked));
+  if ($("#histTable").checked) box.append(historyTable(doc));
+}
+
+// Each target's output rate over the window before each moment, items/min, with its plan.
+function outputChart(doc, win, W) {
+  const wrap = div("hist-chart");
+  const outs = doc.outputs || [];
+  wrap.append(div("hist-title", "Output over game time"));
+  wrap.append(div("hist-sub muted", `items/min over the ${win >= 3600 ? hoursText(win) : win / 60 + " min"} before each moment; the dashed line is the plan`));
+  if (!outs.length) { wrap.append(div("muted", "no outputs recorded")); return wrap; }
+  const H = 190, m = { l: 46, r: 48, t: 8, b: 22 };
+  const pw = W - m.l - m.r, phh = H - m.t - m.b;
+  const t = doc.t, end = t[t.length - 1];
+  const rows = outs.map((o) => ratesOver(t, o.total, win).map((x) => x * 60));
+  const top = Math.max(...rows.flat(), ...outs.map((o) => o.plan_per_s * 60 * 1.15), 1e-9);
+  const ys = niceStep(top, 4), ymax = Math.ceil(top / ys) * ys;
+  const mag = Math.floor(Math.log10(ys) + 1e-9);
+  const tickDecimals = Math.max(0, -mag + (Math.abs(ys / Math.pow(10, mag) - 2.5) < 1e-9 ? 1 : 0));
+  const X = (s) => m.l + (s / end) * pw, Y = (v) => m.t + phh - (v / ymax) * phh;
+  const svg = svgEl("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "hist-svg", role: "img", "aria-label": "output rate over game time" });
+  // Warm-up: a recessive band.
+  const wu = Math.min(doc.warmup_s, end);
+  if (wu > 0) {
+    svg.append(svgEl("rect", { x: m.l, y: m.t, width: X(wu) - m.l, height: phh, fill: VIZ.grid, opacity: 0.35 }));
+    if (X(wu) - m.l > 54) svg.append(svgEl("text", { x: m.l + 4, y: m.t + 12, fill: VIZ.ink2, "font-size": 11 }, "warm-up"));
+  }
+  for (let v = 0; v <= ymax + 1e-9; v += ys) {
+    svg.append(svgEl("line", { x1: m.l, x2: m.l + pw, y1: Y(v), y2: Y(v), stroke: VIZ.grid, "stroke-width": 1 }));
+    svg.append(svgEl("text", { x: m.l - 6, y: Y(v) + 4, fill: VIZ.ink2, "font-size": 11, "text-anchor": "end", class: "num" }, v.toFixed(tickDecimals)));
+  }
+  const hs = hourStep(end / 3600);
+  for (let h = 0; h * 3600 <= end + 1e-6; h += hs) {
+    svg.append(svgEl("text", { x: X(h * 3600), y: H - 6, fill: VIZ.ink2, "font-size": 11, "text-anchor": "middle", class: "num" }, `${h} h`));
+  }
+  // One point a pixel at most.
+  const step = Math.max(1, Math.floor(t.length / pw));
+  outs.forEach((o, k) => {
+    const col = VIZ.series[k % VIZ.series.length];
+    const plan = o.plan_per_s * 60;
+    if (plan > 0) {
+      svg.append(svgEl("line", { x1: m.l, x2: m.l + pw, y1: Y(plan), y2: Y(plan), stroke: col, "stroke-width": 1, "stroke-dasharray": "5 4", opacity: 0.85 }));
+      svg.append(svgEl("text", { x: m.l + pw + 4, y: Y(plan) + 4, fill: VIZ.ink2, "font-size": 11 }, "plan"));
+    }
+    const pts = [];
+    for (let i = 0; i < t.length; i += step) pts.push(`${X(t[i]).toFixed(1)},${Y(rows[k][i]).toFixed(1)}`);
+    pts.push(`${X(end).toFixed(1)},${Y(rows[k][t.length - 1]).toFixed(1)}`);
+    svg.append(svgEl("polyline", { points: pts.join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  });
+  // The crosshair and its readout: every output at the nearest sample.
+  const cross = svgEl("line", { y1: m.t, y2: m.t + phh, stroke: VIZ.ink2, "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  const tip = div("hist-tip");
+  tip.hidden = true;
+  const hit = svgEl("rect", { x: m.l, y: m.t, width: pw, height: phh, fill: "transparent", tabindex: 0 });
+  const show = (px) => {
+    const s = Math.max(0, Math.min(end, ((px - m.l) / pw) * end));
+    let i = 0, lo = 0, hi = t.length - 1;
+    while (lo <= hi) { const mm = (lo + hi) >> 1; if (t[mm] <= s) { i = mm; lo = mm + 1; } else hi = mm - 1; }
+    cross.setAttribute("x1", X(t[i]));
+    cross.setAttribute("x2", X(t[i]));
+    cross.setAttribute("visibility", "visible");
+    tip.textContent = "";
+    tip.append(div("muted", `${hoursText(t[i])}${t[i] <= doc.warmup_s ? ", warm-up" : ""}`));
+    outs.forEach((o, k) => {
+      const row = div("hist-tip-row");
+      const key = document.createElement("span");
+      key.className = "key";
+      key.style.background = VIZ.series[k % VIZ.series.length];
+      const v = document.createElement("strong");
+      v.textContent = `${perMin(rows[k][i])}/min`;
+      const plan = o.plan_per_s * 60;
+      row.append(key, v, document.createTextNode(` ${o.item}${plan > 0 ? `, ${((100 * rows[k][i]) / plan).toFixed(0)}% of plan` : ""}`));
+      tip.append(row);
+    });
+    tip.hidden = false;
+    const x = X(t[i]);
+    tip.style.left = `${x + 12 + 200 > W ? x - 212 : x + 12}px`;
+    tip.style.top = `${m.t}px`;
+  };
+  hit.addEventListener("pointermove", (e) => show(e.offsetX));
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  hit.addEventListener("focus", () => show(m.l + pw));
+  hit.addEventListener("blur", () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  svg.append(hit);
+  const plot = div("hist-plot");
+  plot.append(svg, tip);
+  wrap.append(plot);
+  if (outs.length > 1) {
+    const lg = div("hist-legend");
+    outs.forEach((o, k) => {
+      const it = document.createElement("span");
+      const key = document.createElement("span");
+      key.className = "key";
+      key.style.background = VIZ.series[k % VIZ.series.length];
+      it.append(key, document.createTextNode(o.item));
+      lg.append(it);
+    });
+    wrap.append(lg);
+  }
+  return wrap;
+}
+
+// Every recipe's crafts as a share of its plan, by time: a row a recipe (lowest over the measured part first), a
+// column a window.
+function recipeHeat(doc, win, W, all) {
+  const wrap = div("hist-chart");
+  const t = doc.t, end = t[t.length - 1];
+  const rs = (doc.recipes || []).filter((r) => r.plan_crafts_per_s > 0).map((r) => ({ r, pct: measuredPct(doc, r) }));
+  rs.sort((a, b) => (a.pct ?? 1e9) - (b.pct ?? 1e9) || a.r.recipe.localeCompare(b.r.recipe));
+  const shown = all ? rs : rs.slice(0, 30);
+  wrap.append(div("hist-title", "Recipes against their plan"));
+  wrap.append(div("hist-sub muted", `crafts as a share of the plan, by ${win >= 3600 ? hoursText(win) : win / 60 + " min"}; ${shown.length < rs.length ? `the ${shown.length} lowest of ${rs.length}` : `all ${rs.length}`}, lowest over the measured part first`));
+  if (!shown.length) { wrap.append(div("muted", "no planned recipes recorded")); return wrap; }
+  const nb = Math.max(1, Math.ceil(end / win - 1e-9));
+  const label = 180, gap = 1;
+  const pw = W - label - 8;
+  const rowH = all ? Math.max(5, Math.min(14, Math.floor(420 / shown.length))) : 14;
+  const H = shown.length * rowH + 20;
+  const cells = shown.map(({ r }) => {
+    const v = [];
+    for (let b = 0; b < nb; b++) {
+      const a = b * win, z = Math.min(end, (b + 1) * win);
+      const crafts = totalAt(t, r.total, z) - totalAt(t, r.total, a);
+      v.push(z > a ? (100 * crafts) / (r.plan_crafts_per_s * (z - a)) : 0);
+    }
+    return v;
+  });
+  const cv = document.createElement("canvas");
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  cv.style.width = `${W}px`;
+  cv.style.height = `${H}px`;
+  cv.className = "hist-heat";
+  cv.tabIndex = 0;
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  g.font = "12px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  g.textBaseline = "middle";
+  const cw = pw / nb;
+  shown.forEach(({ r }, i) => {
+    const y = i * rowH;
+    if (rowH >= 10) {
+      g.fillStyle = VIZ.ink;
+      let txt = r.recipe;
+      while (txt.length > 4 && g.measureText(txt).width > label - 8) txt = txt.slice(0, -2);
+      if (txt !== r.recipe) txt = txt.slice(0, -1) + "…";
+      g.fillText(txt, 0, y + rowH / 2);
+    }
+    for (let b = 0; b < nb; b++) {
+      g.fillStyle = pctColor(cells[i][b]);
+      g.fillRect(label + b * cw, y, Math.max(1, cw - (cw >= 4 ? gap : 0)), rowH - (rowH >= 6 ? gap : 0));
+    }
+  });
+  // Where the warm-up ends.
+  const wu = Math.min(doc.warmup_s, end);
+  if (wu > 0 && wu < end) {
+    g.fillStyle = VIZ.ink2;
+    g.fillRect(label + (wu / win) * cw - 0.5, 0, 1, shown.length * rowH);
+  }
+  g.fillStyle = VIZ.ink2;
+  g.font = "11px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  g.textAlign = "center";
+  const hs = hourStep(end / 3600);
+  for (let h = 0; h * 3600 <= end + 1e-6; h += hs) g.fillText(`${h} h`, label + ((h * 3600) / win) * cw, shown.length * rowH + 10);
+  const tip = div("hist-tip");
+  tip.hidden = true;
+  const at = (px, py) => {
+    const i = Math.floor(py / rowH), b = Math.floor((px - label) / cw);
+    if (i < 0 || i >= shown.length || b < 0 || b >= nb) return null;
+    return [i, b];
+  };
+  const show = (i, b, px, py) => {
+    const r = shown[i].r, p = cells[i][b];
+    const a = b * win, z = Math.min(end, (b + 1) * win);
+    tip.textContent = "";
+    const v = document.createElement("strong");
+    v.textContent = `${p.toFixed(0)}% of plan`;
+    tip.append(v, div("", r.recipe));
+    tip.append(div("muted", `${hoursText(a)} to ${hoursText(z)}: ${perMin((p / 100) * r.plan_crafts_per_s * 60)} crafts/min of ${perMin(r.plan_crafts_per_s * 60)} planned, ${r.machines} machine${r.machines === 1 ? "" : "s"}`));
+    const mp = shown[i].pct;
+    if (mp != null) tip.append(div("muted", `${mp.toFixed(0)}% over the measured part`));
+    tip.hidden = false;
+    tip.style.left = `${px + 14 + 260 > W ? px - 274 : px + 14}px`;
+    tip.style.top = `${Math.max(0, py - 10)}px`;
+  };
+  cv.addEventListener("pointermove", (e) => {
+    const h = at(e.offsetX, e.offsetY);
+    if (!h) { tip.hidden = true; return; }
+    show(h[0], h[1], e.offsetX, e.offsetY);
+  });
+  cv.addEventListener("pointerleave", () => { tip.hidden = true; });
+  cv.addEventListener("focus", () => show(0, nb - 1, label + pw - 1, 0));
+  cv.addEventListener("blur", () => { tip.hidden = true; });
+  const plot = div("hist-plot");
+  plot.append(cv, tip);
+  wrap.append(plot);
+  // The scale: below plan, at plan, above.
+  const lg = div("hist-legend");
+  const bar = document.createElement("span");
+  bar.className = "ramp";
+  bar.style.background = `linear-gradient(to right, ${PCT_RAMP.join(", ")})`;
+  lg.append(document.createTextNode("0%"), bar, document.createTextNode("200% and more; grey at the plan (100%), the grey line ends the warm-up"));
+  wrap.append(lg);
+  return wrap;
+}
+
+// The numbers: each output and recipe over the measured part.
+function historyTable(doc) {
+  const wrap = div("hist-chart");
+  wrap.append(div("hist-title", "Over the measured part"));
+  const end = doc.t[doc.t.length - 1];
+  const from = Math.min(doc.warmup_s, end), span = Math.max(1e-9, end - from);
+  const tb = document.createElement("table");
+  tb.className = "hist-table";
+  const row = (cells, head) => {
+    const tr = document.createElement("tr");
+    cells.forEach((c, k) => {
+      const td = document.createElement(head ? "th" : "td");
+      td.textContent = c;
+      if (k > 0) td.className = "num";
+      tr.append(td);
+    });
+    tb.append(tr);
+  };
+  row(["", "machines", "planned /min", "measured /min", "of plan"], true);
+  for (const o of doc.outputs || []) {
+    const got = ((totalAt(doc.t, o.total, end) - totalAt(doc.t, o.total, from)) / span) * 60;
+    row([`${o.item} (output)`, "", perMin(o.plan_per_s * 60), perMin(got), o.plan_per_s > 0 ? `${((100 * got) / (o.plan_per_s * 60)).toFixed(0)}%` : ""]);
+  }
+  const rs = (doc.recipes || []).map((r) => ({ r, pct: measuredPct(doc, r) }));
+  rs.sort((a, b) => (a.pct ?? 1e9) - (b.pct ?? 1e9) || a.r.recipe.localeCompare(b.r.recipe));
+  for (const { r, pct } of rs) {
+    const got = ((totalAt(doc.t, r.total, end) - totalAt(doc.t, r.total, from)) / span) * 60;
+    row([r.recipe, String(r.machines), perMin(r.plan_crafts_per_s * 60), perMin(got), pct == null ? "" : `${pct.toFixed(0)}%`]);
+  }
+  wrap.append(tb);
+  return wrap;
 }
 
 $("#verdicts").addEventListener("click", async (ev) => {
@@ -347,7 +736,9 @@ function openPhaseOpts(phase) {
   const checked = phase === "sim" || phase === "check";
   $("#optFresh").closest("label").hidden = !limited && phase !== "check";
   $("#optLevel").closest("label").hidden = !checked;
+  $("#optHistory").closest("label").hidden = !checked;
   $("#optFlags").closest("label").hidden = !checked;
+  $("#optHistory").value = "";
   $("#optLimit").value = "";
   $("#optUntil").checked = false;
   $("#optThreads").value = "";
@@ -375,8 +766,9 @@ $("#optGo").addEventListener("click", async () => {
     body.fresh = $("#optFresh").checked;
   }
   if (optPhase === "sim" || optPhase === "check") {
-    body.level = $("#optLevel").value;
-    body.check_flags = $("#optFlags").value.trim();
+    if ($("#optLevel").value) body.level = $("#optLevel").value;
+    const hist = parseFloat($("#optHistory").value);
+    body.check_flags = [$("#optFlags").value.trim(), hist > 0 ? `--history-s ${hist}` : ""].filter(Boolean).join(" ");
     if (optPhase === "check") body.fresh = $("#optFresh").checked;
   }
   try {
@@ -1488,6 +1880,7 @@ const JOB_FORM = [
   { title: "Search", fields: [
     ["time budget (s)", "search.time_budget_s", "num", { placeholder: "default", tip: "a factory of blocks gives its blocks blocks.block_time_share of it" }],
     ["threads", "search.threads", "int", { placeholder: "default" }],
+    ["stop after (valid layouts)", "search.stop_after", "int", { placeholder: "the whole budget", tip: "end the search at this many valid layouts instead of the budget; a factory of blocks ends blocks.refine_s (60 s) after every block has a layout. A phase started with a time limit ignores it" }],
     ["seeds per size", "search.seeds_per_size", "int", { placeholder: "default" }],
     ["seed", "search.seed", "int", { placeholder: "default" }],
     ["box aspect (w/h)", "box.aspect", "num", { placeholder: "1" }],
@@ -1505,6 +1898,12 @@ const JOB_FORM = [
   ] },
   { title: "Sushi loop", toggle: "sushi", on: { max_rate: 0.01 }, note: "items made and used inside, slower than this, share one belt loop", fields: [
     ["max rate (/s)", "sushi.max_rate", "num", { step: "any" }],
+  ] },
+  { title: "Checks after emit", toggle: "checks", on: { sim: true, level: "L0" }, note: "the flow model (minutes) and the game check (hours, where Factorio is installed) run after every emit", fields: [
+    ["flow model", "checks.sim", "check", { def: true }],
+    ["game check", "checks.game", "check", { tip: "only where the game is found (FACTORIO)" }],
+    ["level", "checks.level", "select", { options: ["L0", "L1c", "L1", "L1s", "L2", "L2s", "L3", "L3s", "L4", "L5"], none: "L0" }],
+    ["history every (game s)", "checks.history_s", "num", { placeholder: "none", tip: "record crafts and outputs over game time, for the History graphs" }],
   ] },
   { title: "Power, fluids, products", fields: [
     ["power", "power.mode", "select", { options: ["set-cover", "lattice", "none"], none: "set-cover" }],

@@ -246,6 +246,10 @@ pub struct RunConfiguration {
     /// [SushiConfig]. None: off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sushi: Option<SushiConfig>,
+    /// What runs after every emit: the flow model and the game check, see [ChecksConfig]. None: neither (they run
+    /// when started).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checks: Option<ChecksConfig>,
     #[serde(default)]
     pub tricks: IndexMap<String, bool>,
 
@@ -442,6 +446,32 @@ pub struct MixedOutput {
 pub struct SushiConfig {
     /// Items/s: an item goes on the sushi belt when its machines make fewer than this many in all.
     pub max_rate: f64,
+}
+
+/// The help levels a check runs at, from the most help to none (fo_check::Level).
+pub const HELP_LEVELS: [&str; 10] = ["L5", "L4", "L3s", "L2s", "L3", "L2", "L1", "L1c", "L1s", "L0"];
+
+/// The checks after every emit (the job queue and `fo run` add their phases): the flow model (phase sim, minutes) and
+/// the game check (phase check, hours; only where the game is installed: FACTORIO, FACTORIO_USER_DIR), both at one help
+/// level. With [history_s] each records, every that many game seconds, the crafts so far by recipe and what each output
+/// took so far (<phase>/history.json, drawn by the browser UI).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ChecksConfig {
+    /// The flow model after emit.
+    pub sim: bool,
+    /// The game check after emit (said and left out where no game is found).
+    pub game: bool,
+    /// Their help level (L5 to L0, see fo_check::Level); also the level of either started without one.
+    pub level: String,
+    /// Game seconds between history samples; 0: no history.
+    pub history_s: f64,
+}
+
+impl Default for ChecksConfig {
+    fn default() -> Self {
+        ChecksConfig { sim: true, game: false, level: "L0".into(), history_s: 0.0 }
+    }
 }
 
 /// Aquilo heating. With mode "pipes" every entity that freezes (everything but chests and, unless [poles], electric
@@ -992,6 +1022,15 @@ impl RunConfiguration {
         if let Some(s) = &self.sushi {
             ensure!(s.max_rate.is_finite() && s.max_rate > 0.0, "sushi.max_rate must be above 0");
         }
+        if let Some(c) = &self.checks {
+            ensure!(c.history_s.is_finite() && c.history_s >= 0.0, "checks.history_s must be 0 or more");
+            ensure!(
+                HELP_LEVELS.contains(&c.level.as_str()),
+                "checks.level must be a help level ({}), not {}",
+                HELP_LEVELS.join(", "),
+                c.level
+            );
+        }
         ensure!(!self.inserters.allowed.is_empty(), "inserters.allowed is empty");
         ensure!(
             (1..=data::MAX_BELT_STACK).contains(&self.belt_stack_size),
@@ -1150,5 +1189,20 @@ mod tests {
         assert_eq!(b.bot_provider_slots, Some(2));
         assert_eq!(b.stitch, "router");
         assert_eq!(trick_ids().count(), 32);
+    }
+
+    #[test]
+    fn the_checks_section() {
+        let c: RunConfiguration =
+            serde_json::from_str(r#"{"targets": [{"name": "a", "amount": 1}], "checks": {"history_s": 60}}"#).unwrap();
+        assert_eq!(c.checks, Some(ChecksConfig { sim: true, game: false, level: "L0".into(), history_s: 60.0 }));
+        c.validate().unwrap();
+        let bad = |j: &str| serde_json::from_str::<RunConfiguration>(j).map_or(true, |c| c.validate().is_err());
+        assert!(bad(r#"{"targets": [{"name": "a", "amount": 1}], "checks": {"level": "L9"}}"#));
+        assert!(bad(r#"{"targets": [{"name": "a", "amount": 1}], "checks": {"history_s": -1}}"#));
+        assert!(bad(r#"{"targets": [{"name": "a", "amount": 1}], "checks": {"sims": true}}"#));
+        // (Without the section none is written back.)
+        let c: RunConfiguration = serde_json::from_str(r#"{"targets": [{"name": "a", "amount": 1}]}"#).unwrap();
+        assert!(!serde_json::to_string(&c).unwrap().contains("checks"));
     }
 }

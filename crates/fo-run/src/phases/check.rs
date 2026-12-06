@@ -8,9 +8,10 @@
 //! game is saved to the checkpoint first). The game is found through FACTORIO (the binary) and FACTORIO_USER_DIR (its
 //! mods and settings), as fo-check finds it.
 
-use super::sim::level_options;
+use super::sim::{level_options, series_inputs};
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
+use crate::series;
 use crate::verdicts::{self, LevelVerdict};
 use anyhow::{bail, Result};
 use fo_check::{check, CheckEnd, CheckInputs, Control, GameEnv};
@@ -44,6 +45,8 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     }
     let inputs = CheckInputs::from_run_folder(&ctx.run.root)?;
     ctx.say(&format!("{} ({}): the game check", level.name, level.label));
+    // (A series from an earlier run is not this one's.)
+    let _ = std::fs::remove_file(out.join("series.json"));
 
     let last: Mutex<String> = Mutex::new(String::new());
     let lines = std::sync::atomic::AtomicUsize::new(0);
@@ -91,6 +94,21 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             std::fs::write(out.join("verdict.json"), serde_json::to_string_pretty(&j)?)?;
             let pct = |t: &fo_check::judge::Total| if t.planned > 0.0 { 100.0 * t.got / t.planned } else { 0.0 };
             let (warmup, measure) = (options.warmup.f(), options.measure.f());
+            let samples = series::from_game(&r.report);
+            if !samples.is_empty() {
+                let (targets, plan) = series_inputs(ctx);
+                let head = series::Head {
+                    kind: "game".into(),
+                    level: level.name.to_string(),
+                    label: level.label.to_string(),
+                    every_s: options.history_s,
+                    warmup_s: warmup,
+                    measure_s: measure,
+                };
+                let doc = series::document(&head, &samples, plan.as_ref(), &targets);
+                std::fs::write(out.join("series.json"), serde_json::to_string(&doc)?)?;
+                ctx.say(&format!("history: {} samples (check/series.json)", samples.len()));
+            }
             verdicts::record(
                 &out,
                 &LevelVerdict {

@@ -2766,6 +2766,10 @@ local function flows(run, counting)
         end
         if n > 0 then
           if counting then add(s.items, k, n) end
+          if run.params.history_s then
+            run.out_all = run.out_all or {}
+            add(run.out_all, k, n)
+          end
           s.inv.remove { name = it.name, quality = it.quality, count = n }
         end
       end
@@ -3012,7 +3016,7 @@ local function finish(run)
       return { exits = n, opened = opened, open_s = secs_open } end)() or nil,
     voided = run.voided, voided_measure = run.voided_measure, voided_by = run.voided_by, relief_built = run.rb, relief_exits = run.rx, loop_valves = run.lv, duty_clocks = run.duty_clocks, relief_fluid_ports = run.rgates and (function() local o = {}
       for _, g in pairs(run.rgates) do if g.e.valid then o[#o + 1] = { fluid = g.filter.name, x = bp_pos(run, g.e.position).x, y = bp_pos(run, g.e.position).y, open_s = g.open_s or 0, out = g.out, out_measure = g.out_measure, makers = g.makers and #g.makers or nil, no_segment = g.no_segment } end end
-      return o end)() or nil, relieved = run.relieved, relieved_measure = run.relieved_measure, relieved_by = run.relieved_by, relief_errors = run.relief_errors, void_kept = run.void_kept, moved = run.moved, moved_measure = run.moved_measure, stored = run.store, stored_fluids = run.fstore, timeline = run.timeline, orphan_s = run.orphan_s,
+      return o end)() or nil, relieved = run.relieved, relieved_measure = run.relieved_measure, relieved_by = run.relieved_by, relief_errors = run.relief_errors, void_kept = run.void_kept, moved = run.moved, moved_measure = run.moved_measure, stored = run.store, stored_fluids = run.fstore, timeline = run.timeline, history = run.history, orphan_s = run.orphan_s,
     pumped = run.pumped, pumped_measure = run.pumped_measure,
     fluid_gates = run.fgates and (function() local o = {}
       for _, g in pairs(run.fgates) do if g.e.valid then o[#o + 1] = { fluid = g.filter.name, x = bp_pos(run, g.e.position).x, y = bp_pos(run, g.e.position).y, open_s = g.opened or 0,
@@ -3783,6 +3787,25 @@ local function timeline(run)
   local bt = {}
   for k, v in pairs(run.bootstrapped or {}) do bt[k] = v end
   run.timeline[#run.timeline + 1] = { h = (game.tick - run.t0) / 216000, phase = run.phase, pf = pf, store = st, seeded = sd, voided = vd, boot = bt }
+end
+
+-- params.history_s (S): every S game seconds from t0, the crafts finished so far by recipe and what each output took
+-- so far (report "history"), for the run's graphs (fo-run writes check/history.json from it).
+local function history(run)
+  local every = run.params.history_s
+  if not every or every <= 0 or not run.machines or not run.t0 then return end
+  local step = math.max(1, math.floor(every * 60 + 0.5))
+  if (game.tick - run.t0) % step ~= 0 then return end
+  local pf = {}
+  for _, m in pairs(run.machines) do
+    local e = m.e
+    local r = e.valid and (e.get_recipe() or (m.plan_recipe and prototypes.recipe[m.plan_recipe]))
+    if r then pf[r.name] = (pf[r.name] or 0) + e.products_finished end
+  end
+  local out = {}
+  for k, v in pairs(run.out_all or {}) do out[k] = v end
+  run.history = run.history or {}
+  run.history[#run.history + 1] = { t = (game.tick - run.t0) / 60, phase = run.phase, pf = pf, out = out }
 end
 
 -- params.out_share (F): a maker with inserters onto several belt networks gives each its planned share. An inserter
@@ -5017,6 +5040,7 @@ script.on_event(defines.events.on_tick, function()
   overflow_last(run)
   provider_level(run)
   timeline(run)
+  history(run)
   virtual_pumps(run)
   -- params.governor (recipe -> planned crafts/s per machine): a machine ahead of governor_factor (2) times its plan,
   -- plus 10 crafts, waits while a machine fed from the same belt stands short of one of its item ingredients (one item

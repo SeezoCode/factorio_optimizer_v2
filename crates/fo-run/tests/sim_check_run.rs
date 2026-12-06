@@ -112,13 +112,30 @@ fn the_flow_model_passes_a_valid_factory_at_level_0() {
         Phase::Sim,
         PhaseOptions {
             level: Some("L0".into()),
-            check_flags: flags("--warmup 600 --measure 3600"),
+            check_flags: flags("--warmup 600 --measure 3600 --history-s 120"),
             ..Default::default()
         },
     );
     let log = log_of(&run, Phase::Sim);
     assert_eq!(o.state, "done", "{}\n{log}", o.summary);
     assert!(o.summary.starts_with("L0: PASS"), "{}\n{log}", o.summary);
+    // The history (--history-s): a sample every 2 game minutes, every planned recipe and each target's output, the
+    // totals never falling; the samples are not kept twice in the report.
+    let series: Value =
+        serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("series.json")).unwrap()).unwrap();
+    let t: Vec<f64> = series["t"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    assert!((34..=36).contains(&t.len()), "{} samples", t.len());
+    assert_eq!(t[0], 120.0);
+    assert_eq!(series["warmup_s"], 600.0);
+    for o in series["outputs"].as_array().unwrap() {
+        let total: Vec<f64> = o["total"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        assert_eq!(total.len(), t.len());
+        assert!(total.windows(2).all(|w| w[1] >= w[0]) && *total.last().unwrap() > 0.0, "{}: {total:?}", o["item"]);
+        assert!(o["plan_per_s"].as_f64().unwrap() > 0.0);
+    }
+    let recipes = series["recipes"].as_array().unwrap();
+    assert!(recipes.iter().all(|r| r["machines"].as_u64().unwrap() > 0), "a recipe not in the plan");
+    assert!(recipes.iter().any(|r| r["recipe"] == "automation-science-pack"));
     assert!(
         o.summary.contains("automation-science-pack") && o.summary.contains("logistic-science-pack"),
         "{}",
@@ -127,6 +144,7 @@ fn the_flow_model_passes_a_valid_factory_at_level_0() {
     let report: Value =
         serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("report.json")).unwrap()).unwrap();
     assert_eq!(report["pass"], true);
+    assert_eq!(report["series"], serde_json::json!([]));
     for item in ["automation-science-pack", "logistic-science-pack"] {
         let pct = report["ports"][item]["pct"].as_f64().unwrap();
         assert!(pct >= 95.0, "{item} at {pct}% of its plan\n{log}");

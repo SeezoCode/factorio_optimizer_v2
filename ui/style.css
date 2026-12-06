@@ -163,3 +163,23 @@ canvas#view.drag { cursor: grabbing; }
 .results-grid .m { display: block; font-size: 11px; color: var(--muted); }
 .results-grid .m.m-pass { color: #8fc98f; }
 .results-grid .note { color: var(--muted); font-style: italic; }
+/* History: the flow model's and the game check's runs over game time. */
+.history { padding: 6px 8px 10px; }
+.hist-chart { margin: 4px 0 14px; }
+.hist-title { font-weight: 600; }
+.hist-sub { font-size: 12px; margin-bottom: 4px; }
+.hist-plot { position: relative; }
+.hist-svg, .hist-heat { display: block; }
+.hist-svg .num, .hist-table .num { font-variant-numeric: tabular-nums; }
+.hist-heat:focus, .hist-svg rect:focus { outline: 1px solid var(--muted); }
+.hist-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; font-size: 12px; max-width: 260px; }
+.hist-tip strong { color: var(--text); }
+.hist-tip-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hist-tip .key, .hist-legend .key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
+.hist-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hist-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.hist-legend .ramp { display: inline-block; width: 160px; height: 8px; border-radius: 2px; }
+.hist-table { border-collapse: collapse; font-size: 12px; }
+.hist-table th, .hist-table td { padding: 2px 10px 2px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.hist-table th { color: var(--muted); font-weight: normal; }
+.hist-table .num { text-align: right; }

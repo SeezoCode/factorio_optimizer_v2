@@ -44,7 +44,7 @@ pub struct Options {
     /// Hourly snapshots and a report at the end (`--diagnose`), every H game hours (`--diagnose-every H`).
     pub diagnose: bool,
     pub diagnose_every_h: Option<f64>,
-    /// Crafts by recipe every N game seconds (`--series N`).
+    /// Crafts by recipe, and what each target's output took, every N game seconds (`--series N`; both so far).
     pub series_every_s: Option<u64>,
     /// Every machine's crafts, status and cell decision every N ticks for the first 6000 ticks (`--mseries N`).
     pub mseries_every: Option<u64>,
@@ -569,7 +569,13 @@ impl Sim {
         }
         if w.tick >= self.next_series {
             let pf = crafts_by_recipe(w);
-            self.series.push(serde_json::json!({"t": w.tick - t0, "pf": pf}));
+            // (And what each target's output took so far, for a run's history: fo-run's sim/history.json.)
+            let out: BTreeMap<String, i64> = self
+                .targets
+                .iter()
+                .map(|&t| (w.sig.bare(t).to_string(), w.sinks.iter().map(|k| inv_get(&k.taken, t)).sum()))
+                .collect();
+            self.series.push(serde_json::json!({"t": w.tick - t0, "pf": pf, "out": out}));
             self.next_series += self.series_every.unwrap();
         }
         if w.tick >= self.next_hour {

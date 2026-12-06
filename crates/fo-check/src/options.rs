@@ -157,6 +157,9 @@ options! {
     measure: PyNum = PyNum::Int(300), "--measure", Kind::Float;
     /// game.speed while running (1000: as fast as it goes)
     speed: PyNum = PyNum::Int(1000), "--speed", Kind::Float;
+    /// game seconds between history samples (crafts by recipe and what each output took, both so far; the report's
+    /// "history"); 0: none. Not verify.py's: it goes into the params table only when set
+    history_s: f64 = 0.0, "--history-s", Kind::Float;
     /// how far below plan an output may be
     tolerance: f64 = 0.05, "--tolerance", Kind::Float;
     /// comma-separated mods to enable (default: the job's data file's mods)
@@ -753,6 +756,18 @@ impl Level {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_job_knows_every_level() {
+        let names: Vec<&str> = Level::all().iter().map(|l| l.name).collect();
+        assert_eq!(names, fo_core::config::HELP_LEVELS);
+    }
+
+    #[test]
+    fn history_goes_into_the_params_only_when_set() {
+        assert_eq!(Options::parse_args::<&str>(&[]).unwrap().1.history_s, 0.0);
+        assert_eq!(Options::parse_args(&["--history-s", "60"]).unwrap().1.history_s, 60.0);
+    }
 
     #[test]
     fn parses_as_argparse() {

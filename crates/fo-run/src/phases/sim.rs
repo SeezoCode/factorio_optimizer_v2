@@ -16,6 +16,7 @@
 
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
+use crate::series;
 use crate::verdicts::{self, LevelVerdict};
 use anyhow::{anyhow, Context, Result};
 use flow_sim::model::{mods_of, model_from_blueprint, raw_root_data, Protos};
@@ -31,12 +32,34 @@ use std::time::Instant;
 /// The level a sim or check phase runs at when none is given.
 pub const DEFAULT_LEVEL: &str = "L0";
 
-/// The level and its options from the phase options (`--level`, `--check-flags`).
+/// The level and its options from the phase options (`--level`, `--check-flags`), else from the job's checks section
+/// (its level, its history_s as --history-s), else L0 and no history.
 pub fn level_options(ctx: &Ctx) -> Result<(Level, fo_check::Options)> {
-    let name = ctx.opts.level.clone().unwrap_or_else(|| DEFAULT_LEVEL.to_string());
+    let checks = ctx.run.config().ok().and_then(|c| c.checks);
+    let name = ctx
+        .opts
+        .level
+        .clone()
+        .or_else(|| checks.as_ref().map(|c| c.level.clone()))
+        .unwrap_or_else(|| DEFAULT_LEVEL.to_string());
     let level = Level::parse(&name)?;
-    let options = level.options_with(&ctx.opts.check_flags)?;
+    let mut options = level.options_with(&ctx.opts.check_flags)?;
+    if let Some(h) = checks.map(|c| c.history_s).filter(|h| *h > 0.0) {
+        if !ctx.opts.check_flags.iter().any(|f| f.starts_with("--history")) {
+            options.history_s = h;
+        }
+    }
     Ok((level, options))
+}
+
+/// The run's targets (item, items/s) and plan, for a series document.
+pub fn series_inputs(ctx: &Ctx) -> (Vec<(String, f64)>, Option<Value>) {
+    let targets =
+        ctx.run.config().map(|c| c.targets.iter().map(|t| (t.name.clone(), t.amount)).collect()).unwrap_or_default();
+    let plan = std::fs::read_to_string(ctx.run.dir(Phase::Plan).join("plan.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok());
+    (targets, plan)
 }
 
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
@@ -50,6 +73,9 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let data_text = fo_check::inputs::data_text(&data_path, &env.repo)
         .ok_or_else(|| anyhow!("no game data file {data_path} (on disk or built in)"))?;
     let prepared = build_params(&inputs, &options, &env)?;
+    // (A series from an earlier run is not this one's.)
+    let _ = std::fs::remove_file(ctx.run.dir(Phase::Sim).join("series.json"));
+    let history_s = prepared.params.get("history_s").and_then(|h| h.as_f64()).filter(|h| *h > 0.0);
     for l in &prepared.lines {
         ctx.say(l);
     }
@@ -79,7 +105,11 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
 
     // The Lua flow programs (mods/flow-combinator/programs) for levels with flow combinators.
     let programs = find_programs(&env.repo).unwrap_or_default();
-    let sim_opts = flow_sim::run::Options { seed: Some(7), ..Default::default() };
+    let sim_opts = flow_sim::run::Options {
+        seed: Some(7),
+        series_every_s: history_s.map(|h| (h.round() as u64).max(1)),
+        ..Default::default()
+    };
     let warmup = prepared.params["warmup_s"].as_f64().unwrap_or(level.warmup_s as f64);
     let measure = prepared.params["measure_s"].as_f64().unwrap_or(level.measure_s as f64);
     ctx.say(&format!(
@@ -142,7 +172,24 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         ctx.log.emit("status", json!({ "status": status() }));
     }
     let report = report.expect("the run ended");
-    std::fs::write(dir.join("report.json"), serde_json::to_string_pretty(&report.to_json())?)?;
+    let mut report_json = report.to_json();
+    if let Some(every) = sim_opts.series_every_s {
+        let (targets, plan) = series_inputs(ctx);
+        let head = series::Head {
+            kind: "model".into(),
+            level: level.name.to_string(),
+            label: level.label.to_string(),
+            every_s: every as f64,
+            warmup_s: warmup,
+            measure_s: measure,
+        };
+        let doc = series::document(&head, &series::from_model(&report.series), plan.as_ref(), &targets);
+        std::fs::write(dir.join("series.json"), serde_json::to_string(&doc)?)?;
+        // (The samples are in series.json.)
+        report_json["series"] = json!([]);
+        ctx.say(&format!("history: {} samples, every {every} game s (sim/series.json)", report.series.len()));
+    }
+    std::fs::write(dir.join("report.json"), serde_json::to_string_pretty(&report_json)?)?;
     // The verdict in brief, for the page: level, pass, each port, the packs by hour, the recipes furthest short.
     let mut short: Vec<_> = report.recipes.iter().filter(|x| x.planned > 0.0 && x.pct < 95.0).collect();
     short.sort_by(|a, b| a.pct.total_cmp(&b.pct));

@@ -162,12 +162,37 @@ impl Queue {
         }
     }
 
+    /// After an emit: the checks the job's checks section asks for, at its level (the phases read its history_s). The
+    /// game check only where the game is found. What was queued or left out, in a few words.
+    pub fn add_checks(&mut self, run: &str) -> Vec<String> {
+        let dir = RunDir { root: self.runs.join(run) };
+        let Some(checks) = dir.config().ok().and_then(|c| c.checks) else { return vec![] };
+        let opts = PhaseOptions { level: Some(checks.level.clone()), ..Default::default() };
+        let mut said = vec![];
+        let mut queue = |q: &mut Queue, phase: Phase| match q.add(run, phase, opts.clone()) {
+            Ok(_) => said.push(format!("{phase} at {} queued", checks.level)),
+            Err(e) => said.push(format!("{phase} not queued: {e:#}")),
+        };
+        if checks.sim {
+            queue(self, Phase::Sim);
+        }
+        if checks.game {
+            if fo_check::GameEnv::from_env().binary.is_file() {
+                queue(self, Phase::Check);
+            } else {
+                said.push("no game here for the game check (FACTORIO)".into());
+            }
+        }
+        said
+    }
+
     /// One look at everything: finished children, time limits, phases to start.
     pub fn tick(&mut self) {
         let now = now_s();
         let mut changed = false;
+        let mut emitted: Vec<usize> = vec![];
         // Children that ended.
-        for it in self.items.iter_mut().filter(|i| i.state == "running") {
+        for (k, it) in self.items.iter_mut().enumerate().filter(|(_, i)| i.state == "running") {
             let exited = match self.children.get_mut(&it.id) {
                 Some(c) => match c.try_wait() {
                     Ok(Some(st)) => Some(st.code()),
@@ -197,7 +222,17 @@ impl Queue {
                         format!("the process ended (exit code {})", code.map_or("none".into(), |c| c.to_string()));
                 }
                 run.release(it.phase);
+                if it.phase == Phase::Emit && it.state == "done" {
+                    emitted.push(k);
+                }
                 changed = true;
+            }
+        }
+        for k in emitted {
+            let said = self.add_checks(&self.items[k].run.clone());
+            if !said.is_empty() {
+                let it = &mut self.items[k];
+                it.message = format!("{}; then {}", it.message, said.join(", "));
             }
         }
         // Time limits: stop now, then kill.

@@ -2,7 +2,8 @@
 //!
 //! ```text
 //! fo new <job.json> [--name N] [--runs DIR] [--tuning T]     a run folder for a job
-//! fo run <job.json | run folder> [--until PHASE] [...]       its phases in order (stitch only when --until says so)
+//! fo run <job.json | run folder> [--until PHASE] [...]       its phases in order (stitch only when --until says so;
+//!                                                           sim and check as the job's checks section says)
 //! fo phase <run> <phase> [--limit S] [--until-stopped] [--threads N] [--fresh] [--level L] [--check-flags F]
 //! fo status <run>                                            every phase and where it stands
 //! fo cmd <run> <phase|*> <text...>                           a command to the running phase, and its answer
@@ -89,8 +90,9 @@ enum Command {
         #[arg(long)]
         tuning: Option<PathBuf>,
     },
-    /// A job's phases in order: plan, then split and blocks (a factory of blocks) or search (one box), then emit.
-    /// Stitching runs on command only: give --until stitch or --until emit to include it.
+    /// A job's phases in order: plan, then split and blocks (a factory of blocks) or search (one box), then emit,
+    /// then the flow model and the game check as the job's checks section says. Stitching runs on command only: give
+    /// --until stitch or --until emit to include it.
     Run {
         /// A job file (a new run folder is made for it) or a run folder.
         target: PathBuf,
@@ -266,8 +268,20 @@ fn real_main(cli: Cli) -> Result<()> {
                 let phases = run.phases()?;
                 let Some(&p) = phases.get(i) else { break };
                 i += 1;
+                // The checks after emit: as the job's checks section says, or when --until names them.
                 if matches!(p, Phase::Sim | Phase::Check) {
-                    break;
+                    let checks = run.config()?.checks;
+                    let asked = match p {
+                        Phase::Sim => checks.as_ref().is_some_and(|c| c.sim),
+                        _ => checks.as_ref().is_some_and(|c| c.game),
+                    };
+                    if !asked && until != Some(p) {
+                        continue;
+                    }
+                    if p == Phase::Check && !fo_check::GameEnv::from_env().binary.is_file() {
+                        println!("no game here for the game check (FACTORIO): left out");
+                        continue;
+                    }
                 }
                 // Stitching only on command: here, only when --until names it or a later phase.
                 let wanted_stitch = until.is_some_and(|u| {
