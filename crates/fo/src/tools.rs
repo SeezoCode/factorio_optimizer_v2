@@ -1,5 +1,5 @@
 //! The diagnostic tools: ports of the Kotlin version's environment-driven tests (DiagTest, RecheckTest and
-//! BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest). Instead of pictures, the layouts they make go into a run
+//! BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest, TemplateDiagTest). Instead of pictures, the layouts they make go into a run
 //! folder's diag/ and the browser UI draws them like any other layout of the run.
 //!
 //! ```text
@@ -7,6 +7,7 @@
 //! fo recheck <run> [--block N] [--factory] [--surplus]               saved block layouts validated again
 //! fo sweep <spec.tsv> [--threads N] [--out sweep.tsv]                tuning sweep: one TSV line per trial
 //! fo fuzz --minutes M [--threads N] [--seed S] [--out DIR]           random jobs at roomy sizes, to find bugs
+//! fo templates <run> [--block N] [--caps]                            why a factory run's blocks got no template
 //! ```
 
 use crate::{new_run, read};
@@ -56,6 +57,10 @@ pub enum Tool {
     /// machines) and tried at roomy sizes (4 then 6 times the machine area, up to three seeds each). One line per job
     /// goes to results.tsv; a failing job is saved as job_<id>.json (replay it with fo diag) with its layout.
     Fuzz(FuzzArgs),
+    /// Why a factory run's blocks got no ready-made layout (TemplateDiagTest): each block's machines and ports, the
+    /// machine-column templates found for it (their sizes) and the notes on why there are none, and the ports a
+    /// template leaves out. With --caps: the recipes the split keeps in blocks of their own, each with its cap.
+    Templates(TemplatesArgs),
 }
 
 pub fn run(t: Tool) -> Result<()> {
@@ -64,6 +69,7 @@ pub fn run(t: Tool) -> Result<()> {
         Tool::Recheck(a) => recheck(&a),
         Tool::Sweep(a) => sweep(&a),
         Tool::Fuzz(a) => fuzz(&a),
+        Tool::Templates(a) => templates_diag(&a),
     }
 }
 
@@ -994,4 +1000,104 @@ fn fuzz_one(j: &FuzzJob, base: &RootData, tuning: &Tuning, max_machines: usize, 
         last.as_ref().map_or(0, |r| r.seed),
         &format!("{} {tail}", failures.join("; ")),
     )
+}
+
+// ------------------------------------------------------------------------------------------------------- templates
+
+#[derive(Args)]
+pub struct TemplatesArgs {
+    /// A factory run's folder (split, or at least planned for --caps).
+    run: PathBuf,
+    /// Only this block (1-based).
+    #[arg(long)]
+    block: Option<usize>,
+    /// The recipes of the run's plan the split keeps in blocks of their own, each with the most machines a block of
+    /// it holds ("all", or "-": not kept apart), and the machines one column of them could hold.
+    #[arg(long)]
+    caps: bool,
+}
+
+fn templates_diag(a: &TemplatesArgs) -> Result<()> {
+    use fo_core::blocks::templates;
+    let run = RunDir::open(&a.run)?;
+    let (config, tuning, data, _) = setting_of(&run)?;
+    if a.caps {
+        let plan = ProductionPlan::parse(&read(&run.dir(Phase::Plan).join("plan.json"))?)?;
+        let Some(cfg) = config.blocks.as_ref() else { bail!("the run's job has no blocks section: no split, no caps") };
+        let caps = templates::column_recipes(
+            &plan,
+            &config,
+            cfg.template_ingredients,
+            cfg.template_min_machines,
+            cfg.max_machines / 2,
+            cfg.template_columns,
+        );
+        let mut by: IndexMap<&str, Vec<fo_core::plan::MachineInstance>> = IndexMap::new();
+        for m in &plan.machines {
+            by.entry(m.recipe.as_str()).or_default().push(m.clone());
+        }
+        for (r, ms) in &by {
+            let cap = caps.get(*r).map_or_else(|| "-".to_string(), |c| if *c == i32::MAX { "all".into() } else { c.to_string() });
+            let capacity =
+                if ms.iter().all(templates::column_machine) { templates::column_capacity(ms, &config, 0.95, 1) } else { -1 };
+            println!("{r}: {} x {} {}x{} -> {cap} (a column holds {capacity})", ms.len(), ms[0].machine, ms[0].w, ms[0].h);
+        }
+        return Ok(());
+    }
+    let (_, bps) = split_and_plans_in(&run, &data, &config, &tuning)?;
+    for bp in &bps {
+        if a.block.is_some_and(|b| b != bp.index + 1) {
+            continue;
+        }
+        // As the blocks phase asks: the block's own config (no blocks section, its box free).
+        let bc = block_config(&config, 1e7, 1.0, None);
+        let mut notes: Vec<String> = vec![];
+        let t0 = Instant::now();
+        let found = fo_run::phases::templates::layouts_noted(&data, &bc, &bp.plan, &mut |n| notes.push(n));
+        let ms = t0.elapsed().as_millis();
+        let mut recipes: IndexMap<&str, usize> = IndexMap::new();
+        for m in &bp.plan.machines {
+            *recipes.entry(m.recipe.as_str()).or_default() += 1;
+        }
+        let machines: Vec<String> = recipes.iter().map(|(r, n)| format!("{n} {r}")).collect();
+        let ports: Vec<String> = bp
+            .plan
+            .ports
+            .iter()
+            .map(|p| {
+                let edges: Vec<&str> = p.specs.iter().map(|s| s.edge.as_deref().unwrap_or("any")).collect();
+                format!("{} {} [{}]", if p.output { "out" } else { "in" }, p.item, edges.join(","))
+            })
+            .collect();
+        println!("block {} ({ms} ms): {}; ports {}", bp.index + 1, machines.join(", "), ports.join("; "));
+        match found {
+            Err(e) => println!("  the templates failed: {e}"),
+            Ok(ts) if ts.is_empty() => {
+                println!("  no template{}", if notes.is_empty() { " (no note)" } else { ":" });
+                for n in &notes {
+                    println!("    {n}");
+                }
+            }
+            Ok(ts) => {
+                let sizes: Vec<String> = ts.iter().map(|t| format!("{}x{}", t.w, t.h)).collect();
+                println!("  templates {}{}", sizes.join(" "), ts[0].notes.first().map_or(String::new(), |n| format!(": {n}")));
+                for t in &ts {
+                    let have: HashSet<i32> = t.sources.iter().map(|s| s.port).chain(t.outputs.iter().map(|o| o.port)).collect();
+                    let missing: Vec<String> = bp
+                        .plan
+                        .ports
+                        .iter()
+                        .filter(|p| !have.contains(&p.id))
+                        .map(|p| {
+                            format!("{} {} {}{}", p.id, if p.output { "out" } else { "in" }, p.item, if p.fluid { " (fluid)" } else { "" })
+                        })
+                        .collect();
+                    if !missing.is_empty() {
+                        println!("  MISSING in {}x{}: {}", t.w, t.h, missing.join(", "));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
