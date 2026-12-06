@@ -14,8 +14,11 @@
 //! launch    the game run (run_game) and the whole check to its verdict (check)
 //! judge     the verdict, word for word as verify.py prints it, and as data
 //! py        Python's number formats, sums and json.dumps, so the text and the table come out as verify.py's
+//! export    tools/factorio-exporter/export.py: the game data exported from a local Factorio with mods (the
+//!           exporter mod asked over RCON on the same kind of headless server)
 //! ```
 
+pub mod export;
 pub mod inputs;
 pub mod judge;
 pub mod launch;

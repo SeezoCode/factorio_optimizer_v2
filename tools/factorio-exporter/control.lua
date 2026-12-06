@@ -2,6 +2,10 @@
 -- script-output/factorio-optimizer-data.json. The recipes, items, fluids, quality and crafting machine parts keep the
 -- layout of the optimizer's recipes.json; "fluid_boxes" on machines and the "logistics" section are what lets it use
 -- machines, belts, inserters and poles it has no built-in table for.
+--
+-- It runs without a player too: on a headless server (`fo export-data`) the console command comes over RCON, the
+-- player force stands in for the player's, and the names are left untranslated (translations need a connected
+-- player); the driver adds them from the game's own locale dump (--dump-prototype-locale).
 
 local OUT = "factorio-optimizer-data.json"
 local DIRS = { [defines.direction.north] = "N", [defines.direction.east] = "E", [defines.direction.south] = "S", [defines.direction.west] = "W" }
@@ -28,7 +32,9 @@ local function write()
 end
 
 -- Translated names arrive later (on_string_translated); the file is written once all have, or after a few seconds.
+-- Without a player (a headless server) nothing is asked: translated_name stays out and the driver fills it in.
 local function translate(player, localised, target)
+  if player == nil then return end
   local id = player.request_translation(localised)
   if id then pending[id] = target; pending_count = pending_count + 1 else target.translated_name = target.name end
 end
@@ -79,7 +85,7 @@ end
 -- craft; where a fluid's box is not the one the optimizer assumes (fluidbox_index, else the n-th fluid in the n-th box
 -- of its kind), data.fluid_box_assignment[recipe][machine][fluid] = the box's 1-based number among its kind
 -- ("in" or "out" prefix: "in:3").
-local function probe_fluid_boxes(player)
+local function probe_fluid_boxes(force)
   local by_category = {}
   for _, r in pairs(prototypes.recipe) do
     local fluids = 0
@@ -98,7 +104,7 @@ local function probe_fluid_boxes(player)
   surface.generate_with_lab_tiles = true
   surface.request_to_generate_chunks({ 0, 0 }, 2)
   surface.force_generate_chunk_requests()
-  player.force.enable_all_recipes()
+  force.enable_all_recipes()
   local out, probed = {}, 0
   for _, e in pairs(prototypes.entity) do
     if e.type == "assembling-machine" and not e.hidden and e.crafting_categories then
@@ -123,7 +129,7 @@ local function probe_fluid_boxes(player)
         end
       end
       if count.input > 1 or count.output > 1 then
-        local ok, ent = pcall(function() return surface.create_entity { name = e.name, position = { 0, 0 }, force = player.force } end)
+        local ok, ent = pcall(function() return surface.create_entity { name = e.name, position = { 0, 0 }, force = force } end)
         if ok and ent then
           local seen = {}
           for cat, _ in pairs(e.crafting_categories) do
@@ -183,11 +189,13 @@ end
 
 local CRAFTING = { ["assembling-machine"] = true, ["furnace"] = true, ["rocket-silo"] = true, ["beacon"] = true, ["boiler"] = true }
 
+-- [player] may be nil (a headless server): the player force's recipes are read then.
 local function export(player)
   if data ~= nil then return end
+  local force = player and player.force or game.forces.player
   data, pending, pending_count, started_tick = {}, {}, 0, game.tick
   data.game_version = "2.1"
-  data.exporter = "factorio-optimizer-exporter 0.1.0"
+  data.exporter = "factorio-optimizer-exporter 0.1.1"
   local mods = {}
   for name, version in pairs(script.active_mods) do mods[name] = version end
   data.mods = mods
@@ -216,7 +224,7 @@ local function export(player)
   end
 
   data.recipes = {}
-  for _, r in pairs(player.force.recipes) do
+  for _, r in pairs(force.recipes) do
     local p = r.prototype
     data.recipes[r.name] = {
       name = r.name, categories = r.categories, category = r.categories[1],
@@ -338,7 +346,7 @@ local function export(player)
       logistics.pipes_to_ground[#logistics.pipes_to_ground + 1] = { name = e.name, max_distance = max, hidden = e.hidden }
     end
   end
-  probe_fluid_boxes(player)
+  probe_fluid_boxes(force)
   if pending_count == 0 then write() end
 end
 
@@ -351,8 +359,9 @@ script.on_event(defines.events.on_string_translated, function(event)
   if pending_count == 0 then write() end
 end)
 
+-- From a player's console, or over RCON (no player_index: a headless server).
 commands.add_command("export_optimizer_data", "Writes script-output/" .. OUT .. " for factorio_optimizer.", function(command)
-  export(game.get_player(command.player_index))
+  export(command.player_index and game.get_player(command.player_index) or nil)
 end)
 
 -- By itself once a player is in the game; translations that never arrive do not hold the file back.

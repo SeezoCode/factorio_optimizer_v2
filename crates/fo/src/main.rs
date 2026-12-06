@@ -12,8 +12,11 @@
 //! fo verify-kit <dir>                                        the in-game verification blueprints
 //! fo test-copy <dir> [--job J]                               a layout's test copy again, with this version's harness
 //! fo diag | recheck | sweep | fuzz ...                       the diagnostic tools (tools.rs)
+//! fo bp analyze | testcopy | benchmark | fetch ...           community blueprints (bp.rs)
+//! fo export-data <out.json> [--mods a,b]                     the game data, exported from the local Factorio
 //! ```
 
+mod bp;
 mod queue;
 mod server;
 mod tools;
@@ -158,6 +161,8 @@ enum Command {
     },
     #[command(flatten)]
     Tool(tools::Tool),
+    #[command(flatten)]
+    Bp(bp::BpTool),
 }
 
 fn main() {
@@ -331,6 +336,7 @@ fn real_main(cli: Cli) -> Result<()> {
         }
         Command::TestCopy { dir, job } => test_copy(&dir, job.as_deref())?,
         Command::Tool(t) => tools::run(t)?,
+        Command::Bp(t) => bp::run(t)?,
     }
     Ok(())
 }

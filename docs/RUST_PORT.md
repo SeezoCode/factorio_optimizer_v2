@@ -54,7 +54,9 @@ crates/flow-sim         the flow model (moved from tools/flow-sim), a library an
 crates/plan-sim         the plan-level tools of tools/plan-sim (simulators, margin, readings of a check run) and
                         LpFileTest's LP-file solver, a library and the `plan-sim` binary
 crates/fo-check         the in-game check's launcher (verify.py), help levels (launch.py LEVELS), the verdict,
-                        tagging (tag.py): a library and the `fo-check` binary
+                        tagging (tag.py), the game data export (export.py): a library and the `fo-check` binary
+crates/fo-blueprints    community blueprints (tools/blueprints): metrics and layout patterns, test copies, the
+                        benchmark tables, factorio.school search and download; a library run by `fo bp`
 ui/                     the browser UI (static files)
 tests/golden/           outputs of the Kotlin version for parity checks (kept after the Kotlin code is gone)
 ```
@@ -141,6 +143,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | flow model from layout, sim phase | tools/flow-sim | |
 | plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
 | game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels) | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). Not ported: the analysis scripts beside verify.py |
+| community blueprints, game data export | tools/blueprints/analyze.py, testcopy.py, benchmark.py, fetch.py; tools/factorio-exporter/export.py | crates/fo-blueprints, `fo bp` (analyze, testcopy, benchmark, fetch); fo-check export.rs, `fo export-data` (the mod stays Lua). Tested by behaviour on hand-made blueprints with known answers, fake site and clock for fetch, fake game for the export (55 tests). Against the Python tools: the same analysis on 20 of 22 repository blueprints and a live community one (the 2 others are Python bugs); test copies scored against the optimizer's own ports. A real export (Factorio 2.1.24) matches recipes.json in every value it has. Python bugs fixed (below) |
 | remove Kotlin + Python | | |
 
 ## Known differences from the Kotlin version
@@ -266,6 +269,131 @@ starve.py, stall.py, why.py, pipes.py, overflow_last.py, bench.py, blocks.py, ch
 - balance.py divided by zero for a plan that makes or uses no item: now 0%.
 - margin.py named the second program by replacing every ".json" in the path: now only the last.
 
+## Blueprint tools and the data export (crates/fo-blueprints, `fo bp`, `fo export-data`): differences, bugs fixed
+
+Ported: tools/blueprints/analyze.py (fo-blueprints analyze.rs, with input.rs, grid.rs, gamedata.rs, fmt.rs),
+testcopy.py (testcopy.rs), benchmark.py (benchmark.rs) and fetch.py (fetch.rs), run as `fo bp analyze | testcopy |
+benchmark | fetch` (crates/fo/src/bp.rs); tools/factorio-exporter/export.py as `fo export-data` (fo-check export.rs).
+The exporter mod (control.lua, info.json) stays Lua. The Python files stay until the removal step.
+
+The export driver is in fo-check, not fo-blueprints: it is the in-game check's launcher with another mod. It needs the
+same mod folder of its own with the required dependencies (mods.rs, now `prepare_with` for any `InGameMod`), the same
+headless server, save and RCON (launch.rs, its helpers now `pub(crate)`), and the same game folders (`GameEnv`).
+Putting it in fo-blueprints would have meant a second copy of these, or fo-blueprints depending on fo-check for
+nothing else. fo-blueprints stays a plain library with no game. Whoever needs both (`fo`) uses both.
+
+Tested by behaviour on hand-made blueprints with known answers (fo-blueprints/tests: analyze 16, testcopy 12,
+benchmark 4, fetch 9, input 5; crates/fo/tests/bp_cli.rs 5, the commands end to end; fo-check/tests/export.rs 3,
+against a fake game and its RCON). The fetch tests use a fake site and clock: no network. The site's records and
+search pages are hand-made fixtures shaped like the site's (fo-blueprints/tests/fixtures).
+
+Compared with the Python tools on the 22 repository blueprints with a run folder (tests/golden/check/runs,
+docs/examples, docs/status) and on one community blueprint fetched live:
+
+- analyze: the same metrics on 20 of them and on the community one. The two that differ are Python bugs 1 and 4:
+  gleba_agricultural_carbon_fiber (jellynut-seed 6.0 → 0.12/s and yumako-seed 27 → 0.54/s, the seeds' 2 %
+  probability) and metallurgic_science (inputs: lava 834.9 → 815.5/s and calcite 1.67 → 1.63/s; bottleneck "carbon"
+  → "carbon, molten-copper-from-lava").
+- testcopy: scored against the optimizer's own input ports (ports.json, the right answer for its blueprints). Solid
+  input ports fed: 91 of 217 (Python 89). Feeds on a tile that is no port: 49 (Python 46). Entries skipped: 155
+  (Python 231). There are 17 layouts whose furnaces, if any, have a recipe. Both feed every port of 14 of them, and
+  of six_science_plates_13_blocks 22 of 28 each and of aquilo 1 of 4 each. Rust feeds 6 of gleba's 8 ports (Python
+  5), skips none where Python skipped some (van_chem 1, van_t3 2, modules_only 1, metallurgic 1), and leaves out
+  Python's one feed at a non-port on plates_13. The other 5 layouts are the large factories (ten_science_beacons,
+  two_science_per_second, six_science_ore_*: 400-830 electric furnaces) and chemical_science. Their furnaces carry no
+  recipe: the blueprints predate the optimizer's furnace tag, and one --furnace-recipe cannot name iron, copper,
+  steel and bricks at once. So their plate lines look like inputs, to both. Where the two feed different lines
+  there, it is the candidate rule (testcopy bug 5).
+
+Differences on purpose:
+
+- `--json` numbers are not rounded (analyze.py rounded them to 2-4 places). `per_item_s` is null when no product
+  is made (Python: an object of nulls).
+- Wording: unknown recipes print as "no recipe (or one the data lacks): ..."; a lane feed's "how" names its lanes
+  ("lanes L=copper-plate, R=iron-plate", Python: a dict repr); `fetch get` prints tags as a plain list.
+- A benchmark row also keeps the design's favourites count (`--json`). The optimizer's layout is found in a run
+  folder of `fo run` (emit/best_output_string.txt; the job from the run's job.json when designs.json names none) as
+  well as in an old out folder (best_output_string.txt).
+- The rate limit is kept across runs (below), and `fetch get` also takes the blueprint's page link
+  (www.factorio.school/view/<key>). A bare key starting with '-' must follow `--`, as with argparse.
+- The export runs the game headless over RCON, with names from the game's locale dump (export.rs header). export.py
+  started the graphical game and translated through the player.
+
+Python bugs fixed:
+
+analyze.py:
+
+1. Product probability: 2.1 data gives `independent_probability` (and `shared_probability`), which analyze.py
+   ignored (it read only `probability`). So every chance product counted as certain: gleba's seeds at 50 times their
+   rate.
+2. Catalysts: productivity multiplied the whole product amount. The game gives it only on the part above
+   `ignored_by_productivity` (Kovarex: 41 out, 40 of them not productive).
+3. Productivity per recipe: the LP took the first machine's productivity for every machine of a recipe. Now machines
+   are grouped by recipe and productivity.
+4. The LP stopped at any optimal vertex. That could run recipes beyond need (inputs too high: metallurgic's lava) and
+   mark a recipe as limiting that was only at full capacity by chance. So analyze.py left out every recipe that makes
+   a product, even the real limit when its product is also used inside. Now a second stage, at the best λ, uses the
+   machines as little as it can; the inputs are what the products need, and the bottleneck lists every recipe still
+   at full capacity.
+5. A belt pushing into a splitter's side joined the splitter's line. The game (and the validator's rule, which grid.rs
+   uses) takes items into a splitter only from behind.
+6. Furnaces: the optimizer records a furnace's recipe in its tags. analyze.py read only --furnace-recipe.
+7. Reaches and kinds from tables keyed by name (belt tiers, underground reach, "long" in an inserter's name, "module"
+   in an item's name): now from the game data when it lists the entity or item, so modded ones measure right. The
+   tables remain for what the data lacks.
+8. A mistyped file name was taken as a blueprint string and failed as "Incorrect padding". Now: "no such file, and not
+   a blueprint string or JSON".
+9. An empty book failed with an IndexError. Now: "no blueprint in it".
+
+testcopy.py:
+
+1. An unpaired underground exit got an entrance behind it. When the feed behind that failed, the entrance stayed in
+   the copy, leading nowhere. Now it is taken out again.
+2. Any belt pointing at a tile counted as feeding it, a belt meeting it head-on too. So such an entry got no feed. Now
+   only a push the tile takes counts (an underground entrance and an input loader push into the ground or a chest).
+3. A loader in the design was treated as a line start or end to serve, and got a loader of its own.
+4. A feed from the side curved into a splitter or an underground belt. The game does not take side-loading there. Now
+   side feeds go only into plain belts.
+5. When a machine takes from several lines, which line got an outside item depended on the machines' order. Metallurgic
+   (1,35): tungsten put on the carbon line. Now lines that carry nothing yet (neither from outside nor dropped inside)
+   are preferred, then lines with nothing from outside. This removes most spurious skips (van_chem, van_t3, chemical,
+   metallurgic, gleba).
+6. Removing lamps and combinators dropped their 2.0 `wires` but left 1.1 `connections` pointing at entities that were
+   gone.
+
+benchmark.py:
+
+1. A pick not in the book stopped with a bare StopIteration. Now the error names the design and the pick.
+2. A check log's output items were read with `[a-z0-9-]+`, so "steam#500 1.5" came out as item "500". benchmark.rs
+   parses the lines instead.
+3. Without --verify, the second table's header had one cell more than its separator.
+
+fetch.py:
+
+1. The search cache's file name left out the page: page 2 came back as page 1's cached results.
+2. The cache was written in place, and whatever came back was cached. A cut-off download or an HTML error page was
+   later read as a blueprint. Now only JSON is cached, written whole (temporary file, then rename).
+3. A key was used as a file name unchecked (`../x`). Now keys are letters, digits, '-' and '_'.
+4. The 2 s pace was kept per process: two runs in a row, or side by side, could request at once. Now the time of the
+   last request is in the cache (`.last_request`, under a file lock).
+5. The User-Agent named a person's repository. It names the tool only now:
+   `factorio-optimizer-blueprint-tools/<version> (layout metrics; 1 request per 2 s at most)`.
+
+export.py, compared with the data in the repository: a base game + Space Age export from Factorio 2.1.24 here (8 s; 662
+recipes, 342 items, 17 crafting machines, 4 belts, 6 inserters; mods base, elevated-rails, quality, recycler,
+space-age) matches src/main/resources/recipes.json in every value it has. That covers all 1063 translated names, which
+the locale dump gives as the player's translation did. The only line that changes is the exporter's version (0.1.0 →
+0.1.1). 335 lines are added, fields the committed control.lua already writes but recipes.json predates:
+
+- `default_temperature`/`max_temperature` of 33 fluids;
+- `category` of 12 module items;
+- the boiler's and heat exchanger's `energy_source`, `drain` and `energy_consumption`;
+- the recycler's `vector_to_place_result`;
+- the uranium fuel cell's `burnt_result`;
+- the top-level `resources`, `mod_data` and `fluid_box_assignment`.
+
+`--no-space-age`: 217 recipes, 252 items, 10 machines.
+
 ## Kotlin bugs fixed (were kept for parity until the user dropped exact parity, 2026-12-05 21:40 UTC)
 
 The user: if it works and the tests pass, exact parity with the Kotlin version is not needed, least of all where the
@@ -377,3 +505,10 @@ checked for what it should do instead).
   stopped in space science's split (over twenty minutes), so it holds the test cases and 36 jobs up to
   py-science-pack-4_s4_g; make.sh leaves space and utility science out. Every call in it is exact; no Kotlin bug
   found in the templates.
+- 2026-12-06 01:25 UTC: the community blueprint tools and the data export. crates/fo-blueprints (analyze.py,
+  testcopy.py, benchmark.py, fetch.py) run as `fo bp analyze | testcopy | benchmark | fetch`, and export.py as `fo
+  export-data` in fo-check (mods.rs `prepare_with` takes any in-game mod, launch.rs helpers shared). The exporter mod
+  runs over RCON without a player (control.lua, info.json 0.1.1). Python files kept. Tested by behaviour (fixtures
+  for the site, a fake game). Compared with the Python tools on the repository's blueprints, a live factorio.school
+  search and download (allowed by the proxy) and a real export (see the section above). Python bugs fixed (listed
+  there).

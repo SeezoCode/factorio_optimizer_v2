@@ -311,6 +311,12 @@ pub fn rjust_value(v: &Value, w: usize) -> String {
 
 /// A JSON string with json.dumps's escapes (ensure_ascii: everything outside ' '..'~' as \uXXXX).
 fn dump_str(s: &str, out: &mut String) {
+    dump_str_as(s, true, out)
+}
+
+/// A JSON string; with [ascii] (Python's ensure_ascii) every character beyond ASCII as \uXXXX, else as it is
+/// (control characters are escaped either way).
+fn dump_str_as(s: &str, ascii: bool, out: &mut String) {
     out.push('"');
     for c in s.chars() {
         match c {
@@ -322,6 +328,7 @@ fn dump_str(s: &str, out: &mut String) {
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
             ' '..='~' => out.push(c),
+            c if !ascii && c >= ' ' => out.push(c),
             c => {
                 let mut buf = [0u16; 2];
                 for u in c.encode_utf16(&mut buf) {
@@ -396,7 +403,7 @@ pub fn dumps_tight(v: &Value) -> String {
     s
 }
 
-fn dump_indented(v: &Value, indent: usize, level: usize, out: &mut String) {
+fn dump_indented(v: &Value, indent: usize, level: usize, ascii: bool, out: &mut String) {
     match v {
         Value::Array(a) if !a.is_empty() => {
             out.push('[');
@@ -406,7 +413,7 @@ fn dump_indented(v: &Value, indent: usize, level: usize, out: &mut String) {
                 }
                 out.push('\n');
                 out.push_str(&" ".repeat(indent * (level + 1)));
-                dump_indented(x, indent, level + 1, out);
+                dump_indented(x, indent, level + 1, ascii, out);
             }
             out.push('\n');
             out.push_str(&" ".repeat(indent * level));
@@ -420,14 +427,15 @@ fn dump_indented(v: &Value, indent: usize, level: usize, out: &mut String) {
                 }
                 out.push('\n');
                 out.push_str(&" ".repeat(indent * (level + 1)));
-                dump_str(k, out);
+                dump_str_as(k, ascii, out);
                 out.push_str(": ");
-                dump_indented(x, indent, level + 1, out);
+                dump_indented(x, indent, level + 1, ascii, out);
             }
             out.push('\n');
             out.push_str(&" ".repeat(indent * level));
             out.push('}');
         }
+        Value::String(s) => dump_str_as(s, ascii, out),
         _ => dump_compact(v, ", ", ": ", out),
     }
 }
@@ -435,7 +443,15 @@ fn dump_indented(v: &Value, indent: usize, level: usize, out: &mut String) {
 /// json.dump(v, f, indent=n): one entry a line, n spaces a level.
 pub fn dumps_indent(v: &Value, indent: usize) -> String {
     let mut s = String::new();
-    dump_indented(v, indent, 0, &mut s);
+    dump_indented(v, indent, 0, true, &mut s);
+    s
+}
+
+/// json.dump(v, f, indent=n, ensure_ascii=False): as [dumps_indent], with characters beyond ASCII written as they are
+/// (export.py wrote the game data so).
+pub fn dumps_indent_unicode(v: &Value, indent: usize) -> String {
+    let mut s = String::new();
+    dump_indented(v, indent, 0, false, &mut s);
     s
 }
 

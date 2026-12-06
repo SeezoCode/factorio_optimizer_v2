@@ -1,0 +1,21 @@
+{
+ "key": "-FixtureBook01",
+ "title": "Fixture science book (hand-made for tests)",
+ "author": {
+  "userId": "fixture",
+  "displayName": "fixture"
+ },
+ "createdDate": 1700000000000,
+ "lastUpdatedDate": 1700000000000,
+ "numberOfFavorites": 12,
+ "tags": [
+  "/production/science/",
+  "/belt/transport-belt/"
+ ],
+ "descriptionMarkdown": "Two small designs made by hand for the tests.",
+ "imgurImage": {
+  "imgurId": "none",
+  "imgurType": "image/png"
+ },
+ "blueprintString": "0eNqtk29rgzAQh79KyWuzqVW7+nawfYgxSkyP9mhMJIlrS/G771pldf3jLAwEwUue53L5eWCFqqGyqP2iMGbD8gNDDyXLzwV+KgRMiQIUFd5w52sLEycRtIRJV/4C69BolqdZPE/m8zQJZ1k2i4MzybH8g/h6CTuWh73CLW3P+A7Cukn0lD67QRFojx6h1WhRAu0VzkFZKNQrXgq5Rg08JkhlHC09Ug6MmiF2wPandxMwCxKr42a0RvMV2fl2DdRKp9gvdF0WYGl9E/yYvBXaVcbSwED5a0fYOZKTY4lkaavJFTZ+ABuNx04fwMbjsUkPi9qB9fT1bp/TS+DLFTB9CMjDv4lZj7g1ZgmayzW4gXHyNgoXnFnz2RxRXYaj8Rl+RStr9P8S4Gh0gKWpKrBcikLBcHrHadLbGlA0evpXUHLZnpMNZvr+pU5/CXp3GsU34kyXQc83VByPsg=="
+}
