@@ -344,6 +344,24 @@ The page only starts phases as separate processes and reads the run folders, so 
 too. The queue is kept in `<runs>/queue.json`: a restarted server shows what ran and watches the phases still
 running.
 
+**Stopping a phase.** A running phase's card (and the Live panel) has three buttons:
+
+- **Stop** ends it at its next stopping point and keeps its best result: a search once its trials finish their
+  current step, a block search after its current turns, the plan as soon as the integer program reaches its next LP
+  or node (it keeps the best plan found by then;
+  the plan is then balanced and laid out as usual, about 15 s after the stop on a Py science). `fo cmd <run> plan
+  stop` does the same from a terminal.
+- **Stop now** ends a block search without waiting for its turns (in the other phases it is the same as Stop).
+- **Kill** ends the phase's process at once (well under a second), whatever it is doing. What the phase saved before
+  stays (a phase run again keeps its previous result until it finishes), what it was doing is lost, and the phase can
+  be started again straight away. The queue says "killed from the page after …".
+
+A phase whose process ended some other way (the Activity Monitor or Task Manager, a crash, the server killed with it)
+ends in the queue as "failed" at the server's next look, a second or so (at once when the server starts), and its
+`running.json` is cleared, so it can be started again. Until 2026-12-06 this did not happen on macOS: such a phase
+stayed "running" for good and could not be started again. With an older build, pull, rebuild and restart `fo serve`,
+and the stuck phase frees itself.
+
 ### Changing a run's settings
 
 A run's `job.json` can change after a phase as long as nothing a phase that ran read changes: the later phases read

@@ -747,7 +747,8 @@ function renderPhases() {
       let buttons = "";
       if (p.state === "running") {
         buttons = `<button data-cmd="stop" data-to="${p.phase}" title="Finish the step under way and keep the best">Stop</button>
-                   <button data-cmd="stop now" data-to="${p.phase}" class="danger" title="Stop at once">Stop now</button>`;
+                   <button data-cmd="stop now" data-to="${p.phase}" class="danger" title="Stop at once, keeping the best so far">Stop now</button>
+                   <button data-kill="${p.phase}" class="danger" title="${esc(KILL_TIP)}">Kill</button>`;
       } else if (q) {
         buttons = `<button data-cancel="${q.id}">Cancel</button>`;
       } else if (p.state !== "unavailable") {
@@ -774,11 +775,23 @@ $("#phases").addEventListener("click", async (ev) => {
   const b = ev.target.closest("button");
   if (!b) return;
   if (b.dataset.cmd) sendCommand(b.dataset.to, b.dataset.cmd);
+  else if (b.dataset.kill) killPhase(b.dataset.kill);
   else if (b.dataset.cancel) {
     try { await post(`/api/queue/${b.dataset.cancel}/cancel`); } catch (e) { alert(e.message); }
     loadDetail();
   } else if (b.dataset.start) openPhaseOpts(b.dataset.start);
 });
+
+const KILL_TIP = "End the phase's process at once, whatever it is doing (when Stop does not stop it): what it saved before stays, what it was doing is lost";
+
+// Kills a running phase's process at once (POST /api/runs/<run>/kill), after asking.
+async function killPhase(phase) {
+  if (!confirm(`Kill ${phase} now?\n\n${KILL_TIP}.`)) return;
+  try {
+    await post(`/api/runs/${enc(S.run)}/kill`, { phase });
+  } catch (e) { alert(e.message); }
+  loadDetail();
+}
 
 let optPhase = null;
 function openPhaseOpts(phase) {
@@ -1141,7 +1154,7 @@ function renderStatus() {
       const last = [...S.log].reverse().find((l) => l.phase === phase);
       parts.push(`<div class="kv"><span>${esc(phase)}</span><span>${last ? esc(last.text) : "running"}</span></div>`);
     }
-    ctl.push(`<span class="grp" data-to="${phase}"><button data-c="stop" title="${esc(phase)}: finish the step under way and keep the best">Stop ${esc(phase)}</button><button data-c="stop now" class="danger">now</button></span>`);
+    ctl.push(`<span class="grp" data-to="${phase}"><button data-c="stop" title="${esc(phase)}: finish the step under way and keep the best">Stop ${esc(phase)}</button><button data-c="stop now" class="danger" title="Stop at once, keeping the best so far">now</button><button data-kill="${phase}" class="danger" title="${esc(KILL_TIP)}">kill</button></span>`);
   }
   if (!running.length) {
     parts.push(`<div class="muted" style="padding:6px 0">No phase of this run is running. Start one from the phases above.</div>`);
@@ -1168,6 +1181,8 @@ function blocksTable(s) {
 }
 
 $("#statusPanel").addEventListener("click", (ev) => {
+  const k = ev.target.closest("button[data-kill]");
+  if (k) { killPhase(k.dataset.kill); return; }
   const b = ev.target.closest("button[data-c]");
   if (!b) return;
   const grp = b.closest("[data-to]");

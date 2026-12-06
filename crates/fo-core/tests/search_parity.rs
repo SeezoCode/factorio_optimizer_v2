@@ -49,7 +49,7 @@ fn untimed_row(row: &str) -> String {
 fn run_case(c: &Value, blessed: &mut common::Blessed) -> Option<String> {
     let name = c["name"].as_str().unwrap();
     let base = load_root_data(c["data"].as_str().unwrap()).expect("game data");
-    let text = std::fs::read_to_string(common::root().join(c["file"].as_str().unwrap())).expect("job file");
+    let text = std::fs::read_to_string(common::job_file(c["file"].as_str().unwrap())).expect("job file");
     let config0 = RunConfiguration::parse(&text).expect("job");
     let (data, config) = prepare(&base, &config0);
     let plan: ProductionPlan = serde_json::from_value(c["plan"].clone()).expect("plan");

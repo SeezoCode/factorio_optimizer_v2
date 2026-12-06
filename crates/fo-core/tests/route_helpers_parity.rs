@@ -330,7 +330,7 @@ fn run_trial_file(path: &std::path::Path, tally: &mut Tally) {
     let g = read_gz(path);
     let name = text(&g["name"]).to_string();
     let base_data = load_root_data(text(&g["data"])).expect("game data");
-    let job = std::fs::read_to_string(text(&g["file"])).expect("job file");
+    let job = std::fs::read_to_string(common::job_file(text(&g["file"]))).expect("job file");
     let config0 = RunConfiguration::parse(&job).expect("job");
     let (data, config) = prepare(&base_data, &config0);
     let plan = ProductionPlan::parse(&g["plan"].to_string()).expect("plan");

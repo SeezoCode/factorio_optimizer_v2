@@ -111,6 +111,35 @@ pub struct Options {
     pub threads: usize,
     /// Where an integer program's searches report how they go ([TracePoint]).
     pub trace: Option<Tracer>,
+    /// Set to end an integer program's searches early: each running search stops at its next LP or node (SCIP's
+    /// interrupt, from inside the search: [Stopper]) with its best solution so far, and no more start.
+    pub stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+}
+
+/// Ends a search as soon as [Options::stop] is set: SCIP looks at it after every LP it solves, every node it takes up,
+/// every presolving round and every solution, and interrupts itself (SCIPinterruptSolve, which SCIP takes only from
+/// within its own solving: hence an event handler, not a call from the phase's thread). Py science's searches solve an
+/// LP every second or so; a single LP that takes longer is waited for.
+struct Stopper {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    sent: bool,
+}
+
+impl russcip::Eventhdlr for Stopper {
+    fn get_type(&self) -> russcip::EventMask {
+        russcip::EventMask::LP_SOLVED
+            | russcip::EventMask::NODE_FOCUSED
+            | russcip::EventMask::PRESOLVE_ROUND
+            | russcip::EventMask::BEST_SOL_FOUND
+            | russcip::EventMask::POOR_SOL_FOUND
+    }
+
+    fn execute(&mut self, model: russcip::Model<russcip::Solving>, _: russcip::SCIPEventhdlr, _: russcip::Event) {
+        if !self.sent && self.stop.load(std::sync::atomic::Ordering::Relaxed) {
+            self.sent = true;
+            unsafe { russcip::ffi::SCIPinterruptSolve(model.scip_ptr()) };
+        }
+    }
 }
 
 /// How one of an integer program's searches stands: at its start, at each better solution, at a better bound (at
@@ -299,7 +328,9 @@ impl Program {
                 // (SCIP's own stack needs: the main thread's 8 MB, as one search had.)
                 let _ = std::thread::Builder::new().stack_size(8 << 20).spawn_scoped(s, || loop {
                     let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if seed >= n {
+                    // (Stopped: no more searches; the first always runs, for a solution to return.)
+                    let stopped = opts.stop.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed));
+                    if seed >= n || (seed > 0 && stopped) {
                         break;
                     }
                     let sol = self.solve_scip_seeded(opts, seed);
@@ -369,6 +400,13 @@ impl Program {
             Ok(m)
         })();
         let Ok(mut m) = configured else { return failed(-1) };
+        if let Some(stop) = &opts.stop {
+            m.include_eventhdlr(
+                "fo_stop",
+                "ends the search when told to stop",
+                Box::new(Stopper { stop: stop.clone(), sent: false }),
+            );
+        }
         if let Some(tracer) = &opts.trace {
             let watch = Watch { search: seed, tracer: tracer.clone(), last: f64::NEG_INFINITY };
             m.include_eventhdlr("fo_watch", "reports better solutions and bounds", Box::new(watch));

@@ -75,6 +75,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         json!({ "elapsed": t0.elapsed().as_secs_f64(), "what": what, "rows": rows })
     };
     let done = AtomicBool::new(false);
+    let stop = Arc::new(AtomicBool::new(false));
     let plan = std::thread::scope(|s| {
         let (trace, board_in) = (trace.clone(), board.clone());
         let sink = move |step: PlanStep| {
@@ -104,13 +105,15 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
             }
             b.last = step.kind.to_string();
         };
-        let run = PlanRun { threads, on_step: Some(StepSink(Arc::new(sink))) };
-        // The planner cannot be interrupted midway: a stop is answered, and the plan ends as it would.
+        let run = PlanRun { threads, on_step: Some(StepSink(Arc::new(sink))), stop: Some(stop.clone()) };
+        // A stop ends the integer program's searches at their next LP or node with their best so far, and the plan is
+        // balanced from the best found by then (seconds; a plain-program round under way is waited for, two minutes
+        // at most). Kill (the page) ends the process at once.
         s.spawn(|| {
             ctx.serve_stop_with_status(
                 &done,
-                &|| {},
-                "the planner finishes its current program first (minutes for Pyanodon)",
+                &|| stop.store(true, std::sync::atomic::Ordering::Relaxed),
+                "the integer program ends its searches with their best so far, then the plan is balanced from it",
                 Some(&status),
             )
         });
@@ -134,7 +137,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         if blocks { "a factory of blocks: split next" } else { "one box: search next" }
     );
     if ctx.stopped() {
-        return Ok(Outcome::done(summary + " (the stop came too late to matter)"));
+        return Ok(Outcome::done(summary + " (stopped early: the best plan found by then)"));
     }
     Ok(Outcome::done(summary))
 }

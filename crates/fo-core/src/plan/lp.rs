@@ -453,6 +453,10 @@ pub struct PlanRun {
     pub threads: usize,
     /// Where the planner reports its steps as it goes ([PlanStep]).
     pub on_step: Option<StepSink>,
+    /// Set to stop early (the plan phase's stop): the integer program's searches end at once with their best so far
+    /// ([Options::stop]), no more rounds start, and the plan is balanced from the best found by then. The plan is
+    /// then not the same as without the stop.
+    pub stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 /// A sink for [PlanStep]s, called from the planner's threads.
@@ -470,6 +474,11 @@ impl PlanRun {
         if let Some(s) = &self.on_step {
             (s.0)(step);
         }
+    }
+
+    /// Was the planner told to stop ([PlanRun::stop])?
+    pub fn stopped(&self) -> bool {
+        self.stop.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed))
     }
 
     fn threads(&self) -> usize {
@@ -780,6 +789,9 @@ pub fn solve_rates_with<'a>(
         // rounds.
         let round_opts = Options { time_limit: Some(120.0), ..Default::default() };
         for round in 1..=6 {
+            if run.stopped() {
+                break;
+            }
             for (k, c) in choices.iter().enumerate() {
                 let v = cur.x[k];
                 let m = v * c.machine_time();
@@ -813,7 +825,7 @@ pub fn solve_rates_with<'a>(
         // used at all costs at least one machine. Kept if its whole machines, inputs and leftovers cost less. Only
         // worth it when the rounds found other recipes to use: otherwise every recipe used is needed.
         let before = best_cost;
-        let fc = if touched.len() == first_used {
+        let fc = if touched.len() == first_used || run.stopped() {
             None
         } else {
             let cands: Vec<usize> = touched.iter().copied().collect();
@@ -854,7 +866,12 @@ pub fn solve_rates_with<'a>(
                 touched.len(),
                 fixed(before, 1),
                 fixed(best_cost, 1),
-                if fc.is_none() { " (integer program: no solution in time)" } else { "" },
+                match (&fc, run.stopped()) {
+                    (None, true) => " (stopped before or during the integer program)",
+                    (None, false) => " (integer program: no solution in time)",
+                    (Some(_), true) => " (the integer program stopped early: its best by then)",
+                    (Some(_), false) => "",
+                },
                 used_of(&best).len()
             ));
         }
@@ -1070,6 +1087,9 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
     // Each time with the best's substitutes beside the candidates ([substitutes]).
     let mut cands: Vec<usize> = f.cands.to_vec();
     for round in 2..=f.rounds {
+        if f.run.stopped() {
+            break;
+        }
         let added = substitutes(&cur.on, &cands, f);
         if std::env::var("FO_PLAN_TRACE").is_ok() {
             let names: Vec<&str> = added.iter().map(|&k| f.choices[k].recipe.name.as_str()).collect();
@@ -1246,6 +1266,7 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
         searches: f.searches,
         threads: f.run.threads(),
         trace,
+        stop: f.run.stop.clone(),
         // (FO_MIP_DUMP=<file.mps>: the program written out, to try solver settings on it outside.)
         write_mps: std::env::var("FO_MIP_DUMP").ok(),
         ..Default::default()

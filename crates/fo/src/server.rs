@@ -125,6 +125,7 @@ pub fn serve(
         .route("/api/runs/:name/file", get(api_file))
         .route("/api/runs/:name/start", post(api_start))
         .route("/api/runs/:name/command", post(api_command))
+        .route("/api/runs/:name/kill", post(api_kill))
         .route("/api/runs/:name/settings", get(api_settings).post(api_edit_job))
         .route("/api/runs/:name/continue", post(api_continue))
         .route("/api/queue", get(api_queue))
@@ -623,6 +624,24 @@ async fn api_queue(State(app): State<App>) -> Json<Value> {
 
 async fn api_cancel(State(app): State<App>, UrlPath(id): UrlPath<u64>) -> ApiResult<Json<Value>> {
     let msg = app.queue.lock().unwrap().cancel(id)?;
+    Ok(Json(json!({ "message": msg })))
+}
+
+#[derive(Deserialize)]
+struct KillReq {
+    phase: String,
+}
+
+/// Kills a running phase's process at once (crate::queue::Queue::kill), for a phase that does not stop when told.
+async fn api_kill(
+    State(app): State<App>,
+    UrlPath(name): UrlPath<String>,
+    Json(b): Json<KillReq>,
+) -> ApiResult<Json<Value>> {
+    run_of(&app, &name)?;
+    let phase =
+        Phase::parse(&b.phase).ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, format!("no phase {}", b.phase)))?;
+    let msg = app.queue.lock().unwrap().kill(&name, phase)?;
     Ok(Json(json!({ "message": msg })))
 }
 

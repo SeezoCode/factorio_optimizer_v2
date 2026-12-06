@@ -126,7 +126,7 @@ fn run_case(path: &std::path::Path) -> Outcome {
     let name = path.file_name().unwrap().to_string_lossy().trim_end_matches(".json.gz").to_string();
     let file = g["file"].as_str().unwrap().to_string();
     let mut failures = Vec::new();
-    let text = std::fs::read_to_string(&file).expect("job file");
+    let text = std::fs::read_to_string(common::job_file(&file)).expect("job file");
     let config0 = match RunConfiguration::parse(&text) {
         Ok(c) => c,
         Err(e) => {

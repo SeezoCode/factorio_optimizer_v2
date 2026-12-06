@@ -276,7 +276,7 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
     let g = read_gz(path);
     let name = g["name"].as_str().unwrap().to_string();
     let base_data = load_root_data(g["data"].as_str().unwrap()).expect("game data");
-    let text = std::fs::read_to_string(g["file"].as_str().unwrap()).expect("job file");
+    let text = std::fs::read_to_string(common::job_file(g["file"].as_str().unwrap())).expect("job file");
     let config0 = RunConfiguration::parse(&text).expect("job");
     let (data, config) = prepare(&base_data, &config0);
     let plan = ProductionPlan::parse(&g["plan"].to_string()).expect("plan");

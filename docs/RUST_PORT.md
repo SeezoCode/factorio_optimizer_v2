@@ -1217,3 +1217,22 @@ sandbox's mod-list also names the recycler, off).
   model's verdict is at 95% whatever `--tolerance` says. Seen on the way: the flow model fails the smoke job at L1
   (92% over 22 h, and 92% at L1c) where L0 passes at 100%, and sushi's logistic science at L1 (72%); of L1's parts
   `--pull-built` alone costs it (the others pass at 100%).
+- 2026-12-06 21:10 UTC: a stuck phase can be killed, and one whose process died frees itself. A run on the Mac stayed
+  "running" for good after its plan process was ended from the Activity Monitor: off Linux, `rundir::alive` took
+  every process id for alive, so neither the queue item nor `running.json` ever ended, and the plan could not be
+  started again. It now asks `kill -0` there (tested on Linux too), and `alive_since` also checks with `ps` that
+  the process started no later than the phase did (a process id that came round again is not the phase). The page
+  has a **Kill** button on a running phase's card and in the Live panel (`POST /api/runs/<run>/kill`,
+  `Queue::kill`): the process is killed at once (48 to 106 ms in the browser test), the item reads "killed from the
+  page after …", `running.json` is released and the phase can start again; it also kills a phase an earlier server
+  started. Stopping the plan works now: the stop used to be answered and then ignored until the planner finished
+  (minutes on Pyanodon). The integer program's searches take a stop flag (`plan::solver::Options::stop`, a SCIP event handler on
+  LP, node, presolve and solution events that calls `SCIPinterruptSolve`; the searches not yet started are
+  skipped), the planner's rounds end, and the plan is balanced from the best found by then; on space science
+  (Pyanodon, 4 threads) the search ended within a second of the stop and the phase 14 s after it (laying out its 4310
+  machines). Recovery checked as on the Mac: the server and the phase killed with `-9`, the server restarted: the
+  item ends at once ("the process ended (an earlier server started it, so how it ended is not known)"; it used to
+  say "exit code none"), and the plan starts again. Flags with spaces in the page's check boxes now go through as
+  one argument (`main::split_flags` reads quotes, `queue::join_flags` writes them). Missed in the jobs cleanup
+  (18:15): plan_parity still read the retired jobs from jobs/ and failed; it and the other parity tests that read a
+  golden's job file now go through `common::job_file` (in place, else under tests/golden/jobs_retired/).

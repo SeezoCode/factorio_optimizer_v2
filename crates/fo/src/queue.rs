@@ -4,7 +4,8 @@
 //! and a minute later its process is killed. No run goes on for hours unnoticed (the Kotlin UI's runs could).
 //!
 //! The queue is kept in <runs>/queue.json, so a restarted server shows what ran; phases still running then are
-//! watched by their process id.
+//! watched by their process id (and only while that process is the one started for them: [fo_run::rundir::alive_since]).
+//! A running phase can also be killed at once ([Queue::kill]: the page's Kill button), whatever it is doing.
 
 use anyhow::{bail, Result};
 use fo_run::events::now_s;
@@ -167,6 +168,55 @@ impl Queue {
         }
     }
 
+    /// Kills a running item's process now (SIGKILL), whatever it is doing: the item ends as killed at once and its
+    /// phase can be started again. What the phase saved before stays (its last plan, a block's layouts so far, the
+    /// check's checkpoint); what it was doing is lost. A phase started outside the queue (`fo phase` in a terminal) is
+    /// killed by the process id its run folder holds.
+    pub fn kill(&mut self, run: &str, phase: Phase) -> Result<String> {
+        let dir = RunDir { root: self.runs.join(run) };
+        let now = now_s();
+        let k = self.items.iter().position(|i| i.run == run && i.phase == phase && i.state == "running");
+        let (pid, since) = match k {
+            Some(k) => (self.items[k].pid, self.items[k].started.unwrap_or(now)),
+            None => match dir.running(phase) {
+                Some(r) => (Some(r.pid), r.started),
+                None => bail!("{phase} of this run is not running"),
+            },
+        };
+        let gone = if let Some(c) = k.and_then(|k| self.children.get_mut(&self.items[k].id)) {
+            let _ = c.kill();
+            c.wait().is_ok()
+        } else if let Some(pid) = pid.filter(|&p| fo_run::rundir::alive_since(p, since)) {
+            let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
+            let t = std::time::Instant::now();
+            while t.elapsed() < Duration::from_secs(3) && fo_run::rundir::alive(pid) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            !fo_run::rundir::alive(pid)
+        } else {
+            // (Its process had already ended.)
+            true
+        };
+        if !gone {
+            bail!("{phase}'s process {} did not end", pid.map_or("?".into(), |p| p.to_string()));
+        }
+        let ran = now - since;
+        let message = format!("killed from the page after {}", fmt_secs(ran));
+        if let Some(k) = k {
+            let it = &mut self.items[k];
+            self.children.remove(&it.id);
+            it.state = "killed".into();
+            it.finished = Some(now);
+            it.message = message.clone();
+        }
+        dir.release(phase);
+        if let Ok(log) = fo_run::events::EventLog::open(&dir.root, phase.name()) {
+            log.phase_state("killed", &format!("from the page, {} in", fmt_secs(ran)));
+        }
+        self.save();
+        Ok(message)
+    }
+
     /// After an emit: the checks the job's checks section asks for, at its level (the phases read its history_s). The
     /// game check only where the game is found. What was queued or left out, in a few words.
     pub fn add_checks(&mut self, run: &str) -> Vec<String> {
@@ -198,16 +248,25 @@ impl Queue {
         let mut emitted: Vec<usize> = vec![];
         // Children that ended.
         for (k, it) in self.items.iter_mut().enumerate().filter(|(_, i)| i.state == "running") {
-            let exited = match self.children.get_mut(&it.id) {
+            // (The exit code, and how the process ended, said when the phase wrote no manifest.)
+            let exited: Option<(Option<i32>, String)> = match self.children.get_mut(&it.id) {
                 Some(c) => match c.try_wait() {
-                    Ok(Some(st)) => Some(st.code()),
+                    Ok(Some(st)) => Some(match st.code() {
+                        Some(code) => (Some(code), format!("the process ended with exit code {code}")),
+                        None => (None, "the process was killed from outside (by a signal)".into()),
+                    }),
                     Ok(None) => None,
-                    Err(_) => Some(None),
+                    Err(e) => Some((None, format!("the process could not be watched: {e}"))),
                 },
                 // (Started by an earlier server: watched by its process id.)
-                None => (!it.pid.is_some_and(fo_run::rundir::alive)).then_some(None),
+                None => {
+                    let since = it.started.unwrap_or(0.0);
+                    (!it.pid.is_some_and(|p| fo_run::rundir::alive_since(p, since))).then(|| {
+                        (None, "the process ended (an earlier server started it, so how it ended is not known)".into())
+                    })
+                }
             };
-            if let Some(code) = exited {
+            if let Some((code, how)) = exited {
                 self.children.remove(&it.id);
                 it.finished = Some(now);
                 let run = RunDir { root: self.runs.join(&it.run) };
@@ -223,8 +282,7 @@ impl Queue {
                 if let Some(m) = m {
                     it.message = m.summary.clone();
                 } else if it.message.is_empty() {
-                    it.message =
-                        format!("the process ended (exit code {})", code.map_or("none".into(), |c| c.to_string()));
+                    it.message = how;
                 }
                 run.release(it.phase);
                 if it.phase == Phase::Emit && it.state == "done" {
@@ -252,7 +310,8 @@ impl Queue {
             } else if age > it.hard_s + 60.0 {
                 if let Some(c) = self.children.get_mut(&it.id) {
                     let _ = c.kill();
-                } else if let Some(pid) = it.pid {
+                } else if let Some(pid) = it.pid.filter(|&p| fo_run::rundir::alive_since(p, started)) {
+                    // (Only the phase's own process: another one may have its number by now.)
                     let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
                 }
                 it.message = format!("killed: still running a minute after its time limit ({:.0} s)", it.hard_s);
@@ -336,9 +395,28 @@ fn spawn(runs: &Path, it: &Item) -> Result<Child> {
         c.arg("--level").arg(l);
     }
     if !it.check_flags.is_empty() {
-        c.arg(format!("--check-flags={}", it.check_flags.join(" ")));
+        c.arg(format!("--check-flags={}", join_flags(&it.check_flags)));
     }
     Ok(c.stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log).spawn()?)
+}
+
+/// Flags as one string for `--check-flags`, a value with spaces in double quotes (crate::split_flags reads them back).
+pub fn join_flags(flags: &[String]) -> String {
+    flags
+        .iter()
+        .map(|f| if f.is_empty() || f.chars().any(char::is_whitespace) { format!("\"{f}\"") } else { f.clone() })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Seconds as "42 s", "3 min 20 s" or "2 h 05 min".
+fn fmt_secs(s: f64) -> String {
+    let s = s.max(0.0).round() as u64;
+    match s {
+        0..=59 => format!("{s} s"),
+        60..=3599 => format!("{} min {} s", s / 60, s % 60),
+        _ => format!("{} h {:02} min", s / 3600, s % 3600 / 60),
+    }
 }
 
 /// Ticks the queue twice a second, for as long as the server runs.
@@ -347,4 +425,57 @@ pub fn start(q: Shared) {
         q.lock().unwrap().tick();
         std::thread::sleep(Duration::from_millis(500));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flags_with_spaces_go_through_as_they_were() {
+        let flags: Vec<String> =
+            ["--measure", "1000", "--seed-add", "iron-plate, water", "--circuit-set", "a=1"].map(String::from).into();
+        let line = join_flags(&flags);
+        assert_eq!(line, r#"--measure 1000 --seed-add "iron-plate, water" --circuit-set a=1"#);
+        assert_eq!(crate::split_flags(&line), flags);
+        assert_eq!(crate::split_flags("  --a 'b c'  --d \"\" "), ["--a", "b c", "--d", ""]);
+    }
+
+    #[test]
+    fn a_running_phase_is_killed_at_once_and_can_start_again() {
+        let parent = std::env::temp_dir().join(format!("fo_queue_kill_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&parent);
+        let job = r#"{"targets": [{"name": "automation-science-pack", "amount": 1}]}"#;
+        let run = RunDir::create(&parent, "r", job, None).unwrap();
+        // A phase started outside the queue (as `fo phase` in a terminal): a process that is not this one's child.
+        let out = Command::new("sh").args(["-c", "sleep 60 >/dev/null 2>&1 & echo $!"]).output().unwrap();
+        let pid: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+        let dir = run.dir(Phase::Plan);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("running.json"), format!(r#"{{"pid":{pid},"started":{}}}"#, now_s())).unwrap();
+        assert!(run.running(Phase::Plan).is_some());
+        let mut q = Queue::load(&parent, 2);
+        assert!(q.add("r", Phase::Plan, PhaseOptions::default()).is_err(), "it runs");
+        let t = std::time::Instant::now();
+        let said = q.kill("r", Phase::Plan).unwrap();
+        assert!(t.elapsed() < Duration::from_secs(4), "{said}");
+        assert!(said.starts_with("killed from the page after"), "{said}");
+        assert!(!fo_run::rundir::alive(pid));
+        assert!(run.running(Phase::Plan).is_none());
+        let events = std::fs::read_to_string(run.root.join("events.jsonl")).unwrap();
+        assert!(events.contains(r#""state":"killed""#), "{events}");
+        assert!(q.kill("r", Phase::Plan).is_err(), "not running any more");
+        // It can be queued again.
+        q.add("r", Phase::Plan, PhaseOptions::default()).unwrap();
+        // A process that got the number later is never killed for it: claimed an hour before it started.
+        let out = Command::new("sh").args(["-c", "sleep 60 >/dev/null 2>&1 & echo $!"]).output().unwrap();
+        let other: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+        std::fs::write(dir.join("running.json"), format!(r#"{{"pid":{other},"started":{}}}"#, now_s() - 3600.0))
+            .unwrap();
+        assert!(run.running(Phase::Plan).is_none());
+        assert!(q.kill("r", Phase::Plan).is_err());
+        assert!(fo_run::rundir::alive(other));
+        let _ = Command::new("kill").arg("-9").arg(other.to_string()).status();
+        let _ = std::fs::remove_dir_all(&parent);
+    }
 }

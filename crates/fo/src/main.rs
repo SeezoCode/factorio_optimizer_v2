@@ -76,8 +76,37 @@ impl PhaseFlags {
 }
 
 /// Flags given in one argument, split at whitespace.
-fn split_flags(s: &str) -> Vec<String> {
-    s.split_whitespace().map(str::to_string).collect()
+/// `--check-flags`' one string as arguments: split at whitespace, except within double or single quotes (a value with
+/// spaces: `--seed-add "iron-plate, water"`).
+pub fn split_flags(s: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut any = false;
+    for ch in s.chars() {
+        match quote {
+            Some(q) if ch == q => quote = None,
+            Some(_) => cur.push(ch),
+            None if ch == '"' || ch == '\'' => {
+                quote = Some(ch);
+                any = true;
+            }
+            None if ch.is_whitespace() => {
+                if any || !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+                any = false;
+            }
+            None => {
+                cur.push(ch);
+                any = true;
+            }
+        }
+    }
+    if any || !cur.is_empty() {
+        out.push(cur);
+    }
+    out
 }
 
 #[derive(Subcommand)]

@@ -136,13 +136,58 @@ pub fn hash_file(p: &Path) -> Option<String> {
     std::fs::read(p).ok().map(|b| sha256_hex(&b))
 }
 
-/// Whether process [pid] is alive (Linux: /proc; elsewhere it is taken to be).
+/// Whether process [pid] exists (Linux: /proc; elsewhere `kill -0`). Until 2026-12-06 every process counted as alive
+/// off Linux, so on a Mac a phase whose process died (killed from the Activity Monitor, or with the server) stayed
+/// "running" for good: its queue item never ended and the phase could not be started again.
 pub fn alive(pid: u32) -> bool {
     if cfg!(target_os = "linux") {
-        Path::new("/proc").join(pid.to_string()).exists()
+        // (A zombie, ended but not yet reaped by its parent, is not alive: state Z after the command's ")".)
+        match std::fs::read_to_string(Path::new("/proc").join(pid.to_string()).join("stat")) {
+            Ok(st) => st.rsplit_once(')').is_none_or(|(_, rest)| !rest.trim_start().starts_with('Z')),
+            Err(_) => false,
+        }
     } else {
-        true
+        alive_by_signal(pid)
     }
+}
+
+/// Whether `kill -0` finds process [pid] (how [alive] tells off Linux; it works on Linux too, so it is tested there).
+fn alive_by_signal(pid: u32) -> bool {
+    std::process::Command::new("kill")
+        .arg("-0")
+        .arg(pid.to_string())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// When process [pid] started (seconds since the epoch, to the second: `ps`'s elapsed time); none when it is not
+/// running or `ps` cannot tell.
+pub fn started_at(pid: u32) -> Option<f64> {
+    let out = std::process::Command::new("ps").args(["-p", &pid.to_string(), "-o", "etime="]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let etime = parse_etime(text.trim())?;
+    Some(crate::events::now_s() - etime)
+}
+
+/// `ps`'s elapsed time, [[dd-]hh:]mm:ss, in seconds.
+fn parse_etime(s: &str) -> Option<f64> {
+    let (days, rest) = match s.split_once('-') {
+        Some((d, r)) => (d.parse::<f64>().ok()?, r),
+        None => (0.0, s),
+    };
+    let mut secs = 0.0;
+    for part in rest.split(':') {
+        secs = secs * 60.0 + part.parse::<f64>().ok()?;
+    }
+    Some(days * 86400.0 + secs)
+}
+
+/// Whether [pid] is alive and is the process that was there at [since] (seconds since the epoch): one that started
+/// later got the number after the first one ended (process ids come round again), so it is not the phase, and is
+/// never killed for it.
+pub fn alive_since(pid: u32, since: f64) -> bool {
+    alive(pid) && started_at(pid).is_none_or(|s| s <= since + 2.0)
 }
 
 #[derive(Clone, Debug)]
@@ -213,11 +258,11 @@ impl RunDir {
         Ok(())
     }
 
-    /// The process running [phase], if one is alive.
+    /// The process running [phase], if one is alive (and is the one that claimed it: [alive_since]).
     pub fn running(&self, phase: Phase) -> Option<Running> {
         let text = std::fs::read_to_string(self.dir(phase).join("running.json")).ok()?;
         let r: Running = serde_json::from_str(&text).ok()?;
-        alive(r.pid).then_some(r)
+        alive_since(r.pid, r.started).then_some(r)
     }
 
     /// Marks [phase] as running in this process; fails if another live process runs it.
@@ -765,6 +810,34 @@ fn plan_machines(p: &Path) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_process_is_alive_until_it_ends_and_a_later_one_is_not_taken_for_it() {
+        assert_eq!(parse_etime("00:07"), Some(7.0));
+        assert_eq!(parse_etime("01:02:03"), Some(3723.0));
+        assert_eq!(parse_etime("2-01:00:00"), Some(2.0 * 86400.0 + 3600.0));
+        assert_eq!(parse_etime(""), None);
+        let me = std::process::id();
+        assert!(alive(me));
+        assert!(alive_since(me, crate::events::now_s()));
+        // Claimed an hour ago: this test's process started since, so it would be another process with the number.
+        assert!(!alive_since(me, crate::events::now_s() - 3600.0));
+        let mut c = std::process::Command::new("true").spawn().unwrap();
+        let pid = c.id();
+        assert!(alive_by_signal(pid));
+        c.wait().unwrap();
+        assert!(!alive(pid));
+        assert!(!alive_by_signal(pid));
+        // A run folder whose phase process is gone: not running, and the phase can be claimed again.
+        let run = run_with(job());
+        std::fs::create_dir_all(run.dir(Phase::Plan)).unwrap();
+        std::fs::write(run.dir(Phase::Plan).join("running.json"), format!("{{\"pid\":{pid},\"started\":1.0}}"))
+            .unwrap();
+        assert!(run.running(Phase::Plan).is_none());
+        run.claim(Phase::Plan).unwrap();
+        assert_eq!(run.running(Phase::Plan).map(|r| r.pid), Some(me));
+        run.release(Phase::Plan);
+    }
 
     fn run_with(job: Value) -> RunDir {
         // (A folder of its own for each test: [gone] removes it while the others run.)
