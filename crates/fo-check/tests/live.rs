@@ -81,19 +81,29 @@ fn a_check_is_found_by_its_out_folder_its_name_or_port_and_password() {
 
     let checks = live::running_in(&tmp);
     assert_eq!(checks.len(), 2, "{checks:?}");
-    let first = Found { port: 34197, password: "pw1".into(), out: Some(run.join("check").canonicalize().unwrap()) };
+    let first = Found {
+        port: 34197,
+        password: "pw1".into(),
+        out: Some(run.join("check").canonicalize().unwrap()),
+        work: Some(w1.clone()),
+    };
     // By the run folder, by its check/ folder, by the run's name.
     assert_eq!(live::find_in(run.to_str().unwrap(), &checks).unwrap(), first);
     assert_eq!(live::find_in(run.join("check").to_str().unwrap(), &checks).unwrap(), first);
     assert_eq!(live::find_in("t3_rust", &checks).unwrap(), first);
     // The Kotlin run by its folder and its name; a check whose game runs though its launcher is gone would count too.
-    let second = Found { port: 40000, password: "pw2".into(), out: Some(old_out.clone()) };
+    let second = Found {
+        port: 40000,
+        password: "pw2".into(),
+        out: Some(old_out.clone()),
+        work: Some(tmp.join(format!("{WORK_PREFIX}ijklmnop"))),
+    };
     assert_eq!(live::find_in(old.to_str().unwrap(), &checks).unwrap(), second);
     assert_eq!(live::find_in("van_chem", &checks).unwrap(), second);
     // A port and password as given.
     assert_eq!(
         live::find_in("27015:secret", &checks).unwrap(),
-        Found { port: 27015, password: "secret".into(), out: None }
+        Found { port: 27015, password: "secret".into(), out: None, work: None }
     );
     // A name no running check has: the running ones are listed.
     let err = live::find_in("py3_L5", &checks).unwrap_err().to_string();
@@ -133,6 +143,15 @@ fn set_replaces_whole_words() {
 /// An RCON server that takes the login, answers the first command with nothing and later ones with their text; it
 /// returns the commands it got.
 fn stand_in_rcon(listener: TcpListener) -> std::thread::JoinHandle<Vec<String>> {
+    stand_in_rcon_with(listener, |n, _| if n == 0 { String::new() } else { format!("{{\"n\": {n}}}\n") })
+}
+
+/// An RCON server that takes the login and answers the [n]th command [text] with [answer](n, text); it returns the
+/// commands it got.
+fn stand_in_rcon_with(
+    listener: TcpListener,
+    answer: impl Fn(usize, &str) -> String + Send + 'static,
+) -> std::thread::JoinHandle<Vec<String>> {
     std::thread::spawn(move || {
         let (mut s, _) = listener.accept().unwrap();
         let read = |s: &mut TcpStream| -> Option<(i32, i32, String)> {
@@ -158,12 +177,61 @@ fn stand_in_rcon(listener: TcpListener) -> std::thread::JoinHandle<Vec<String>> 
         reply(&mut s, id, "");
         let mut got = vec![];
         while let Some((id, _, text)) = read(&mut s) {
-            let answer = if got.is_empty() { String::new() } else { format!("{{\"n\": {}}}\n", got.len()) };
+            let a = answer(got.len(), &text);
             got.push(text);
-            reply(&mut s, id, &answer);
+            reply(&mut s, id, &a);
         }
         got
     })
+}
+
+#[test]
+fn export_live_copies_what_the_game_wrote_to_the_check_out_folder() {
+    let d = scratch("live-export");
+    let out = d.join("runs/t3/check");
+    let work = d.join(format!("{WORK_PREFIX}exporting"));
+    let script_output = work.join("user/script-output");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::create_dir_all(&script_output).unwrap();
+    // A game that writes the export as the command runs, and says so with its tick.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let so = script_output.clone();
+    let server = stand_in_rcon_with(listener, move |_, _| {
+        std::fs::write(so.join(live::EXPORT_LIVE_FILE), "{\"version\": 1}").unwrap();
+        "wrote flow-sim-live.json (3 entities, 14 bytes) tick 4321\n".into()
+    });
+    let c = Found { port, password: "pw".into(), out: Some(out.clone()), work: Some(work.clone()) };
+    let mut said = vec![];
+    let dst = live::export_live(&c, None, &mut |l| said.push(l.to_string())).unwrap();
+    assert_eq!(dst, out.join("flow_sim_live_4321.json"));
+    assert_eq!(std::fs::read_to_string(&dst).unwrap(), "{\"version\": 1}");
+    assert_eq!(
+        said,
+        vec![
+            "wrote flow-sim-live.json (3 entities, 14 bytes) tick 4321".to_string(),
+            format!("written {} 14 bytes", dst.display())
+        ]
+    );
+    assert_eq!(
+        server.join().unwrap(),
+        vec![format!("/silent-command __{}__ {}", live::VERIFY_MOD, live::EXPORT_LIVE_LUA)]
+    );
+
+    // A check without a run (the export says "no run", and still its tick): the file left from before is not taken.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = stand_in_rcon_with(listener, |_, _| "no run tick 99\n".into());
+    std::fs::write(script_output.join(live::EXPORT_LIVE_FILE), "old").unwrap();
+    let c = Found { port, password: "pw".into(), out: Some(out.clone()), work: Some(work.clone()) };
+    let err = live::export_live(&c, Some(&d.join("x.json")), &mut |_| {}).unwrap_err().to_string();
+    assert_eq!(err, "the export did not come: no run tick 99");
+    assert!(!d.join("x.json").exists());
+    assert_eq!(server.join().unwrap().len(), 1);
+    // Named by port and password, the check's work folder is unknown.
+    let c = Found { port, password: "pw".into(), out: None, work: None };
+    assert!(live::export_live(&c, None, &mut |_| {}).is_err());
+    let _ = std::fs::remove_dir_all(&d);
 }
 
 #[test]

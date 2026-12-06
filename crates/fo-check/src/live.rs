@@ -1,6 +1,7 @@
 //! Port of tools/factorio-verify/live.py and of the probes' helpers that talk to a running check
 //! (tools/factorio-verify/probes: lua.py, samp.sh, stop.sh, clean.py): a Lua query run in a running game check over
-//! RCON, the check stopped, the temporary game folders no check uses any more removed.
+//! RCON, the check stopped, the temporary game folders no check uses any more removed; and tools/flow-sim/
+//! export_live.py: the flow simulator's model of a running check as it stands ([export_live]).
 //!
 //! live.py found a check's server by its verify.py process and read the RCON port and password from the server's
 //! command line. A check run by this crate (fo-check, or a run's check phase) records them instead: its work folder
@@ -20,7 +21,10 @@
 //! (verify.py's folder names): a folder of a check this crate runs, whose name has capitals, would have been removed
 //! under it. A folder is in use here while its check.json names a live launcher or game, and a folder without
 //! check.json younger than the minimum age is left alone (a launcher copies the mods in before it records itself). stop.sh killed the check
-//! at once; [stop] asks it to stop first, so it saves a checkpoint.
+//! at once; [stop] asks it to stop first, so it saves a checkpoint. export_live.py found only a check that verify.py
+//! ran, named by its run in solves/, and copied whatever flow-sim-live.json the game's script-output held when the
+//! export failed with "no run" (the reply still ended in its tick): here the old file is removed before the export,
+//! and the copy goes to the check's out folder (a run folder's check/) unless a file is given.
 
 use crate::py::dumps;
 use crate::rcon::Rcon;
@@ -128,12 +132,15 @@ pub fn running() -> Vec<Running> {
     running_in(&std::env::temp_dir())
 }
 
-/// A running check: where its RCON listens, and its out folder (none when it was named by port and password).
+/// A running check: where its RCON listens, its out folder and its work folder (none when it was named by port and
+/// password).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub port: u16,
     pub password: String,
     pub out: Option<PathBuf>,
+    /// The check's work folder (the game's user/ folder, whose script-output/ gets what the game writes, is in it).
+    pub work: Option<PathBuf>,
 }
 
 /// The running check [target] names: "port:password", an out folder (verify.py's, a run folder or its check/), or
@@ -142,7 +149,7 @@ pub fn find_in(target: &str, checks: &[Running]) -> Result<Found> {
     if let Some((port, pw)) = target.split_once(':') {
         if let Ok(port) = port.parse::<u16>() {
             if !pw.is_empty() && !Path::new(target).exists() {
-                return Ok(Found { port, password: pw.to_string(), out: None });
+                return Ok(Found { port, password: pw.to_string(), out: None, work: None });
             }
         }
     }
@@ -166,7 +173,9 @@ pub fn find_in(target: &str, checks: &[Running]) -> Result<Found> {
             if checks.is_empty() { String::new() } else { format!(" (running: {})", describe(checks).join("; ")) }
         ),
         [c] => match (c.port, &c.password) {
-            (Some(port), Some(pw)) => Ok(Found { port, password: pw.clone(), out: c.out.clone() }),
+            (Some(port), Some(pw)) => {
+                Ok(Found { port, password: pw.clone(), out: c.out.clone(), work: Some(c.work.clone()) })
+            }
             _ => bail!(
                 "the check of {target} has no server yet (its launcher, process {}, is starting it)",
                 c.launcher_pid
@@ -247,6 +256,49 @@ pub fn query(port: u16, password: &str, lua: &str, module: Option<&str>) -> Resu
         out = r.command(&cmd)?;
     }
     Ok(out)
+}
+
+/// The flow simulator's model of a live check, as the check's own mod writes it (control.lua flow_sim_export), and
+/// the game tick it stands at.
+pub const EXPORT_LIVE_LUA: &str = "rcon.print(flow_sim_export(\"flow-sim-live.json\") .. \" tick \" .. game.tick)";
+/// Where [EXPORT_LIVE_LUA] writes, in the game's script-output.
+pub const EXPORT_LIVE_FILE: &str = "flow-sim-live.json";
+
+/// The first `tick <digits>` of [reply] (export_live.py's `tick (\d+)`).
+fn tick_of(reply: &str) -> Option<&str> {
+    reply.match_indices("tick ").find_map(|(i, w)| {
+        let rest = &reply[i + w.len()..];
+        let n = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        (n > 0).then(|| &rest[..n])
+    })
+}
+
+/// export_live.py: the flow simulator's model of the running check [c] as it stands now. The check's mod writes it to
+/// the game's script-output (in the check's work folder); it is copied to [to], else to the check's out folder as
+/// flow_sim_live_<game tick>.json. What the game answered and where it went go to [say]; returns the copy.
+pub fn export_live(c: &Found, to: Option<&Path>, say: &mut dyn FnMut(&str)) -> Result<PathBuf> {
+    let Some(work) = &c.work else {
+        bail!("the check was named by its port and password: its work folder, where the game writes, is unknown")
+    };
+    let src = work.join("user").join("script-output").join(EXPORT_LIVE_FILE);
+    // (an export left from before must not pass for this one)
+    let _ = std::fs::remove_file(&src);
+    let reply = query(c.port, &c.password, EXPORT_LIVE_LUA, Some(VERIFY_MOD))?;
+    let reply = reply.trim();
+    say(reply);
+    let tick = match tick_of(reply) {
+        Some(t) if src.exists() => t,
+        _ => bail!("the export did not come: {}", reply.chars().take(300).collect::<String>()),
+    };
+    let dst = match (to, &c.out) {
+        (Some(p), _) => p.to_path_buf(),
+        (None, Some(out)) => out.join(format!("flow_sim_live_{tick}.json")),
+        (None, None) => bail!("the check has no out folder: say where the export goes"),
+    };
+    std::fs::copy(&src, &dst).with_context(|| format!("copying {} to {}", src.display(), dst.display()))?;
+    let size = std::fs::metadata(&dst).map_or(0, |m| m.len());
+    say(&format!("written {} {size} bytes", dst.display()));
+    Ok(dst)
 }
 
 /// samp.sh: [lua] every [every] until the check is gone (or [rounds] times), each reply that is a JSON object
