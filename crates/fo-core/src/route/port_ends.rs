@@ -5,9 +5,8 @@ use crate::config::RunConfiguration;
 use crate::data::game_constants::{self as gc, game, place_connection, place_side, Flow};
 use crate::geom::{Dir, Kind, PlacedEntity, Tile};
 use crate::plan::{Port, ProductionPlan};
-use crate::util::jhash::JMap;
-use crate::util::jhash::JSet;
 use crate::validate::{OutputSpec, SourceSpec};
+use indexmap::{IndexMap, IndexSet};
 use std::collections::{HashMap, HashSet};
 
 /// A block's layout with its port ends built: entities added, ports marked, the tiles they took outside the box.
@@ -16,8 +15,8 @@ pub struct PortEnds {
     pub entities: Vec<PlacedEntity>,
     pub sources: Vec<SourceSpec>,
     pub outputs: Vec<OutputSpec>,
-    /// (A `HashSet` in the Kotlin version: iterated in Java's order, which the trial's outside tiles keep.)
-    pub outside: JSet<Tile>,
+    /// In the order the ends took them (the trial's outside tiles keep it).
+    pub outside: IndexSet<Tile>,
     /// Ports no end found room at (the layout is no good: its port would lead nowhere).
     pub missing: Vec<String>,
 }
@@ -29,7 +28,7 @@ pub const JOINS_PIPES: [Kind; 6] =
 /// [JOINS_PIPES] without machines: what a void's pipe would join beside it.
 const FLUID_KINDS: [Kind; 5] = [Kind::Pipe, Kind::PipeUg, Kind::Tank, Kind::InfinityPipe, Kind::Valve];
 
-/// Plan port [port] (none for -1 or a port the plan does not have: Kotlin's `getOrNull`).
+/// Plan port [port] (none for -1 or a port the plan does not have).
 fn port_of(plan: &ProductionPlan, port: i32) -> Option<&Port> {
     usize::try_from(port).ok().and_then(|i| plan.ports.get(i))
 }
@@ -43,8 +42,8 @@ fn in_box(t: Tile, w: i32, h: i32) -> bool {
 struct Ends {
     ents: Vec<PlacedEntity>,
     occ: HashMap<Tile, usize>,
-    outside: JSet<Tile>,
-    room: JMap<Tile, ExitTile>,
+    outside: IndexSet<Tile>,
+    room: IndexMap<Tile, ExitTile>,
     w: i32,
     h: i32,
 }
@@ -147,7 +146,7 @@ pub fn with_port_ends(
             entities: entities.to_vec(),
             sources: sources.to_vec(),
             outputs: outputs.to_vec(),
-            outside: JSet::new(),
+            outside: IndexSet::new(),
             missing: Vec::new(),
         };
     }
@@ -159,7 +158,7 @@ pub fn with_port_ends(
     }
     // The ports that go on to the corridors keep their way out: no end on it, nothing a pipe would join beside it.
     let room = exit_room(sources, outputs, plan, w, h, |t| occ.get(&t).map(|&i| &entities[i]));
-    let mut ends = Ends { ents: entities.to_vec(), occ, outside: JSet::new(), room, w, h };
+    let mut ends = Ends { ents: entities.to_vec(), occ, outside: IndexSet::new(), room, w, h };
     let mut missing: Vec<String> = Vec::new();
     let inserter = ["fast-inserter", "inserter", "bulk-inserter"]
         .into_iter()
@@ -310,7 +309,7 @@ pub struct ExitTile {
 /// built there walls the port in: Py production science's molten-glass port, between molten-silver's void pipes and
 /// molten-solder's sinkhole, could reach no corridor at all.
 ///
-/// (A `HashMap` in the Kotlin version: the map iterates in Java's order.)
+/// The tiles in the order they were kept: outputs' ways first, then sources'.
 pub fn exit_room<'e>(
     sources: &[SourceSpec],
     outputs: &[OutputSpec],
@@ -318,8 +317,8 @@ pub fn exit_room<'e>(
     w: i32,
     h: i32,
     at: impl Fn(Tile) -> Option<&'e PlacedEntity>,
-) -> JMap<Tile, ExitTile> {
-    let mut room: JMap<Tile, ExitTile> = JMap::new();
+) -> IndexMap<Tile, ExitTile> {
+    let mut room: IndexMap<Tile, ExitTile> = IndexMap::new();
     let mut keep = |port: i32, t: Tile, item: &str, fluid: bool, output: bool| {
         let p = port_of(plan, port);
         if p.map(|p| p.end.as_str()).unwrap_or("edge") != "edge" {

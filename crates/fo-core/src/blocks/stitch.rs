@@ -14,10 +14,9 @@ use crate::place::{port_candidates, PlacedMachine, Placement};
 use crate::plan::{Net, Port, ProductionPlan, Role, Terminal};
 use crate::route::RouteProblem;
 use crate::search::TrialResult;
-use crate::util::jhash::JMap;
 use crate::validate::{OutputSpec, SourceSpec};
 use indexmap::{IndexMap, IndexSet};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -98,7 +97,7 @@ pub struct StitchOptions<'a> {
     pub guides: &'a IndexMap<i32, Vec<Tile>>,
     /// Threads the corridors may be routed on, in groups by their global routes ([route_corridors]).
     pub threads: usize,
-    /// The router's endgame without a work budget (its rounds alone bound it), as the parity goldens ran.
+    /// The router's endgame without a work budget (its rounds alone bound it); the golden tests stitch so.
     pub untimed_endgame: bool,
     /// Routing stops by then with what it has (Kotlin: 33 minutes); negotiation goes on past [soft] (6 minutes) only
     /// while it converges, and stops by [negotiation] (25 minutes), leaving the rest for the endgame.
@@ -390,8 +389,9 @@ pub fn stitch_route(
 
     // Link ends: the tile just outside a block's port (and the way a belt points there). Ports that leave the factory
     // straight out must lie on its ring, on the side the job allows.
-    let mut starts: JMap<i32, (Tile, Dir)> = JMap::new();
-    let mut ends: JMap<i32, (Tile, Dir)> = JMap::new();
+    // (By link id.)
+    let mut starts: BTreeMap<i32, (Tile, Dir)> = BTreeMap::new();
+    let mut ends: BTreeMap<i32, (Tile, Dir)> = BTreeMap::new();
     // Groups of links leaving by one shared output port.
     let mut shared_starts: Vec<Vec<usize>> = vec![];
     // Edge links whose port did not end up on its edge: they run through the corridors to it.
@@ -522,7 +522,7 @@ pub fn stitch_route(
         .iter()
         .filter(|l| (l.through_corridor() || detoured.contains(&l.id)) && !l.local && !l.bot && !direct.contains(&l.id))
         .collect();
-    let has = |m: &JMap<i32, (Tile, Dir)>, id: usize| m.contains_key(&(id as i32));
+    let has = |m: &BTreeMap<i32, (Tile, Dir)>, id: usize| m.contains_key(&(id as i32));
     let missing: Vec<&&Link> = corridor_links
         .iter()
         .filter(|l| (l.from >= 0 && !has(&starts, l.id)) || (l.to >= 0 && !has(&ends, l.id)))
@@ -734,7 +734,7 @@ pub fn stitch_route(
         }
     }
     let mut end_tiles: HashSet<Tile> = starts.values().chain(ends.values()).map(|v| v.0).collect();
-    let start_of = |starts: &JMap<i32, (Tile, Dir)>, id: usize| *starts.get(&(id as i32)).expect("a link start");
+    let start_of = |starts: &BTreeMap<i32, (Tile, Dir)>, id: usize| *starts.get(&(id as i32)).expect("a link start");
     let belt_name = tier.belt.clone();
     for &l in &corridor_links {
         let Some(pair) = l.pair else { continue };

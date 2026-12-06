@@ -5,7 +5,7 @@
 //! outputs of the earlier power stages, so a difference does not carry on), calls the Rust port and compares:
 //!
 //! - harness: buildHarness(ringed sources, controlled entities, w, h, config, ringed outputs) in test mode: entities
-//!   field by field in order, the tiles in Java's hash order, the warnings word for word;
+//!   field by field in order, the tiles as a set, the warnings word for word;
 //! - beacons: placeBeacons(controlled entities + harness, beacon, beaconNeeds(plan, placement), the lattice spots
 //!   pickBeaconSpots keeps, w, h, reserved tiles): beacons and short machines;
 //! - beacon lattice: beaconLattice(w, h, beacon, plan, per machine, pitch, static obstacles) as the model event has it;
@@ -17,6 +17,9 @@
 //! function, with their arguments: variations of every attempt's stage inputs, every finished trial layout's test copy,
 //! valves, seed requests and farm modules, and the Kotlin unit tests' cases (TestCopyTest, PowerLargeTest,
 //! FloorplanTest, ExportedDataTest). The second test calls the Rust port on each and compares the whole result.
+//!
+//! Heat pipe calls that differ on purpose (equally cheap tiles leave the search in the order they were pushed, not
+//! in Java's heap order) pass while they lay what was blessed (common::Blessed, tests/golden/blessed/power_parity_*).
 //!
 //! FO_POWER_FILTER=<text> runs only the golden files (trial files, groups of power.json.gz) whose name contains it.
 
@@ -198,24 +201,50 @@ fn diff<T: PartialEq + std::fmt::Debug>(what: &str, ours: &T, theirs: &T) -> Opt
     }
 }
 
-/// Stage calls that agree and are compared, per stage, and what differed.
+/// [diff] of two tile sets, whose order is not part of the result: both sorted row by row first.
+fn diff_tile_sets<'a>(what: &str, ours: impl Iterator<Item = &'a Tile>, theirs: &[Tile]) -> Option<String> {
+    let sorted = |ts: Vec<Tile>| {
+        let mut ts = ts;
+        ts.sort_by_key(|t| (t.y, t.x));
+        ts
+    };
+    diff(what, &sorted(ours.copied().collect()), &sorted(theirs.to_vec()))
+}
+
+/// Stage calls that agree (or are blessed) and are compared, per stage, and what differed.
 #[derive(Default)]
 struct Tally {
     stages: IndexMap<&'static str, (usize, usize)>,
     failures: Vec<String>,
     /// The large pole searches' results (tests/golden/power_large.json.gz).
     large: Vec<Value>,
+    /// Calls that differ from Kotlin's on purpose ([Tally::record_ours]).
+    blessed: Option<common::Blessed>,
 }
 
 impl Tally {
     fn record(&mut self, stage: &'static str, at: &str, problems: Vec<Option<String>>) {
+        self.record_ours(stage, at, problems, None);
+    }
+
+    /// [Tally::record], where a call that differs from Kotlin's passes while [ours] is its blessed output.
+    fn record_ours(
+        &mut self,
+        stage: &'static str,
+        at: &str,
+        problems: Vec<Option<String>>,
+        ours: Option<&dyn std::fmt::Debug>,
+    ) {
         let problems: Vec<String> = problems.into_iter().flatten().collect();
+        let mut d = (!problems.is_empty()).then(|| problems.join("\n  "));
+        if let (Some(b), Some(ours)) = (self.blessed.as_mut(), ours) {
+            d = b.check(&format!("{} {}", at, stage), d, common::digest_of(ours));
+        }
         let e = self.stages.entry(stage).or_insert((0, 0));
         e.1 += 1;
-        if problems.is_empty() {
-            e.0 += 1;
-        } else {
-            self.failures.push(format!("{} {}:\n  {}", at, stage, problems.join("\n  ")));
+        match d {
+            None => e.0 += 1,
+            Some(d) => self.failures.push(format!("{} {}:\n  {}", at, stage, d)),
         }
     }
 }
@@ -310,13 +339,12 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
                     let sources: Vec<SourceSpec> = ends["sources"].as_array().unwrap().iter().map(source).collect();
                     let outputs: Vec<OutputSpec> = ends["outputs"].as_array().unwrap().iter().map(output).collect();
                     let ours = build_harness(&sources, &attempt.ctl, m.w, m.h, &config, &outputs);
-                    let our_tiles: Vec<Tile> = ours.tiles.iter().copied().collect();
                     tally.record(
                         "harness",
                         &at,
                         vec![
                             diff_entities(&ours.entities, &entities(&v["entities"])),
-                            diff("tiles", &our_tiles, &tiles(&v["tiles"])),
+                            diff_tile_sets("tiles", ours.tiles.iter(), &tiles(&v["tiles"])),
                             diff("warnings", &ours.warnings, &strs(&v["warnings"]).unwrap()),
                         ],
                     );
@@ -408,7 +436,7 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
                         config.heat.ports,
                         &rows,
                     );
-                    tally.record(
+                    tally.record_ours(
                         stage_name,
                         &at,
                         vec![
@@ -418,6 +446,7 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
                             diff("ports", &ours.ports, &tiles(&v["ports"])),
                             diff_entities(&ours.cold, &entities(&v["cold"])),
                         ],
+                        Some(&ours),
                     );
                     if stage == "heat0" {
                         attempt.heat0 = Some(v.clone());
@@ -443,7 +472,7 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
                     let ours = if m.lattice {
                         place_poles(&es, &[], &config.power.pole, &pole_lattice(m.w, m.h, &config.power.pole))
                     } else {
-                        // Outside the box: the harness's tiles (Java's hash order) and the port ends', once each.
+                        // Outside the box: the harness's tiles and the port ends', once each, in the golden's order.
                         let mut outside: IndexSet<Tile> = IndexSet::new();
                         if let Some(hz) = &attempt.harness {
                             outside.extend(tiles(&hz["tiles"]));
@@ -504,7 +533,7 @@ fn power_stages_match_kotlin() {
     });
     files.sort();
     assert!(files.len() >= 20 || !filter.is_empty(), "golden trials missing from tests/golden/trials");
-    let mut tally = Tally::default();
+    let mut tally = Tally { blessed: Some(common::Blessed::load("power_parity_stages")), ..Tally::default() };
     for f in &files {
         let before: Vec<(usize, usize)> = tally.stages.values().copied().collect();
         run_file(f, &mut tally);
@@ -512,8 +541,9 @@ fn power_stages_match_kotlin() {
             tally.stages.values().map(|v| v.1).sum::<usize>() - before.iter().map(|v| v.1).sum::<usize>();
         eprintln!("{}: {} stage calls", f.file_name().unwrap().to_string_lossy(), calls);
     }
+    tally.blessed.as_ref().unwrap().save();
     for (stage, (ok, n)) in &tally.stages {
-        eprintln!("{:>15}: {}/{} agree", stage, ok, n);
+        eprintln!("{:>15}: {}/{} agree or blessed", stage, ok, n);
     }
     let shown: Vec<&String> = tally.failures.iter().take(20).collect();
     assert!(
@@ -694,7 +724,7 @@ fn run_group(g: &Value, tally: &mut Tally) {
                     int(&a["maxPorts"]),
                     &tile_set(&a["seeds"]),
                 );
-                tally.record(
+                tally.record_ours(
                     "placeHeatPipes",
                     &at,
                     vec![
@@ -704,6 +734,7 @@ fn run_group(g: &Value, tally: &mut Tally) {
                         diff("ports", &ours.ports, &tiles(&r["ports"])),
                         diff_entities(&ours.cold, &entities(&r["cold"])),
                     ],
+                    Some(&ours),
                 );
             }
             "heatLatticeTiles" => {
@@ -720,13 +751,12 @@ fn run_group(g: &Value, tally: &mut Tally) {
                     &config,
                     &outputs_of(&a["outputs"]),
                 );
-                let our_tiles: Vec<Tile> = ours.tiles.iter().copied().collect();
                 tally.record(
                     "buildHarness",
                     &at,
                     vec![
                         diff_entities(&ours.entities, &entities(&r["entities"])),
-                        diff("tiles", &our_tiles, &tiles(&r["tiles"])),
+                        diff_tile_sets("tiles", ours.tiles.iter(), &tiles(&r["tiles"])),
                         diff("warnings", &ours.warnings, &strs(&r["warnings"]).unwrap()),
                     ],
                 );
@@ -838,7 +868,7 @@ fn power_cases_match_kotlin() {
     let path = std::path::Path::new("tests/golden/power.json.gz");
     assert!(path.exists(), "tests/golden/power.json.gz missing");
     let golden = read_gz(path);
-    let mut tally = Tally::default();
+    let mut tally = Tally { blessed: Some(common::Blessed::load("power_parity_cases")), ..Tally::default() };
     for g in golden["groups"].as_array().unwrap() {
         if g["name"].as_str().unwrap().contains(&filter) {
             run_group(g, &mut tally);
@@ -864,8 +894,9 @@ fn power_cases_match_kotlin() {
             }
         }
     }
+    tally.blessed.as_ref().unwrap().save();
     for (f, (ok, n)) in &tally.stages {
-        eprintln!("{:>20}: {}/{} agree", f, ok, n);
+        eprintln!("{:>20}: {}/{} agree or blessed", f, ok, n);
     }
     let shown: Vec<&String> = tally.failures.iter().take(20).collect();
     assert!(

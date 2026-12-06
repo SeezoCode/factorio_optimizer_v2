@@ -2,9 +2,7 @@
 //! rates rebalanced ([rebalance]), a preliminary floorplan, the links on it ([links_for]), machines added where a
 //! block's belts out cannot be fed ([whole_machines]), and each block as a plan of its own ([block_plan]).
 //!
-//! Where the Kotlin version kept factory edges in a `HashSet<Dir>` and took the first that fit, its order was the
-//! JVM's identity hashes; this one takes them in the order they were added (the parity goldens are written with the
-//! JVM's identity hashes held constant, which gives the Kotlin sets that order too).
+//! A set of factory edges is tried in the order the edges were added; the first that fits is taken.
 
 use super::floorplan::{soft_shapes, DirSet, FpBlock, FpNet, FpParams, FpShape, FpState, Floorplanner};
 use super::partition::{partition_plan, Partition, PartitionModel};
@@ -14,9 +12,8 @@ use crate::data::game;
 use crate::geom::{Dir, Rect};
 use crate::plan::{MachineInstance, Net, Port, ProductionPlan, Role, Terminal};
 use crate::util::fmt::fixed;
-use crate::util::jhash::JMap;
 use indexmap::IndexMap;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Link end that is the factory's outer edge (raw inputs, products).
 pub const EDGE: i32 = -1;
@@ -230,7 +227,7 @@ fn centre_distance(a: &Rect, b: &Rect) -> f64 {
         + ((a.y as f64 + a.h as f64 / 2.0) - (b.y as f64 + b.h as f64 / 2.0)).abs()
 }
 
-/// The first of [xs] with the least [f] (Kotlin's `minBy`).
+/// The first of [xs] with the least [f].
 fn min_by<T: Copy>(xs: impl IntoIterator<Item = T>, f: impl Fn(T) -> f64) -> Option<T> {
     let mut best: Option<(T, f64)> = None;
     for x in xs {
@@ -406,8 +403,8 @@ fn sliver_plan(
 ) -> Option<(ProductionPlan, Vec<SliverMove>)> {
     let bal = balances(plan, blocks, block_of);
     let bounds = |ms: &[SliverMove]| -> Vec<BalanceBound> {
-        // (Java's HashMap order of the (net, block) pairs: the order of the program's rows.)
-        let mut shift: JMap<(i32, i32), f64> = JMap::new();
+        // Per (net, block): the rate it moves. The program's rows go in that key order.
+        let mut shift: BTreeMap<(i32, i32), f64> = BTreeMap::new();
         let mut add = |k: (i32, i32), v: f64| match shift.get_mut(&k) {
             Some(x) => *x += v,
             None => {

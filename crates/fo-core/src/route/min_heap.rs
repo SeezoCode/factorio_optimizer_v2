@@ -1,6 +1,7 @@
 //! Port of src/main/kotlin/route/MinHeap.kt: a binary min-heap of (f32 key, i32 value) in flat arrays. Duplicates
-//! are allowed (callers skip stale entries). Its sift rules are the Kotlin version's exactly, so that among equal keys
-//! the same entry comes out first.
+//! are allowed (callers skip stale entries). Among equal keys, which entry comes out first is fixed by the sift rules
+//! below (a pushed key rises past strictly larger parents only; a sifted one goes down past strictly smaller children),
+//! so a search repeats exactly.
 
 pub struct MinHeap {
     keys: Vec<f32>,

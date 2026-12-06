@@ -12,6 +12,9 @@
 //! (an inserter between two machines, one unknown); this one leaves that pair out. Blueprint cases are dumped without
 //! rate checks for that reason.
 //!
+//! Error lists that differ on purpose (split producers reported in machine order, not Java's hash order) pass while
+//! they are the blessed ones (common::Blessed, tests/golden/blessed/validate_parity.json).
+//!
 //! FO_VALIDATE_FILTER=<text> runs only the cases whose file name contains it. Pyanodon factories (tens of thousands
 //! of entities) run in `py_validation_matches_kotlin` (`--ignored`). Game data loads set process-wide tables, so cases
 //! run one after another.
@@ -332,6 +335,8 @@ struct Tally {
     rust_secs: f64,
     kotlin_secs: f64,
     failures: Vec<String>,
+    /// Layouts and edits whose errors differ from Kotlin's on purpose.
+    blessed: Option<common::Blessed>,
 }
 
 fn run_trial(name: &str, base: &Base, t: &Value, layout: Layout, tally: &mut Tally) {
@@ -366,7 +371,7 @@ fn run_trial(name: &str, base: &Base, t: &Value, layout: Layout, tally: &mut Tal
             }
         }
     }
-    let check = |st: &State, kotlin: &Value, label: &str, tally: &mut Tally| -> bool {
+    let check = |st: &State, kotlin: &Value, label: &str, case: &str, tally: &mut Tally| -> bool {
         let spec = base.spec(st);
         let t0 = Instant::now();
         let errs = validate(&st.layout, &spec);
@@ -375,17 +380,23 @@ fn run_trial(name: &str, base: &Base, t: &Value, layout: Layout, tally: &mut Tal
         }
         let ours: Vec<String> = errs.iter().map(|e| e.to_string()).collect();
         let theirs = error_lines(kotlin);
-        if ours != theirs {
-            tally.failures.push(format!("{} {}: {}", what, label, first_difference(&theirs, &ours)));
-            false
-        } else {
-            true
+        let d = (ours != theirs).then(|| first_difference(&theirs, &ours));
+        let d = match tally.blessed.as_mut() {
+            Some(b) => b.check(&format!("{} {}", what, case), d, common::digest_of(&ours)),
+            None => d,
+        };
+        match d {
+            Some(d) => {
+                tally.failures.push(format!("{} {}: {}", what, label, d));
+                false
+            }
+            None => true,
         }
     };
     tally.layouts += 1;
     tally.kotlin_secs += t["seconds"].as_f64().unwrap_or(0.0);
     let n_err = t["errors"].as_array().unwrap().len();
-    if check(&st, &t["errors"], "as made", tally) {
+    if check(&st, &t["errors"], "as made", "as made", tally) {
         tally.layouts_ok += 1;
     }
     let mut ok = 0;
@@ -396,7 +407,7 @@ fn run_trial(name: &str, base: &Base, t: &Value, layout: Layout, tally: &mut Tal
             s2.apply(op);
         }
         let ops: Vec<String> = m["ops"].as_array().unwrap().iter().map(|o| o.to_string()).collect();
-        if check(&s2, &m["errors"], &format!("edit {} {}", k, ops.join(" ")), tally) {
+        if check(&s2, &m["errors"], &format!("edit {} {}", k, ops.join(" ")), &format!("edit {}", k), tally) {
             ok += 1;
         }
     }
@@ -485,18 +496,20 @@ fn run(py: bool) {
     let tally = std::thread::Builder::new()
         .stack_size(512 << 20)
         .spawn(move || {
-            let mut tally = Tally::default();
+            let name = if py { "validate_parity_py" } else { "validate_parity" };
+            let mut tally = Tally { blessed: Some(common::Blessed::load(name)), ..Tally::default() };
             for f in &files {
                 eprintln!("{}", f.file_name().unwrap().to_string_lossy());
                 run_file(f, &mut tally);
             }
+            tally.blessed.as_ref().unwrap().save();
             tally
         })
         .unwrap()
         .join()
         .expect("parity run");
     eprintln!(
-        "{}/{} layouts and {}/{} edits agree; validation {:.2}s vs Kotlin's {:.2}s (layouts as made)",
+        "{}/{} layouts and {}/{} edits agree or are blessed; validation {:.2}s vs Kotlin's {:.2}s (layouts as made)",
         tally.layouts_ok, tally.layouts, tally.mutations_ok, tally.mutations, tally.rust_secs, tally.kotlin_secs
     );
     let shown: Vec<&String> = tally.failures.iter().take(40).collect();

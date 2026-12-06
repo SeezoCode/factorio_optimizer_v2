@@ -5,6 +5,10 @@
 //! - the same first anneal: statistics (costs, starting temperature, moves, temperatures) and placement, exactly;
 //! - after each routing round the Kotlin version ran, with its congestion history fed back, the same re-anneal.
 //!
+//! A trial whose anneals differ on purpose (sums in index order, not Java's hash order: the last bits of a cost, and
+//! so an accepted move, can differ) passes while they anneal as blessed (common::Blessed,
+//! tests/golden/blessed/place_parity.json).
+//!
 //! The router itself is not run here: the history comes from the trace. Set FO_PLACE_FILTER to a substring of the
 //! case names to run only those.
 
@@ -18,8 +22,8 @@ use fo_core::place::{
     di_clusters, static_obstacles, AnnealOpts, AnnealStats, Annealer, Cluster, PlaceModel, PlacedMachine, Placement,
 };
 use fo_core::plan::{beacon_spec, prepare, ProductionPlan};
-use fo_core::util::jhash::JMap;
 use fo_core::util::random::SplittableRandom;
+use indexmap::IndexMap;
 use serde_json::Value;
 
 fn int(v: &Value) -> i32 {
@@ -90,7 +94,7 @@ struct Tally {
     failures: Vec<String>,
 }
 
-fn run_file(path: &std::path::Path, tally: &mut Tally) {
+fn run_file(path: &std::path::Path, tally: &mut Tally, blessed: &mut common::Blessed) {
     let g = {
         let f = std::fs::File::open(path).unwrap();
         let mut s = String::new();
@@ -126,10 +130,14 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
         let (lattice, heat) = (model_ev[5].as_bool().unwrap(), config.heat.mode != "off");
         // Without the pole lattice and the heat rows, the static obstacles are exactly the configured ones.
         if !lattice && !heat {
+            // A set: compared row by row.
             let ours = static_obstacles(&config, &plan, w, h);
-            let ours_v: Vec<Tile> = ours.iter().copied().collect();
-            if ours_v != statics {
-                tally.failures.push(format!("{}: static obstacles {:?} vs Kotlin's {:?}", label, ours_v, statics));
+            let mut ours_v: Vec<Tile> = ours.iter().copied().collect();
+            let mut theirs = statics.clone();
+            ours_v.sort_by_key(|t| (t.y, t.x));
+            theirs.sort_by_key(|t| (t.y, t.x));
+            if ours_v != theirs {
+                tally.failures.push(format!("{}: static obstacles {:?} vs Kotlin's {:?}", label, ours_v, theirs));
             }
         }
         let mut obstacles = statics.clone();
@@ -190,9 +198,12 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
             first.t0_scale = pt.column_t0_scale;
         }
         // The anneals in order: the first, then one after each failed routing round with its history fed back.
-        let mut history: JMap<Tile, f64> = JMap::new();
+        let mut history: IndexMap<Tile, f64> = IndexMap::new();
         let mut opts = Some(first);
         let mut i = events.iter().position(|e| e.0 == "anneal").unwrap();
+        // Every anneal runs, also after one differs from Kotlin's; what they made, for the blessed digest.
+        let mut first_diff: Option<String> = None;
+        let mut dg = common::Digest::default();
         loop {
             let o = opts.take().unwrap();
             let t0 = std::time::Instant::now();
@@ -202,16 +213,22 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
             let ev = events[i].1;
             let theirs = stats(&ev[0]);
             let what = format!("{} anneal {}", label, tally.anneals);
-            if ours != theirs {
-                tally.failures.push(format!("{}: {:?} vs Kotlin's {:?}", what, ours, theirs));
-                break;
+            dg.add_debug(&(&ours, an.model.placement()));
+            let d = if ours != theirs {
+                Some(format!("{}: {:?} vs Kotlin's {:?}", what, ours, theirs))
+            } else {
+                placement_diff(&placement(&ev[1]), &an.model.placement()).map(|d| format!("{}: {}", what, d))
+            };
+            match d {
+                None => {
+                    tally.anneals_ok += 1;
+                    eprintln!("  {}: ok, {} moves in {:.2}s", what, ours.moves, secs);
+                }
+                Some(d) => {
+                    eprintln!("  {}", d);
+                    first_diff.get_or_insert(d);
+                }
             }
-            if let Some(d) = placement_diff(&placement(&ev[1]), &an.model.placement()) {
-                tally.failures.push(format!("{}: {}", what, d));
-                break;
-            }
-            tally.anneals_ok += 1;
-            eprintln!("  {}: ok, {} moves in {:.2}s", what, ours.moves, secs);
             // A routing round that failed and fed back: [route, anneal].
             let (Some(r), Some(next)) = (events.get(i + 1), events.get(i + 2)) else { break };
             if !(r.0 == "route" && r.1[0].as_str().unwrap().starts_with("round ") && next.0 == "anneal") {
@@ -236,6 +253,9 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
             });
             i += 2;
         }
+        if let Some(d) = blessed.check(&label, first_diff, dg.hex()) {
+            tally.failures.push(d);
+        }
     }
 }
 
@@ -254,10 +274,12 @@ fn placement_matches_kotlin() {
                 .collect();
             files.sort();
             let mut tally = Tally::default();
+            let mut blessed = common::Blessed::load("place_parity");
             for f in &files {
                 eprintln!("{}", f.file_name().unwrap().to_string_lossy());
-                run_file(f, &mut tally);
+                run_file(f, &mut tally, &mut blessed);
             }
+            blessed.save();
             eprintln!(
                 "{} trials, {}/{} anneals identical, {} failures",
                 tally.trials,

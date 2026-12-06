@@ -3,10 +3,9 @@
 
 use crate::data::game_constants::{self as gc, game};
 use crate::geom::{CircuitCondition, Kind, PlacedEntity, Rect, Tile};
-use crate::util::jhash::JMap;
 use crate::validate::belt_accepts;
 use crate::util::jmath::hypot;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Entities with gates set (same indices as given), the circuit wires (given ones first), and what could not be done.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,7 +15,7 @@ pub struct LoopGates {
     pub notes: Vec<String>,
 }
 
-/// Union-find over entity indices, as the Kotlin version's (path halving; a union links the first root to the second).
+/// Union-find over entity indices (path halving; a union links the first root to the second).
 struct UnionFind {
     parent: Vec<usize>,
 }
@@ -103,8 +102,8 @@ pub fn add_loop_gates(
                 }
             }
             // (What takes items from what as the validator sees it: a belt running into a splitter's side or an
-            // underground exit's back feeds neither. The Kotlin version joined those too, so a supply belt ending
-            // beside a loop's splitter made one chain of both, the loop was not seen and its machine went ungated.)
+            // underground exit's back feeds neither. Joining those too would make one chain of a loop and a supply
+            // belt ending beside its splitter: the loop would go unseen and its machine ungated.)
             Kind::Splitter => {
                 for t in e.rect().iter_tiles() {
                     if let Some(&k) = at.get(&(t + e.dir)) {
@@ -125,8 +124,8 @@ pub fn add_loop_gates(
     }
 
     // Per belt chain: which machines put onto it and take from it (by the inserters' nets), and anything else touching
-    // it. (A `HashMap` in the Kotlin version, iterated below: Java's order.)
-    let mut chains: JMap<usize, Chain> = JMap::new();
+    // it. By the chain's root entity, the order they are gone through below.
+    let mut chains: BTreeMap<usize, Chain> = BTreeMap::new();
     let inserters: Vec<usize> = (0..ents.len()).filter(|&i| ents[i].kind == Kind::Inserter).collect();
     for &i in &inserters {
         let ins = &ents[i];
@@ -134,7 +133,7 @@ pub fn add_loop_gates(
         let d = at.get(&ins.drop_tile_in(&g)).copied();
         let n = ins.net;
         if let Some(d) = d.filter(|&d| ents[d].kind.belt_family()) {
-            let c = chains.get_or_insert_with(uf.find(d), Chain::default);
+            let c = chains.entry(uf.find(d)).or_default();
             match (p, n) {
                 (Some(p), Some(n)) if ents[p].kind == Kind::Machine => {
                     c.puts.entry(n).or_default().insert(p);
@@ -143,7 +142,7 @@ pub fn add_loop_gates(
             }
         }
         if let Some(p) = p.filter(|&p| ents[p].kind.belt_family()) {
-            let c = chains.get_or_insert_with(uf.find(p), Chain::default);
+            let c = chains.entry(uf.find(p)).or_default();
             match (d, n) {
                 (Some(d), Some(n)) if ents[d].kind == Kind::Machine => {
                     c.takes.entry(n).or_default().insert(d);
@@ -161,15 +160,14 @@ pub fn add_loop_gates(
             for d in crate::geom::Dir::ALL {
                 let Some(&k) = at.get(&(t + d)) else { continue };
                 if k != i && ents[k].kind.belt_family() {
-                    chains.get_or_insert_with(uf.find(k), Chain::default).other = true;
+                    chains.entry(uf.find(k)).or_default().other = true;
                 }
             }
         }
     }
 
-    // Loops: (machine, net) -> the belt-family entities of its loops. (A `HashMap` in the Kotlin version, iterated
-    // below: Java's order.)
-    let mut loops: JMap<(usize, i32), Vec<usize>> = JMap::new();
+    // Loops: (machine, net) -> the belt-family entities of its loops; gated below in that key order.
+    let mut loops: BTreeMap<(usize, i32), Vec<usize>> = BTreeMap::new();
     let mut members: HashMap<usize, Vec<usize>> = HashMap::new();
     for (i, e) in ents.iter().enumerate() {
         if e.kind.belt_family() {
@@ -192,7 +190,7 @@ pub fn add_loop_gates(
             continue;
         }
         let maker = *makers.iter().next().expect("one maker");
-        loops.get_or_insert_with((maker, n), Vec::new).extend(belts.iter().copied());
+        loops.entry((maker, n)).or_default().extend(belts.iter().copied());
     }
     let loops: Vec<((usize, i32), Vec<usize>)> = loops.iter().map(|(k, v)| (*k, v.clone())).collect();
 

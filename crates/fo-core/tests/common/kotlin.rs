@@ -162,7 +162,31 @@ pub fn list_diff<T: PartialEq + std::fmt::Debug>(what: &str, kotlin: &[T], rust:
     None
 }
 
-/// Where [ours] differs from the Kotlin result [k], or none.
+/// [list_diff] of a set or map, whose order is not part of the result: both sides sorted by [key] first.
+pub fn unordered_diff<T: PartialEq + std::fmt::Debug + Clone, K: Ord>(
+    what: &str,
+    kotlin: &[T],
+    rust: &[T],
+    key: impl Fn(&T) -> K,
+) -> Option<String> {
+    let (mut k, mut r) = (kotlin.to_vec(), rust.to_vec());
+    k.sort_by_key(&key);
+    r.sort_by_key(&key);
+    list_diff(what, &k, &r)
+}
+
+/// [unordered_diff] of tiles.
+pub fn tile_set_diff(what: &str, kotlin: &[Tile], rust: &[Tile]) -> Option<String> {
+    unordered_diff(what, kotlin, rust, |t| (t.y, t.x))
+}
+
+/// [ours] without its timing, for a [crate::common::Digest].
+pub fn untimed_route(ours: &RouteResult) -> RouteResult {
+    RouteResult { millis: 0, ..ours.clone() }
+}
+
+/// Where [ours] differs from the Kotlin result [k], or none. The congestion history, the conflict tiles and the
+/// unreached tiles are compared as sets (their order is not part of the result).
 pub fn result_diff(k: &Value, ours: &RouteResult) -> Option<String> {
     let scalars = [
         ("success", k["success"].as_bool().unwrap().to_string(), ours.success.to_string()),
@@ -190,7 +214,7 @@ pub fn result_diff(k: &Value, ours: &RouteResult) -> Option<String> {
     let hist: Vec<(Tile, f64)> =
         k["history"]["$map"].as_array().unwrap().iter().map(|e| (tile(&e[0]), num(&e[1]))).collect();
     let ours_hist: Vec<(Tile, f64)> = ours.history.iter().map(|(t, v)| (*t, *v)).collect();
-    if let Some(d) = list_diff("history", &hist, &ours_hist) {
+    if let Some(d) = unordered_diff("history", &hist, &ours_hist, |e| (e.0.y, e.0.x)) {
         return Some(d);
     }
     let raw: Vec<f32> = k["rawHistory"].as_array().unwrap().iter().map(|v| num(v) as f32).collect();
@@ -205,10 +229,10 @@ pub fn result_diff(k: &Value, ours: &RouteResult) -> Option<String> {
     if let Some(d) = list_diff("outputs", &outs, &ours.outputs) {
         return Some(d);
     }
-    if let Some(d) = list_diff("conflicts", &tiles(&k["conflicts"]), &ours.conflicts) {
+    if let Some(d) = tile_set_diff("conflicts", &tiles(&k["conflicts"]), &ours.conflicts) {
         return Some(d);
     }
-    if let Some(d) = list_diff("unreached", &tiles(&k["unreached"]), &ours.unreached) {
+    if let Some(d) = tile_set_diff("unreached", &tiles(&k["unreached"]), &ours.unreached) {
         return Some(d);
     }
     let cn: Vec<(Tile, Vec<i32>)> =

@@ -7,15 +7,15 @@
 //! where $E$ credits the nets direct insertion removes altogether ([PlaceModel::net_removal_credit]) and $B$ is the
 //! beacons machines are short of. Every move costs O(touched nets + touched bins), never a routing call.
 //!
-//! Sums over Java hash sets (the direct-insertion pairs and credited nets a move touches) run in Java's order, so the
-//! floating-point totals come out bit for bit as the Kotlin version's.
+//! The sums over the direct-insertion pairs and the credited nets a move touches run in ascending index order, so a
+//! move's floating-point totals do not depend on the order the move came upon them.
 
 use super::placement::{connections, orientable, PlacedMachine, Placement};
 use crate::config::{PlaceTuning, RunConfiguration};
 use crate::data::game_constants::GameTables;
 use crate::geom::{Dir, Rect, Tile};
 use crate::plan::{beacon_need, best_inserter_rate, BeaconSpec, ProductionPlan, Role};
-use crate::util::jhash::{collection_capacity, java_int_set_order, JMap};
+use indexmap::IndexMap;
 use std::collections::HashMap;
 
 /// Where a port may be: fixed tiles and edge segments (x0, y0, x1, y1).
@@ -1152,7 +1152,7 @@ impl<'a> PlaceModel<'a> {
             self.mark_gen = 1;
         }
         let gen = self.mark_gen;
-        // Nets of the moving machines, in order (a LinkedHashSet in the Kotlin version).
+        // Nets of the moving machines, each once, in the order found.
         let mut touched = std::mem::take(&mut self.touched);
         touched.clear();
         for &m in ms {
@@ -1209,7 +1209,7 @@ impl<'a> PlaceModel<'a> {
             self.neighbours(m);
         }
 
-        // Pairs of the moving machines and the nets whose credit may change, both Java hash sets.
+        // Pairs of the moving machines and the nets whose credit may change, each once, summed in index order.
         let mut pairs = std::mem::take(&mut self.pair_list);
         pairs.clear();
         for &m in ms {
@@ -1220,11 +1220,10 @@ impl<'a> PlaceModel<'a> {
                 }
             }
         }
-        java_int_set_order(&mut pairs, 0);
+        pairs.sort_unstable();
         let mut credit = std::mem::take(&mut self.credit_list);
         credit.clear();
         credit.extend(touched.iter().map(|&n| n as i32));
-        let credit_cap = collection_capacity(touched.len());
         for &i in &pairs {
             let i = i as usize;
             let f = self.fits(self.di_a[i], self.di_b[i]);
@@ -1244,7 +1243,7 @@ impl<'a> PlaceModel<'a> {
                 self.di_score[i] = c;
             }
         }
-        java_int_set_order(&mut credit, credit_cap);
+        credit.sort_unstable();
         for &n in &credit {
             let n = n as usize;
             self.elim -= self.net_credit[n];
@@ -1269,7 +1268,7 @@ impl<'a> PlaceModel<'a> {
     }
 
     /// Routing feedback: the router's history per tile, summed per bin.
-    pub fn set_history(&mut self, history: &JMap<Tile, f64>, weight: f64) {
+    pub fn set_history(&mut self, history: &IndexMap<Tile, f64>, weight: f64) {
         self.bin_hist.fill(0.0);
         for (t, v) in history.iter() {
             if self.in_box(t.x, t.y) {

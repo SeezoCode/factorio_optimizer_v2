@@ -2,7 +2,8 @@
 //! written by tests/golden/src/SearchDump.java) run again, on one thread with a time budget no search reaches (the
 //! extra rounds end it) and the router's endgame untimed, so they repeat exactly. Compared: every progress line (times
 //! taken out), every attempts.tsv row (without its two time columns), the number of trials, the improvements and the
-//! best layout.
+//! best layout. A search that differs on purpose (its router or placer breaks a tie differently from Kotlin's) passes
+//! while it runs as blessed (common::Blessed, tests/golden/blessed/search_parity.json).
 
 mod common;
 
@@ -45,7 +46,7 @@ fn untimed_row(row: &str) -> String {
     row.split('\t').enumerate().filter(|(i, _)| *i != 0 && *i != 5).map(|(_, c)| c).collect::<Vec<_>>().join("\t")
 }
 
-fn run_case(c: &Value) -> Option<String> {
+fn run_case(c: &Value, blessed: &mut common::Blessed) -> Option<String> {
     let name = c["name"].as_str().unwrap();
     let base = load_root_data(c["data"].as_str().unwrap()).expect("game data");
     let text = std::fs::read_to_string(common::root().join(c["file"].as_str().unwrap())).expect("job file");
@@ -105,6 +106,7 @@ fn run_case(c: &Value) -> Option<String> {
         .or_else(|| if c["trials"].as_u64().unwrap() as usize != r.trials { Some(format!("trials {} vs Kotlin's {}", r.trials, c["trials"])) } else { None })
         .or_else(|| list_diff("improvements", &kimps, &imps))
         .or_else(|| if kb != best { Some(format!("best {:?} vs Kotlin's {:?}", best, kb)) } else { None });
+    let d = blessed.check(name, d, common::digest_of(&(&ours_log, &ours_rows, r.trials, &imps, &best)));
     match &d {
         None => eprintln!("  {}: ok ({} trials, {} improvements, {:.1}s, Kotlin {:.1}s)", name, r.trials, imps.len(), secs, num(&c["seconds"])),
         Some(d) => eprintln!("  {}: {}", name, d),
@@ -121,14 +123,16 @@ fn searches_match_kotlin() {
             let filter = std::env::var("FO_SEARCH_FILTER").ok();
             let g = common::golden("searches.json.gz");
             let mut failures = vec![];
+            let mut blessed = common::Blessed::load("search_parity");
             for c in g.as_array().unwrap() {
                 if filter.as_ref().is_some_and(|f| !c["name"].as_str().unwrap().contains(f.as_str())) {
                     continue;
                 }
-                if let Some(f) = run_case(c) {
+                if let Some(f) = run_case(c, &mut blessed) {
                     failures.push(f);
                 }
             }
+            blessed.save();
             for f in &failures {
                 eprintln!("FAIL {}", f);
             }

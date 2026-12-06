@@ -10,9 +10,8 @@
 use crate::geom::{Dir, Kind, PlacedEntity, Tile};
 use crate::plan::ProductionPlan;
 use crate::route::{route, RouteProblem, RouteResult, RouteStats};
-use crate::util::jhash::{JMap, JSet};
 use indexmap::{IndexMap, IndexSet};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 /// Fewer belt links than this are routed in one go: groups would only add a second pass.
@@ -118,9 +117,9 @@ pub fn route_corridors(problem: &RouteProblem, threads: usize, say: &dyn Fn(&str
     drop(group_problems);
     let parts = all.len();
 
-    // Each net's entities, by its id in the whole problem (Java's HashMap order: which entity a tile shows first in
-    // [clashes] follows it).
-    let mut ents: JMap<i32, Vec<PlacedEntity>> = JMap::new();
+    // Each net's entities, by its id in the whole problem (in id order: which entity a tile shows first in [clashes]
+    // follows it).
+    let mut ents: BTreeMap<i32, Vec<PlacedEntity>> = BTreeMap::new();
     let mut failed: HashSet<i32> = HashSet::new();
     for (ids, r) in groups.iter().zip(&all) {
         for (n, es) in group_by_net(&r.entities) {
@@ -162,7 +161,7 @@ pub fn route_corridors(problem: &RouteProblem, threads: usize, say: &dyn Fn(&str
     let mut again_ids: Vec<i32> = Vec::new();
     let mut last_ents: Vec<PlacedEntity> = Vec::new();
     let mut kept_ents: Vec<PlacedEntity> = Vec::new();
-    let mut still: JSet<i32> = JSet::new();
+    let mut still: BTreeSet<i32> = BTreeSet::new();
     let mut still_tiles: Vec<Tile> = Vec::new();
     let mut why: Vec<String> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
@@ -390,7 +389,7 @@ fn on_big_stack<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
-/// [es] by net, in the order each net first appears (Kotlin's `groupBy { it.net }`).
+/// [es] by net, in the order each net first appears.
 fn group_by_net(es: &[PlacedEntity]) -> IndexMap<Option<i32>, Vec<PlacedEntity>> {
     let mut m: IndexMap<Option<i32>, Vec<PlacedEntity>> = IndexMap::new();
     for e in es {
@@ -427,7 +426,7 @@ pub fn split_by_guides(ids: &[i32], guides: &HashMap<i32, Vec<Tile>>, k: usize) 
         };
         let along_x = span(|m| m.0) >= span(|m| m.1);
         let mut sorted = set.clone();
-        // Stable, as Kotlin's sortedBy.
+        // Stable: equally placed ones keep their order.
         sorted.sort_by(|a, b| {
             let (ma, mb) = (mid[a], mid[b]);
             let (va, vb) = if along_x { (ma.0, mb.0) } else { (ma.1, mb.1) };
@@ -535,9 +534,9 @@ fn net_name(n: Option<i32>) -> String {
 
 /// Nets among [es] that meet another net, and where: two on one tile, one putting its items onto the other's belt, or
 /// an underground of one between another's pair on its axis (it would pair with them). [why] gets up to ten of them
-/// in words.
-pub fn clashes(es: &[PlacedEntity], mut why: Option<&mut Vec<String>>) -> (JSet<i32>, Vec<Tile>) {
-    let mut nets: JSet<i32> = JSet::new();
+/// in words. The nets in id order, the tiles in the order found.
+pub fn clashes(es: &[PlacedEntity], mut why: Option<&mut Vec<String>>) -> (BTreeSet<i32>, Vec<Tile>) {
+    let mut nets: BTreeSet<i32> = BTreeSet::new();
     let mut tiles: IndexSet<Tile> = IndexSet::new();
     let mut on: HashMap<Tile, &PlacedEntity> = HashMap::new();
     let mut meet = |a: &PlacedEntity, b: &PlacedEntity, t: Tile, how: &str| {

@@ -2,13 +2,12 @@
 //! is a chain routed leg by leg with A* over (tile, heading, belt or underground exit). Overlaps are allowed but
 //! priced; prices of contested resources rise each iteration until nothing is overused.
 //!
-//! Costs are `f32` as in the Kotlin version (Kotlin's `Float`), in the same order of operations, and the heap's sift
-//! rules are the same, so that ties break the same way and routes come out identical. Iteration orders that results
-//! depend on follow Java's (`JMap`, `JSet`, `java_int_set_order`). The endgame's shuffles use `java.util.Random`.
+//! Costs are `f32`. Everything a result depends on has a fixed order, so a run repeats exactly: equal A* keys pop as
+//! [MinHeap]'s sift rules give them, maps by net or tile index iterate in index order, the congestion history in
+//! row-major order, and the endgame shuffles with a [SplittableRandom] seeded from the problem.
 //!
-//! One difference: the Kotlin version gave the endgame a wall-clock budget (a multiple of the negotiation's time); this
-//! one counts A* expansions instead (a multiple of the negotiation's), so runs repeat exactly
-//! ([RouteProblem::untimed_endgame] turns the budget off, as the parity goldens were taken).
+//! The endgame's budget counts A* expansions (a multiple of the negotiation's), not wall-clock time, for the same
+//! reason ([RouteProblem::untimed_endgame] turns the budget off: its rounds alone bound it).
 
 use crate::config::{RouteTuning, RunConfiguration};
 use crate::data::game_constants::{recycler_output_tiles, BeltTier, Flow, GameTables, INFINITY_PIPE, STACK_INSERTER};
@@ -24,13 +23,12 @@ use crate::route::min_heap::MinHeap;
 use crate::route::pipes::PipeRouter;
 use crate::route::spoilage::spoil_prone;
 use crate::util::fmt::{fixed, java_double, java_float};
-use crate::util::jhash::{java_int_set_order, JMap, JSet};
-use crate::util::random::{shuffle, JavaRandom};
+use crate::util::random::SplittableRandom;
 use crate::util::{jmax, jmin, kotlin_list, ksum};
 use crate::validate::{OutputSpec, SourceSpec};
 use indexmap::{IndexMap, IndexSet};
 use serde::Serialize;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
@@ -87,7 +85,7 @@ pub struct RouteProblem<'a> {
     /// The A* heuristic's weight times this: above 1 the search heads for its goal sooner and expands fewer states,
     /// for slightly longer paths.
     pub heuristic_scale: f64,
-    /// No work budget for the endgame (its rounds alone bound it), as the Kotlin version ran for the parity goldens.
+    /// No work budget for the endgame (its rounds alone bound it); the golden tests route so.
     pub untimed_endgame: bool,
 }
 
@@ -152,8 +150,8 @@ pub struct RouteResult {
     pub entities: Vec<PlacedEntity>,
     pub iterations: i32,
     pub overuse: i32,
-    /// History cost per box tile, for the placer's feedback term (Java's iteration order).
-    pub history: JMap<Tile, f64>,
+    /// History cost per box tile with any, for the placer's feedback term (row-major order).
+    pub history: IndexMap<Tile, f64>,
     pub raw_history: Vec<f32>,
     pub failed_nets: Vec<i32>,
     pub sources: Vec<SourceSpec>,
@@ -289,7 +287,7 @@ fn ceil_div(a: i32, b: i32) -> i32 {
     (a + b - 1) / b
 }
 
-/// Kotlin's `average()`: the sum in order over the count (NaN when empty).
+/// The mean: the sum in order over the count (NaN when empty).
 fn average(xs: impl IntoIterator<Item = f64>) -> f64 {
     let mut n = 0usize;
     let s = xs.into_iter().fold(0.0, |a, b| {
@@ -299,7 +297,7 @@ fn average(xs: impl IntoIterator<Item = f64>) -> f64 {
     s / n as f64
 }
 
-/// Index of the first largest value (Kotlin's `maxByOrNull`), with Kotlin's comparison of doubles.
+/// Index of the first largest value (doubles compared by `total_cmp`).
 fn first_max_by<T>(xs: &[T], mut key: impl FnMut(&T) -> f64) -> Option<usize> {
     let mut best: Option<(usize, f64)> = None;
     for (i, x) in xs.iter().enumerate() {
@@ -311,7 +309,7 @@ fn first_max_by<T>(xs: &[T], mut key: impl FnMut(&T) -> f64) -> Option<usize> {
     best.map(|b| b.0)
 }
 
-/// Index of the first smallest value (Kotlin's `minByOrNull`).
+/// Index of the first smallest value (doubles compared by `total_cmp`).
 fn first_min_by<T>(xs: &[T], mut key: impl FnMut(&T) -> f64) -> Option<usize> {
     let mut best: Option<(usize, f64)> = None;
     for (i, x) in xs.iter().enumerate() {
@@ -398,8 +396,8 @@ pub struct PathFinder<'a> {
     opt_long: Vec<bool>,
     at_belt_start: Vec<usize>,
     at_belt_list: Vec<i32>,
-    /// Sink terminal -> its options (Java's order: [solve_sinks] goes through them so).
-    sink_options: JMap<i32, Vec<AccessOption>>,
+    /// Sink terminal -> its options, by terminal id ([solve_sinks] goes through them in that order).
+    sink_options: BTreeMap<i32, Vec<AccessOption>>,
 
     nets: Vec<Rc<RNet>>,
     /// Chains that are a machine's own return loop (a catalyst's output back to its own input).
@@ -587,7 +585,7 @@ impl<'a> PathFinder<'a> {
             opt_long: vec![],
             at_belt_start: vec![],
             at_belt_list: vec![],
-            sink_options: JMap::new(),
+            sink_options: BTreeMap::new(),
             nets: vec![],
             loop_nets: HashSet::new(),
             occ_tile: vec![0; nu],
@@ -897,7 +895,7 @@ impl<'a> PathFinder<'a> {
         // its output of the item to its own input, as much as it gives back and takes. Only the rest of its need comes
         // from the item's other belts, through an inserter that works only while the loop is empty (route loop gates).
         if !self.mixed_names.contains(&net.item) {
-            // Kotlin's associateBy: the last producer of a machine wins.
+            // The last producer of a machine wins.
             let mut makers: IndexMap<i32, EffectiveTerminal> = IndexMap::new();
             for pr in producers.iter().filter(|e| term(e).machine.is_some()) {
                 makers.insert(term(pr).machine.unwrap(), *pr);
@@ -1804,7 +1802,7 @@ impl<'a> PathFinder<'a> {
         let consumers = |this: &Self, n: &RNet| -> IndexSet<i32> {
             n.terms.iter().filter(|&&t| this.role(t) == Role::Consumer).filter_map(|&t| this.machine_of(t)).collect()
         };
-        // Kotlin's associate: a later duplicate tile overwrites.
+        // A later duplicate tile overwrites.
         let edge_ports = |n: &RNet| -> IndexMap<i32, i32> {
             let mut m = IndexMap::new();
             for i in 0..n.port_tiles.len() {
@@ -3981,7 +3979,7 @@ impl<'a> PathFinder<'a> {
             self.log_failures();
         }
         // Congestion map for the placer: history at the best iteration plus the conflicts still left.
-        let mut history: JMap<Tile, f64> = JMap::new();
+        let mut history: IndexMap<Tile, f64> = IndexMap::new();
         for y in 0..self.h {
             for x in 0..self.w {
                 let i = self.dims.idx(x, y);
@@ -4043,10 +4041,11 @@ impl<'a> PathFinder<'a> {
         if let Some(pr) = &self.pipes {
             outputs.extend(pr.outputs(&self));
         }
+        // (Each conflict tile once, in row-major order.)
         let conflicts: Vec<Tile> = if success {
             vec![]
         } else {
-            let mut c: JSet<i32> = JSet::new();
+            let mut c: BTreeSet<i32> = BTreeSet::new();
             for t in 0..n {
                 if self.overuse_at(t) > 0 {
                     c.insert(t);
@@ -4098,7 +4097,7 @@ impl<'a> PathFinder<'a> {
                             add(id);
                         }
                     }
-                    java_int_set_order(&mut ids, 0);
+                    ids.sort_unstable();
                     m.insert(self.dims.tile(t), ids);
                 }
             }
@@ -4302,7 +4301,7 @@ impl<'a> PathFinder<'a> {
     /// limit but its rounds). Returns the rounds used.
     fn endgame(&mut self, order: &[i32], budget: Option<i64>) -> i32 {
         let n = self.n;
-        let mut rnd = JavaRandom::new(
+        let mut rnd = SplittableRandom::new(
             31i64
                 .wrapping_mul(n as i64)
                 .wrapping_add(self.nets.len() as i64)
@@ -4360,7 +4359,7 @@ impl<'a> PathFinder<'a> {
             for &w in &victims {
                 self.rip_up_w(w);
             }
-            shuffle(&mut victims, &mut rnd);
+            rnd.shuffle(&mut victims);
             for &w in &victims {
                 if w >= 0 {
                     self.route_chain(w as usize);
@@ -4388,7 +4387,7 @@ impl<'a> PathFinder<'a> {
                     break;
                 }
                 self.add_history();
-                shuffle(&mut todo, &mut rnd);
+                rnd.shuffle(&mut todo);
                 for w in todo {
                     self.reroute_w(w);
                 }

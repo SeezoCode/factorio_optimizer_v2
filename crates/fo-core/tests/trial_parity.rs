@@ -2,7 +2,10 @@
 //! tests/golden/src/TrialDump.java) runs again at the same box and seed, and every stage must make the same thing, in
 //! the same order: the model, clusters, the starting placement and every anneal, every routing run, spread and nudge,
 //! ring ports, port ends, controls, harness, beacons, drains, heat, poles, the layout and its errors; then the trial's
-//! result (stage, score, starting temperature, layout, placement, errors, notes, ports, summary, heat ports).
+//! result (stage, score, starting temperature, layout, placement, errors, notes, ports, summary, heat ports). A trial
+//! that differs on purpose (fixed orders where Kotlin's came from Java's hash tables and priority queues, the shuffles
+//! of the endgame and the nudges) passes while it runs as blessed (common::Blessed,
+//! tests/golden/blessed/trial_parity.json).
 //!
 //! The Kotlin endgame had no time limit when the goldens were taken (TrialTrace.untimed), so neither has this one here,
 //! and the trials have no deadline.
@@ -204,7 +207,7 @@ fn event_diff(stage: &str, k: &Value, e: &TrialEvent<'_>) -> Option<String> {
         TrialEvent::Model { w, h, seed, statics, spots, lattice, beacon_lattice } => first!(
             same("model box", (int(&k[0]), int(&k[1])), (*w, *h)),
             same("model seed", k[2].as_i64().unwrap(), *seed),
-            list_diff("static obstacles", &tiles(&k[3]), statics),
+            tile_set_diff("static obstacles", &tiles(&k[3]), statics),
             list_diff("beacon spots", &tiles(&k[4]), spots),
             same("lattices", (k[5].as_bool().unwrap(), k[6].as_bool().unwrap()), (*lattice, *beacon_lattice)),
         ),
@@ -234,7 +237,7 @@ fn event_diff(stage: &str, k: &Value, e: &TrialEvent<'_>) -> Option<String> {
         ),
         TrialEvent::Ends(ends) => first!(
             ports_diff("ends", k, &ends.entities, &ends.sources, &ends.outputs),
-            list_diff("ends outside", &tiles(&k["outside"]), &ends.outside.iter().copied().collect::<Vec<Tile>>()),
+            tile_set_diff("ends outside", &tiles(&k["outside"]), &ends.outside.iter().copied().collect::<Vec<Tile>>()),
             list_diff("ends missing", &strings(&k["missing"]), &ends.missing),
         ),
         TrialEvent::Control { ctl0, ctl1, ctl } => {
@@ -254,7 +257,7 @@ fn event_diff(stage: &str, k: &Value, e: &TrialEvent<'_>) -> Option<String> {
             none_or("harness", hn.is_some()),
             hn.and_then(|hn| first!(
                 list_diff("harness entities", &entities(&k["entities"]), &hn.entities),
-                list_diff("harness tiles", &tiles(&k["tiles"]), &hn.tiles.iter().copied().collect::<Vec<Tile>>()),
+                tile_set_diff("harness tiles", &tiles(&k["tiles"]), &hn.tiles.iter().copied().collect::<Vec<Tile>>()),
                 list_diff("harness warnings", &strings(&k["warnings"]), &hn.warnings),
             )),
         ),
@@ -322,7 +325,7 @@ struct Tally {
     failures: Vec<String>,
 }
 
-fn run_file(path: &std::path::Path, tally: &mut Tally) {
+fn run_file(path: &std::path::Path, tally: &mut Tally, blessed: &mut common::Blessed) {
     let g = {
         let f = std::fs::File::open(path).unwrap();
         let mut s = String::new();
@@ -345,9 +348,15 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
         setup.untimed_endgame = true;
         let mut i = 0usize;
         let mut diff: Option<String> = None;
+        // Everything the trial made (timings left out), for the blessed digest.
+        let mut dg = common::Digest::default();
         let t0 = Instant::now();
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             run_trial(&setup, &mut |e| {
+                match &e {
+                    TrialEvent::Route { label, result } => dg.add_debug(&(label, untimed_route(result))),
+                    e => dg.add_debug(e),
+                }
                 if diff.is_none() {
                     diff = match events.get(i) {
                         None => Some(format!("event {}: an extra event after Kotlin's {}", i, events.len())),
@@ -358,6 +367,10 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
             })
         }));
         let secs = t0.elapsed().as_secs_f64();
+        match &run {
+            Ok(r) => dg.add_debug(&TrialResult { millis: 0, route: r.route.as_ref().map(untimed_route), ..r.clone() }),
+            Err(_) => dg.add("panicked"),
+        }
         tally.trials += 1;
         tally.events += i.min(events.len());
         let diff = match &run {
@@ -373,7 +386,7 @@ fn run_file(path: &std::path::Path, tally: &mut Tally) {
                 trial_result_diff(&t["result"], result).map(|d| format!("result: {}", d)),
             ),
         };
-        match diff {
+        match blessed.check(&label, diff, dg.hex()) {
             None => {
                 tally.ok += 1;
                 let stage = run.as_ref().map(|r| r.stage.as_str()).unwrap_or("?");
@@ -404,11 +417,13 @@ fn trials_match_kotlin() {
                 .collect();
             files.sort();
             let mut tally = Tally::default();
+            let mut blessed = common::Blessed::load("trial_parity");
             for f in &files {
                 eprintln!("{}", f.file_name().unwrap().to_string_lossy());
-                run_file(f, &mut tally);
+                run_file(f, &mut tally, &mut blessed);
             }
-            eprintln!("{}/{} trials identical ({} events)", tally.ok, tally.trials, tally.events);
+            blessed.save();
+            eprintln!("{}/{} trials identical or blessed ({} events)", tally.ok, tally.trials, tally.events);
             for f in &tally.failures {
                 eprintln!("FAIL {}", f);
             }

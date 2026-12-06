@@ -9,7 +9,6 @@ use crate::data::temperatures::game_name;
 use crate::geom::{Dir, Kind, Layout, PlacedEntity, Tile};
 use crate::plan::model::{inserter_count, inserter_rate};
 use crate::plan::modules::{machine_modules, needs_modules};
-use crate::util::jhash::JSet;
 use crate::util::{jmin, kotlin_list};
 use crate::validate::{OutputSpec, SourceSpec};
 use indexmap::{IndexMap, IndexSet};
@@ -18,8 +17,8 @@ use std::collections::{HashMap, HashSet};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Harness {
     pub entities: Vec<PlacedEntity>,
-    /// (A `HashSet` in the Kotlin version: iterated in Java's order, which the trial's outside tiles keep.)
-    pub tiles: JSet<Tile>,
+    /// The tiles it took outside the box, in the order it took them (the trial's outside tiles keep it).
+    pub tiles: IndexSet<Tile>,
     pub warnings: Vec<String>,
 }
 
@@ -223,7 +222,7 @@ pub fn belt_feed_sides(port: Option<&PlacedEntity>, outward: &[Dir]) -> Vec<Dir>
     }
 }
 
-/// The first of [items] with the largest [key] (Kotlin's `maxByOrNull` over a Double key).
+/// The first of [items] with the largest [key] (doubles compared by `total_cmp`).
 fn max_by_first<T: Clone>(items: impl IntoIterator<Item = T>, key: impl Fn(&T) -> f64) -> Option<T> {
     let mut best: Option<(T, f64)> = None;
     for x in items {
@@ -267,12 +266,12 @@ pub fn build_harness(
         .unwrap_or_else(|| "inserter".to_string());
     let cap = inserter_rate(&g, &ins_name, config, false, true);
     let mut out: Vec<PlacedEntity> = Vec::new();
-    let mut tiles: JSet<Tile> = JSet::new();
+    let mut tiles: IndexSet<Tile> = IndexSet::new();
     let mut warnings: Vec<String> = Vec::new();
-    let free = |tiles: &JSet<Tile>, t: Tile| !in_box(t, w, h) && !occupied.contains(&t) && !tiles.contains(&t);
+    let free = |tiles: &IndexSet<Tile>, t: Tile| !in_box(t, w, h) && !occupied.contains(&t) && !tiles.contains(&t);
 
     let fluid_port = |out: &mut Vec<PlacedEntity>,
-                      tiles: &mut JSet<Tile>,
+                      tiles: &mut IndexSet<Tile>,
                       warnings: &mut Vec<String>,
                       at: Tile,
                       fluid: &str,
