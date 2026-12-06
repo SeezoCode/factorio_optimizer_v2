@@ -914,6 +914,7 @@ fn no_plan_message(
     msg
 }
 
+#[derive(Clone, Copy)]
 struct FixedCharge<'s, 'a> {
     choices: &'s [RecipeChoice<'a>],
     cands: &'s [usize],
@@ -944,12 +945,36 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
             }
         }
     }
-    let sol = fixed_charge_solved(f);
-    if let (Some(c), Some(s)) = (&cache, &sol) {
-        let _ = std::fs::write(c, serde_json::to_string(s).unwrap_or_default());
+    // (FO_FC_RESUME=<file.json>: a first round's solution, as FO_FC_CACHE writes it, to go on from.)
+    let resumed = std::env::var("FO_FC_RESUME")
+        .ok()
+        .and_then(|c| std::fs::read_to_string(c).ok())
+        .and_then(|t| serde_json::from_str::<FixedChargeSol>(&t).ok())
+        .filter(|s| s.on.x.len() == f.choices.len());
+    let mut cur = match resumed {
+        Some(s) => s,
+        None => fixed_charge_solved(f)?,
+    };
+    // Again from the best so far while that improves: its cost bounds each recipe's machines (see the program) far
+    // more tightly than the rounds' start did, so the next search starts from a relaxation closer to whole machines.
+    for round in 2..=FIXED_CHARGE_ROUNDS {
+        let Some(next) = fixed_charge_solved(FixedCharge { start: &cur.all, ..f }) else { break };
+        if std::env::var("FO_PLAN_TRACE").is_ok() {
+            eprintln!("planner: fixed charge, round {round}: objective {} -> {}", cur.objective, next.objective);
+        }
+        if next.objective >= cur.objective - 1e-6 * cur.objective.abs().max(1.0) {
+            break;
+        }
+        cur = next;
     }
-    sol
+    if let Some(c) = &cache {
+        let _ = std::fs::write(c, serde_json::to_string(&cur).unwrap_or_default());
+    }
+    Some(cur)
 }
+
+/// Searches of the fixed-charge program at most, each from the best of the one before (see [fixed_charge]).
+const FIXED_CHARGE_ROUNDS: usize = 3;
 
 fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     let mut p = Program::new();
@@ -1068,7 +1093,11 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     }
     let s: IndexMap<String, f64> = s.iter().map(|(i, &c)| ((*i).clone(), sol.value(c))).collect();
     let out: IndexMap<String, f64> = out.iter().map(|(i, &c)| ((*i).clone(), sol.value(c))).collect();
-    Some(FixedChargeSol { on: Sol { x: on, s: s.clone(), out: out.clone() }, all: Sol { x: all, s, out } })
+    Some(FixedChargeSol {
+        on: Sol { x: on, s: s.clone(), out: out.clone() },
+        all: Sol { x: all, s, out },
+        objective: sol.objective,
+    })
 }
 
 /// The fixed-charge program's solution, read two ways: [on] the recipes it switched on (y = 1), [all] every recipe it
@@ -1077,6 +1106,13 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
 struct FixedChargeSol {
     on: Sol,
     all: Sol,
+    /// The program's objective (infinite when read from a file that lacks it).
+    #[serde(default = "infinite")]
+    objective: f64,
+}
+
+fn infinite() -> f64 {
+    f64::INFINITY
 }
 
 /// A solution's recipes balanced exactly, and the planner's notes on it.
