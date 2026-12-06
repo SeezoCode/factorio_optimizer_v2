@@ -27,6 +27,7 @@ pub mod export;
 pub mod fluids;
 pub mod game;
 pub mod geom;
+pub mod parts;
 pub mod protos;
 pub mod surface;
 mod voids;

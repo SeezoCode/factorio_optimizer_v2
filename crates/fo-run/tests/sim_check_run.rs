@@ -43,6 +43,63 @@ fn flags(s: &str) -> Vec<String> {
     s.split_whitespace().map(str::to_string).collect()
 }
 
+fn decode(text: &str) -> Value {
+    fo_check::tag::decode(text.trim()).unwrap()["blueprint"].clone()
+}
+
+fn names(bp: &Value) -> Vec<&str> {
+    bp["entities"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect()
+}
+
+/// The emit phase writes each help level's blueprint (emit/levels/): the test copy as the check leaves it after its
+/// build, and the factory with the level's parts and without the test's feeds; one line each in its log.
+#[test]
+fn the_emit_phase_writes_the_level_blueprints() {
+    let run = emitted_run();
+    let dir = run.dir(Phase::Emit).join("levels");
+    let index: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("levels.json")).unwrap()).unwrap();
+    let levels = index["levels"].as_array().unwrap();
+    let written: Vec<&str> = levels.iter().map(|l| l["level"].as_str().unwrap()).collect();
+    assert_eq!(written, ["L1c", "L1", "L1s", "L2", "L2s"]);
+    assert!(index["none"]["L0"].is_string() && index["none"]["L5"].is_string());
+    let log = log_of(&run, Phase::Emit);
+    let factory = decode(&std::fs::read_to_string(run.dir(Phase::Emit).join("best_output_string.txt")).unwrap());
+    let test = decode(&std::fs::read_to_string(run.dir(Phase::Emit).join("test_output_string.txt")).unwrap());
+    let feed = |n: &str| n.contains("infinity") || n.contains("loader");
+    for l in levels {
+        let name = l["level"].as_str().unwrap();
+        assert!(
+            log.lines().any(|x| x.contains(&format!("{name} ({})", l["label"].as_str().unwrap()))),
+            "{name}\n{log}"
+        );
+        let t = decode(&std::fs::read_to_string(dir.join(l["test"]["file"].as_str().unwrap())).unwrap());
+        let f = decode(&std::fs::read_to_string(dir.join(l["factory"]["file"].as_str().unwrap())).unwrap());
+        // The test copy keeps its feeds, the factory has none; both have the parts and the factory's own entities.
+        assert_eq!(
+            names(&t).iter().filter(|n| feed(n)).count(),
+            names(&test).iter().filter(|n| feed(n)).count(),
+            "{name}"
+        );
+        assert!(!names(&f).iter().any(|n| feed(n)), "{name}: a feed in the factory blueprint");
+        let parts: i64 = l["test"]["parts"].as_object().unwrap().values().map(|v| v.as_i64().unwrap()).sum();
+        assert_eq!(names(&t).len() as i64, names(&test).len() as i64 + parts, "{name}");
+        let replaced: i64 = l["factory"]["replaced"].as_object().unwrap().values().map(|v| v.as_i64().unwrap()).sum();
+        assert_eq!(names(&f).len() as i64, names(&factory).len() as i64 + parts - replaced, "{name}");
+        assert!(l["left_out"].as_array().is_some_and(|a| !a.is_empty()), "{name}");
+        fn cells(bp: &Value) -> Vec<&Value> {
+            bp["entities"].as_array().unwrap().iter().filter(|e| e["name"] == "flow-combinator").collect()
+        }
+        if name == "L1c" {
+            // One flow combinator per machine, each with its program; the machines read their contents.
+            assert!(!cells(&f).is_empty() && cells(&f).len() == cells(&t).len(), "{name}");
+            assert!(cells(&f).iter().all(|c| c.pointer("/tags/flow_combinator/program").is_some()), "{name}");
+            assert!(l["test"]["settings"].as_i64().unwrap() > 0 && l["test"]["wires"].as_i64().unwrap() > 0);
+        } else {
+            assert!(cells(&t).is_empty(), "{name}");
+        }
+    }
+}
+
 /// One lock for the tests that run the sim phase (one process per phase and run).
 static SIM: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -53,12 +110,20 @@ fn the_flow_model_passes_a_valid_factory_at_level_0() {
     let o = phase(
         &run,
         Phase::Sim,
-        PhaseOptions { level: Some("L0".into()), check_flags: flags("--warmup 600 --measure 3600"), ..Default::default() },
+        PhaseOptions {
+            level: Some("L0".into()),
+            check_flags: flags("--warmup 600 --measure 3600"),
+            ..Default::default()
+        },
     );
     let log = log_of(&run, Phase::Sim);
     assert_eq!(o.state, "done", "{}\n{log}", o.summary);
     assert!(o.summary.starts_with("L0: PASS"), "{}\n{log}", o.summary);
-    assert!(o.summary.contains("automation-science-pack") && o.summary.contains("logistic-science-pack"), "{}", o.summary);
+    assert!(
+        o.summary.contains("automation-science-pack") && o.summary.contains("logistic-science-pack"),
+        "{}",
+        o.summary
+    );
     let report: Value =
         serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("report.json")).unwrap()).unwrap();
     assert_eq!(report["pass"], true);
@@ -128,7 +193,11 @@ fn a_stop_ends_the_flow_model_early_with_a_report() {
     let o = phase(
         &run,
         Phase::Sim,
-        PhaseOptions { level: Some("L0".into()), check_flags: flags("--warmup 600 --measure 3600000"), ..Default::default() },
+        PhaseOptions {
+            level: Some("L0".into()),
+            check_flags: flags("--warmup 600 --measure 3600000"),
+            ..Default::default()
+        },
     );
     stopper.join().unwrap();
     assert_eq!(o.state, "stopped", "{}\n{}", o.summary, log_of(&run, Phase::Sim));

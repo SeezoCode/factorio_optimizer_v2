@@ -21,3 +21,6 @@ serde_json = { workspace = true }
 indexmap = { workspace = true }
 anyhow = { workspace = true }
 flate2 = { workspace = true }
+
+[dev-dependencies]
+fo-check = { path = "../fo-check" }
