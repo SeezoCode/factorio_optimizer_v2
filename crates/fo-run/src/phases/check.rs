@@ -29,6 +29,8 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         ctx.say("started fresh: the old checkpoint is gone");
     }
     let (level, mut options) = level_options(ctx)?;
+    // The level it runs at, for the results view while it runs.
+    std::fs::write(out.join("level.txt"), level.name)?;
     if resuming {
         options.apply(&["--resume"])?;
         ctx.say("going on from check/checkpoint (start fresh to build anew)");

@@ -1,0 +1,52 @@
+{
+ "items": [
+  {
+   "item": "automation-science-pack",
+   "name": "Automation science pack"
+  },
+  {
+   "item": "py-science-pack-1",
+   "name": "pY science pack 1"
+  },
+  {
+   "item": "logistic-science-pack",
+   "name": "Logistic science pack"
+  },
+  {
+   "item": "military-science-pack",
+   "name": "Military science pack"
+  },
+  {
+   "item": "py-science-pack-2",
+   "name": "pY science pack 2"
+  },
+  {
+   "item": "chemical-science-pack",
+   "name": "Chemical science pack"
+  },
+  {
+   "item": "py-science-pack-3",
+   "name": "pY science pack 3"
+  },
+  {
+   "item": "production-science-pack",
+   "name": "Production science pack",
+   "note": "24 blocks laid out; stitch did not converge (about 24 h of fine routing)"
+  },
+  {
+   "item": "py-science-pack-4",
+   "name": "pY science pack 4",
+   "note": "51 blocks laid out; stitch not run (after production)"
+  },
+  {
+   "item": "utility-science-pack",
+   "name": "Utility science pack",
+   "note": "stopped: too big for this machine on belts"
+  },
+  {
+   "item": "space-science-pack",
+   "name": "Space science pack",
+   "note": "stopped: too big for this machine on belts"
+  }
+ ]
+}

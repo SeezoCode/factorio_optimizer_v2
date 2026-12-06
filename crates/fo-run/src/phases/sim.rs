@@ -38,6 +38,8 @@ pub fn level_options(ctx: &Ctx) -> Result<(Level, fo_check::Options)> {
 
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let (level, options) = level_options(ctx)?;
+    // The level it runs at, for the results view while it runs.
+    std::fs::write(ctx.run.dir(Phase::Sim).join("level.txt"), level.name)?;
     let inputs = CheckInputs::from_run_folder(&ctx.run.root)?;
     let env = GameEnv::from_env();
     let config = ctx.run.config()?;

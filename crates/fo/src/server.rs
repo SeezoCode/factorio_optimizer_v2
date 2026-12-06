@@ -48,6 +48,10 @@ struct App {
     queue: Shared,
     /// Where the game's icons are (FACTORIO_DATA, or a usual install), if anywhere.
     game_data: Option<PathBuf>,
+    /// The campaign's old check folders, for the Results tab (`--legacy`).
+    legacy: Option<PathBuf>,
+    /// The Results tab's items and notes (`--campaign`).
+    campaign: Arc<crate::results::Campaign>,
 }
 
 /// An error as a JSON body with its status.
@@ -79,7 +83,18 @@ fn run_of(app: &App, name: &str) -> ApiResult<RunDir> {
     RunDir::open(&app.runs.join(name)).map_err(|e| not_found(format!("{e:#}")))
 }
 
-pub fn serve(port: u16, runs: &Path, cores: Option<i32>) -> Result<()> {
+pub fn serve(
+    port: u16,
+    runs: &Path,
+    cores: Option<i32>,
+    legacy: Option<PathBuf>,
+    campaign: Option<PathBuf>,
+) -> Result<()> {
+    let campaign = match &campaign {
+        Some(p) => serde_json::from_str(&std::fs::read_to_string(p)?)
+            .map_err(|e| anyhow::anyhow!("the campaign file {}: {e}", p.display()))?,
+        None => crate::results::Campaign::default(),
+    };
     std::fs::create_dir_all(runs)?;
     let cores = cores.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get() as i32));
     let q: Shared = Arc::new(Mutex::new(Queue::load(runs, cores)));
@@ -99,7 +114,7 @@ pub fn serve(port: u16, runs: &Path, cores: Option<i32>) -> Result<()> {
             .map(|p| PathBuf::from(p.replace('~', &std::env::var("HOME").unwrap_or_default()))),
         )
         .find(|p| p.join("base/graphics/icons").is_dir());
-    let app = App { runs: runs.to_path_buf(), queue: q, game_data };
+    let app = App { runs: runs.to_path_buf(), queue: q, game_data, legacy, campaign: Arc::new(campaign) };
     let router = Router::new()
         .route("/", get(page_index))
         .route("/app.js", get(page_js))
@@ -117,6 +132,7 @@ pub fn serve(port: u16, runs: &Path, cores: Option<i32>) -> Result<()> {
         .route("/api/validate", post(api_validate))
         .route("/api/icon/:name", get(api_icon))
         .route("/api/info", get(api_info))
+        .route("/api/results", get(api_results))
         .with_state(app);
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build()?;
     rt.block_on(async move {
@@ -548,6 +564,15 @@ async fn api_validate(body: String) -> Json<Value> {
 async fn api_info(State(app): State<App>) -> Json<Value> {
     let cores = app.queue.lock().unwrap().cores;
     Json(json!({ "icons": app.game_data.is_some(), "runs": app.runs.display().to_string(), "cores": cores }))
+}
+
+/// Every layout's verdicts by level, grouped by what the layouts make (crate::results). It reads the run folders (and
+/// the old campaign folders) afresh: a few hundred small files, off the async threads.
+async fn api_results(State(app): State<App>) -> ApiResult<Json<Value>> {
+    let r = tokio::task::spawn_blocking(move || crate::results::collect(&app.runs, app.legacy.as_deref(), &app.campaign))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+    Ok(Json(serde_json::to_value(r).map_err(anyhow::Error::from)?))
 }
 
 /// An item's or fluid's icon from the game's files, when the game is installed here.

@@ -18,6 +18,7 @@
 
 mod bp;
 mod queue;
+mod results;
 mod server;
 mod tools;
 
@@ -138,6 +139,32 @@ enum Command {
         /// Cores the queue may keep busy (default: all).
         #[arg(long)]
         cores: Option<i32>,
+        /// The Results tab also shows the campaign's old check folders here (solves).
+        #[arg(long)]
+        legacy: Option<PathBuf>,
+        /// The campaign file for the Results tab (the items in order, notes; see `fo results`).
+        #[arg(long)]
+        campaign: Option<PathBuf>,
+    },
+    /// Every layout's verdicts by help level, grouped by what the layouts make, with each level's best: a markdown
+    /// table, or JSON. With --write, the table goes into each file between <!-- campaign:start --> and
+    /// <!-- campaign:end -->.
+    Results {
+        #[arg(long, default_value = "runs")]
+        runs: PathBuf,
+        /// Also the campaign's old check folders (solves): layouts with best_blueprint.json, checks with cmd.txt,
+        /// level.txt and verify.out.
+        #[arg(long)]
+        legacy: Option<PathBuf>,
+        /// The items to show, in order, with a note for those without a layout:
+        /// {"items": [{"item": "py-science-pack-4", "note": "stitch not run"}]}.
+        #[arg(long)]
+        campaign: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+        /// Markdown files to write the table into (between the campaign markers).
+        #[arg(long)]
+        write: Vec<PathBuf>,
     },
     /// Every tuning knob with its value (after a job's overrides).
     Tuning {
@@ -304,7 +331,37 @@ fn real_main(cli: Cli) -> Result<()> {
             let done = std::sync::atomic::AtomicBool::new(!f);
             follow_all(&run.root.join(EVENTS), all, &done);
         }
-        Command::Serve { port, runs, cores } => server::serve(port, &runs, cores)?,
+        Command::Serve { port, runs, cores, legacy, campaign } => {
+            server::serve(port, &runs, cores, legacy, campaign)?
+        }
+        Command::Results { runs, legacy, campaign, json, write } => {
+            let c = match &campaign {
+                Some(p) => serde_json::from_str(&read(p)?).with_context(|| format!("the campaign file {}", p.display()))?,
+                None => results::Campaign::default(),
+            };
+            let r = results::collect(&runs, legacy.as_deref(), &c)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                let s = server::stamp();
+                let when = format!("{} {}:{} UTC", &s[..10], &s[11..13], &s[14..16]);
+                let table = format!(
+                    "{}\n\nUpdated {}. Hours are game hours (warm-up included); a pass is the in-game check's verdict over \
+                     the level's whole run. The layouts are drawn in the page's Results tab (`fo serve`).",
+                    results::markdown(&r),
+                    when
+                );
+                for f in &write {
+                    let text = read(f)?;
+                    match results::put_between_markers(&text, &table) {
+                        Some(new) if new != text => std::fs::write(f, new)?,
+                        Some(_) => {}
+                        None => eprintln!("{}: no <!-- campaign:start --> ... <!-- campaign:end --> markers", f.display()),
+                    }
+                }
+                println!("{table}");
+            }
+        }
         Command::Tuning { job, tuning } => {
             let base = match tuning {
                 Some(t) => fo_core::config::Tuning::parse(&read(&t)?)?,

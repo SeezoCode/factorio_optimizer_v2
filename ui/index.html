@@ -13,6 +13,7 @@
     <button data-tab="runs" class="active">Runs</button>
     <button data-tab="new">New run</button>
     <button data-tab="queue">Queue</button>
+    <button data-tab="results">Results</button>
   </nav>
   <span id="conn" class="conn" title="Live connection to the selected run's event log">offline</span>
 </header>
@@ -121,6 +122,19 @@
         <button id="createStart" class="primary" title="Create it and queue its plan, then the search or the split and block search">Create and start</button>
         <span class="muted">Stitching a factory of blocks is started by hand, from the run's phases, once its blocks have layouts.</span>
       </div>
+    </div>
+  </section>
+
+  <!-- Results: every layout's verdicts by help level, grouped by what the layouts make (fo results). -->
+  <section id="tab-results" class="tab">
+    <div class="results">
+      <div class="panel-head">
+        <strong>Results</strong>
+        <span class="muted">each level's best verdict in the game (bold), and in the flow model (below it); a science opens to its layouts</span>
+        <button id="resultsReload">Reload</button>
+        <span id="resultsMsg" class="msg"></span>
+      </div>
+      <table id="results" class="grid results-grid"><thead></thead><tbody></tbody></table>
     </div>
   </section>
 

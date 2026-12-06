@@ -30,6 +30,7 @@ function showTab(name) {
   $$("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   $$(".tab").forEach((s) => s.classList.toggle("active", s.id === "tab-" + name));
   if (name === "queue") loadQueue();
+  if (name === "results") loadResults();
   if (name === "new") loadJobs();
   if (name === "runs") { resizeCanvas(); requestDraw(); }
 }
@@ -1458,6 +1459,101 @@ $("#queue").addEventListener("click", async (ev) => {
 });
 $("#queue").addEventListener("click", (ev) => { if (ev.target.closest("a")) showTab("runs"); });
 
+// --- results -------------------------------------------------------------------------------------------------------
+// Each science (what a group of layouts makes) by help level: the best verdict of its layouts in the game, and below it
+// in the flow model. A science opens to its layouts, each with its own verdicts; a run's name opens it in Runs.
+
+const R = { data: null, open: new Set() };
+
+async function loadResults() {
+  try {
+    R.data = await api("/api/results");
+    msg($("#resultsMsg"), "");
+  } catch (e) {
+    msg($("#resultsMsg"), e.message, "bad");
+    return;
+  }
+  renderResults();
+}
+
+const hrs = (h) => (h >= 10 ? h.toFixed(0) : h.toFixed(1)).replace(/\.0$/, "");
+const lowest = (ports) => { const v = Object.values(ports || {}); return v.length ? Math.min(...v) : null; };
+
+// The game's verdict: "pass 24 h", "fail 63%", "stopped 63%"; its fails as the tooltip.
+function gameCell(v) {
+  if (!v) return "";
+  const pct = lowest(v.ports);
+  const title = esc([`${v.level} ${v.label || ""}, ${hrs(v.hours)} game h (${hrs(v.warmup_hours)} h warm-up)`, ...(v.fails || [])].join("\n"));
+  if (v.pass) return `<span class="g-pass" title="${title}">pass ${hrs(v.hours)} h</span>`;
+  const word = v.stopped ? "stopped" : "fail";
+  return `<span class="${v.stopped ? "g-stop" : "g-fail"}" title="${title}">${word}${pct != null ? " " + pct.toFixed(0) + "%" : ""}</span>`;
+}
+// The flow model's verdict, small, under the game's.
+function modelCell(v) {
+  if (!v) return "";
+  const pct = lowest(v.ports);
+  const what = v.pass ? "pass" : v.stopped ? "stopped" : "fail";
+  return `<span class="m${v.pass ? " m-pass" : ""}" title="the flow model: ${hrs(v.hours)} game h">model ${what}${!v.pass && pct != null ? " " + pct.toFixed(0) + "%" : ""}</span>`;
+}
+
+function renderResults() {
+  const d = R.data;
+  if (!d) return;
+  $("#results thead").innerHTML = `<tr><th>Science</th><th>Machines</th><th>Fairest pass</th>${d.levels
+    .map((l) => `<th title="${esc(l.label)}">${esc(l.name)}<br><span class="muted">${esc(l.label)}</span></th>`)
+    .join("")}</tr>`;
+  const rows = [];
+  for (const s of d.sciences) {
+    const fairest = [...d.levels].reverse().find((l) => s.best[l.name] && s.best[l.name].game && s.best[l.name].game[1].pass);
+    const open = R.open.has(s.item);
+    const machines = s.layouts.length ? s.layouts.map((l) => l.machines ?? "?").join(" / ") : `<span class="note">${esc(s.note || "no layout yet")}</span>`;
+    rows.push(`<tr class="sci" data-item="${esc(s.item)}"><td>${s.layouts.length ? (open ? "▾ " : "▸ ") : ""}<strong>${esc(s.name)}</strong></td><td>${machines}</td>
+      <td>${fairest ? `<span class="g-pass">${esc(fairest.name)} ${esc(fairest.label)}</span>` : s.layouts.length ? "—" : ""}</td>${d.levels
+      .map((l) => {
+        const b = s.best[l.name];
+        if (!b) return "<td></td>";
+        const g = b.game ? gameCell(b.game[1]) : "";
+        const run = !(b.game && b.game[1].pass) && b.running ? `<span class="g-run" title="${esc(b.running)}">running</span>` : "";
+        return `<td>${g || run}${g && run ? " " + run : ""}${b.model ? modelCell(b.model[1]) : ""}</td>`;
+      })
+      .join("")}</tr>`);
+    if (!open) continue;
+    for (const l of s.layouts) {
+      const name = l.legacy ? `<span title="an old campaign folder">${esc(l.run)}</span>` : `<a href="#run=${enc(l.run)}">${esc(l.run)}</a>`;
+      const size = l.width ? `${l.width}×${l.height}` : "";
+      const copy = l.legacy ? "" : ` <button data-copy="${esc(l.run)}" title="Copy the blueprint string">copy</button>`;
+      rows.push(`<tr class="lay"><td>${name}${copy}</td><td>${l.machines ?? "?"} machines${l.entities ? `, ${l.entities} entities` : ""}${size ? `, ${size}` : ""}</td><td></td>${d.levels
+        .map((lv) => {
+          const g = l.game[lv.name], m = l.model[lv.name], run = l.running.includes(lv.name);
+          return `<td>${gameCell(g)}${run ? ` <span class="g-run">running</span>` : ""}${modelCell(m)}</td>`;
+        })
+        .join("")}</tr>`);
+    }
+  }
+  $("#results tbody").innerHTML = rows.join("") || `<tr><td colspan="${d.levels.length + 3}" class="muted">no layouts yet: emit a run's layout, then run its sim or check phase</td></tr>`;
+}
+
+$("#results").addEventListener("click", async (ev) => {
+  const c = ev.target.closest("button[data-copy]");
+  if (c) {
+    try {
+      const t = await api(`/api/runs/${enc(c.dataset.copy)}/file?path=${enc("emit/best_output_string.txt")}`);
+      await navigator.clipboard.writeText(typeof t === "string" ? t.trim() : JSON.stringify(t));
+      msg($("#resultsMsg"), `copied ${c.dataset.copy}'s blueprint string`, "ok");
+    } catch (e) {
+      msg($("#resultsMsg"), e.message, "bad");
+    }
+    return;
+  }
+  if (ev.target.closest("a")) { showTab("runs"); return; }
+  const tr = ev.target.closest("tr.sci");
+  if (!tr) return;
+  const item = tr.dataset.item;
+  R.open.has(item) ? R.open.delete(item) : R.open.add(item);
+  renderResults();
+});
+$("#resultsReload").addEventListener("click", loadResults);
+
 // --- start ---------------------------------------------------------------------------------------------------------
 
 setInterval(() => {
@@ -1466,6 +1562,8 @@ setInterval(() => {
   if (tab === "queue") loadQueue();
   if (S.run && tab === "runs") loadDetail();
 }, 4000);
+// The results change slowly (a verdict every few hours): every half minute while shown.
+setInterval(() => { if (!document.hidden && tab === "results") loadResults(); }, 30000);
 
 resizeCanvas();
 api("/api/info").then((i) => { haveIcons = !!i.icons; requestDraw(); }).catch(() => {});
