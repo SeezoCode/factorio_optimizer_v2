@@ -103,13 +103,7 @@ pub fn add_sushi_gates(
             .filter_map(|&b| g.tier_of_entity(&ents[b].name).map(|t| t.throughput / 8.0))
             .fold(f64::MAX, f64::min);
         let lap = if speed < f64::MAX && speed > 0.0 { tiles as f64 / speed } else { 0.0 };
-        // The reader: the loop belt nearest the first gate.
-        let reader = *readers
-            .iter()
-            .min_by(|&&a, &&b| dist(&ents, gates[0].0, a).total_cmp(&dist(&ents, gates[0].0, b)))
-            .unwrap();
         // Relays: the loop's belts, and inserters and plain belts within reach of it, free of any circuit.
-        let gate_set: HashSet<usize> = gates.iter().map(|g| g.0).collect();
         let near: HashSet<Tile> = belts
             .iter()
             .flat_map(|&b| {
@@ -118,40 +112,65 @@ pub fn add_sushi_gates(
                 (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| Tile::new(t.x + dx, t.y + dy)))
             })
             .collect();
-        let mut nodes: Vec<usize> = (0..ents.len())
-            .filter(|&k| {
-                let e = &ents[k];
-                gate_set.contains(&k)
-                    || k == reader
-                    || ((e.kind == Kind::Inserter || e.kind == Kind::Belt)
-                        && e.circuit.is_none()
-                        && !e.read_belt
-                        && !wired.contains(&k)
-                        && near.contains(&e.tile()))
-            })
-            .collect();
-        nodes.sort_unstable();
-        let tree = connect(&ents, &nodes, reader, &gates.iter().map(|g| g.0).collect::<Vec<_>>());
-        for &(a, b) in &tree.edges {
-            if !wires.iter().any(|&(x, y, c)| c == gc::WIRE_GREEN && ((x == a && y == b) || (x == b && y == a))) {
-                wires.push((a.min(b), a.max(b), gc::WIRE_GREEN));
-            }
-            wired.insert(a);
-            wired.insert(b);
-        }
-        ents[reader].read_belt = true;
-        for (i, item) in &gates {
-            if !tree.reached.contains(i) {
+        // Readers: a belt in entire-belt mode reads the whole loop, so a loop takes as many as its gates need, each on
+        // a network of its own (one reader a network: two would count the loop twice). A long loop is mostly
+        // undergrounds between machines, which take no wire, and its belts on the surface lie further apart than a
+        // wire reaches (Py science 1's loop: 59 belts and 43 underground pairs, one reader reached 1 gate of 12).
+        // Each round the free loop belt nearest the first gate left reads for every gate its wires reach.
+        let item_of_gate: HashMap<usize, String> = gates.iter().cloned().collect();
+        let mut left: Vec<usize> = gates.iter().map(|g| g.0).collect();
+        while let Some(&first) = left.first() {
+            let reader = readers
+                .iter()
+                .copied()
+                .filter(|&b| !wired.contains(&b) && !ents[b].read_belt)
+                .min_by(|&a, &b| dist(&ents, first, a).total_cmp(&dist(&ents, first, b)));
+            let tree = match reader {
+                Some(reader) => {
+                    let left_set: HashSet<usize> = left.iter().copied().collect();
+                    let mut nodes: Vec<usize> = (0..ents.len())
+                        .filter(|&k| {
+                            let e = &ents[k];
+                            left_set.contains(&k)
+                                || k == reader
+                                || ((e.kind == Kind::Inserter || e.kind == Kind::Belt)
+                                    && e.circuit.is_none()
+                                    && !e.read_belt
+                                    && !wired.contains(&k)
+                                    && near.contains(&e.tile()))
+                        })
+                        .collect();
+                    nodes.sort_unstable();
+                    Some((reader, connect(&ents, &nodes, reader, &left)))
+                }
+                None => None,
+            };
+            let Some((reader, tree)) = tree.filter(|(_, t)| !t.reached.is_empty()) else {
+                // (No free loop belt reaches this gate: the next one.)
                 notes.push(format!(
                     "the inserter at {} putting {} on the sushi loop is out of wire reach of it; left ungated",
-                    ents[*i].tile(),
-                    item
+                    ents[first].tile(),
+                    item_of_gate[&first]
                 ));
+                left.remove(0);
                 continue;
+            };
+            for &(a, b) in &tree.edges {
+                if !wires.iter().any(|&(x, y, c)| c == gc::WIRE_GREEN && ((x == a && y == b) || (x == b && y == a))) {
+                    wires.push((a.min(b), a.max(b), gc::WIRE_GREEN));
+                }
+                wired.insert(a);
+                wired.insert(b);
             }
-            let cap = sushi_cap(rate.get(item.as_str()).copied().unwrap_or(0.0), lap);
-            ents[*i].circuit = Some(CircuitCondition::new(item.clone(), "<", cap, false));
-            gated += 1;
+            wired.insert(reader);
+            ents[reader].read_belt = true;
+            for &i in &tree.reached {
+                let item = &item_of_gate[&i];
+                let cap = sushi_cap(rate.get(item.as_str()).copied().unwrap_or(0.0), lap);
+                ents[i].circuit = Some(CircuitCondition::new(item.clone(), "<", cap, false));
+                gated += 1;
+            }
+            left.retain(|i| !tree.reached.contains(i));
         }
         // (Room to spare: the loop holds 8 items a tile.)
         let held: i32 = gates
