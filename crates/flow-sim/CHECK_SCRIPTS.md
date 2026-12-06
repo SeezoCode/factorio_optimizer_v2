@@ -16,7 +16,9 @@ measure; `--loop-deep 7` comes from the run's extra flags, see `solves/chem_circ
 
 **Line numbers** are those of commit 24f8fca for `verify.py` and for `control.lua` up to line 6016 (unchanged
 through b59854a; later lines of `control.lua` are the model exporter `flow_sim_export`, which acts on nothing).
-"V:n" means verify.py line n, "C:n" means control.lua line n.
+"V:n" means verify.py line n, "C:n" means control.lua line n. (The paths are that commit's too: verify.py's work is
+fo-check's now (crates/fo-check, params.rs for what it sends), and the mods are in `mods/`: control.lua in
+`mods/factorio-optimizer-verify`, the programs in `mods/flow-combinator/programs`.)
 
 **Notation.** `tick` is `game.tick`, which is absolute. `t0` is the tick of `/verify_start`, and the whole build runs
 inside that one console command (C:6269-6274). Every `tick % N` test is on the absolute tick, not on `tick - t0`.
