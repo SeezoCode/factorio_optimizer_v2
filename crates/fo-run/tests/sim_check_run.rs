@@ -9,13 +9,13 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// A run of src/test/resources/jobs/t3.json (fo-check's levels test uses it too), searched and emitted. The run is
+/// A run of tests/jobs/t3.json (fo-check's levels test uses it too), searched and emitted. The run is
 /// made once and shared by the tests (they take turns on its phases).
 fn emitted_run() -> RunDir {
     static RUN: std::sync::OnceLock<RunDir> = std::sync::OnceLock::new();
     RUN.get_or_init(|| {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let job = std::fs::read_to_string(root.join("src/test/resources/jobs/t3.json")).expect("t3.json");
+        let job = std::fs::read_to_string(root.join("tests/jobs/t3.json")).expect("t3.json");
         let mut job: Value = serde_json::from_str(&job).unwrap();
         job["search"] = serde_json::json!({"time_budget_s": 40, "threads": 2, "seed": 7});
         let parent = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_check_run");

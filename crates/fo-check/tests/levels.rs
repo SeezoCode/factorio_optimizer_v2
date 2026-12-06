@@ -1,4 +1,4 @@
-//! The help levels on a real run (tests/golden/check/runs/t3: src/test/resources/jobs/t3.json, a 90 s search, run by
+//! The help levels on a real run (tests/golden/check/runs/t3: tests/jobs/t3.json, a 90 s search, run by
 //! `fo run`): each level's params table and blueprint, and the command line around them. No game is started.
 
 mod common;

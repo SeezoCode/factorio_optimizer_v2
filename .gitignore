@@ -23,7 +23,7 @@ bin/
 /solves/
 /src/main/resources/solves/
 
-# Local job files in the repo root (examples live in docs/ and src/test/resources/)
+# Local job files in the repo root (examples live in docs/ and tests/jobs/)
 /*.json
 
 # Stray run output folder

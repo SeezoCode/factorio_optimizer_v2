@@ -175,7 +175,7 @@ enum Command {
     },
     /// Refits the placer's q(k) table and the search's area factor from short searches of [jobs]: every chain they
     /// route, and each job's best box against its machine area. Writes the tuning (built in from
-    /// src/main/resources/tuning.json) unless --write says where.
+    /// data/tuning.json) unless --write says where.
     Calibrate {
         #[arg(required = true)]
         jobs: Vec<PathBuf>,
@@ -188,7 +188,7 @@ enum Command {
         /// Each job's search log goes to <out>/<job>/log.txt.
         #[arg(long, default_value = "runs/calibration")]
         out: PathBuf,
-        #[arg(long, default_value = "src/main/resources/tuning.json")]
+        #[arg(long, default_value = "data/tuning.json")]
         write: PathBuf,
     },
     /// The in-game verification blueprints (docs/VERIFY.md).

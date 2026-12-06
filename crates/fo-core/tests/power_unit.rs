@@ -18,12 +18,12 @@ use std::sync::Mutex;
 /// The tests share the game tables of the data loaded last: one at a time.
 static DATA: Mutex<()> = Mutex::new(());
 
-/// recipes.json loaded and the job src/test/resources/jobs/[name].json (TestData.job), under the data lock.
+/// recipes.json loaded and the job tests/jobs/[name].json (TestData.job), under the data lock.
 fn setup(name: &str) -> (std::sync::MutexGuard<'static, ()>, RunConfiguration) {
     let guard = DATA.lock().unwrap_or_else(|e| e.into_inner());
     std::env::set_current_dir(root()).expect("cd to the repository");
     load_root_data("recipes.json").expect("recipes.json");
-    let config = RunConfiguration::load(&format!("src/test/resources/jobs/{}.json", name)).expect("job");
+    let config = RunConfiguration::load(&format!("tests/jobs/{}.json", name)).expect("job");
     (guard, config)
 }
 

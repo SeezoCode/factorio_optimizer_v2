@@ -573,7 +573,7 @@ pub struct TagArgs {
 
 /// The recipes to tag with: [file], else the job's data file, else the built-in game data (recipes.json), opened as
 /// given (relative to [cwd]), else built into the optimizer; none when it is not found. (tag.py looked for
-/// `data/recipes.json`, which is not there, so a base game job's makers of targets were never tagged as such.)
+/// `data/recipes.json`, which was not there then, so a base game job's makers of targets were never tagged as such.)
 pub fn recipes_for(job: &Value, file: Option<&str>, cwd: &Path) -> Result<Recipes> {
     let data = file
         .map(str::to_string)

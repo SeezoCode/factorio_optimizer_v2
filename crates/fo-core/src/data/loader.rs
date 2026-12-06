@@ -7,12 +7,12 @@ use anyhow::{anyhow, Context, Result};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// The files the Kotlin version had on its classpath (src/main/resources), built into the program.
+/// The files the Kotlin version had on its classpath (src/main/resources then, data/ now), built into the program.
 const BUILT_IN: [(&str, &str); 4] = [
-    ("recipes.json", include_str!("../../../../src/main/resources/recipes.json")),
-    ("config.json", include_str!("../../../../src/main/resources/config.json")),
-    ("example_config.json", include_str!("../../../../src/main/resources/example_config.json")),
-    ("tuning.json", include_str!("../../../../src/main/resources/tuning.json")),
+    ("recipes.json", include_str!("../../../../data/recipes.json")),
+    ("config.json", include_str!("../../../../data/config.json")),
+    ("example_config.json", include_str!("../../../../data/example_config.json")),
+    ("tuning.json", include_str!("../../../../data/tuning.json")),
 ];
 
 /// A built-in file by name ("recipes.json", "/recipes.json"), if there is one.

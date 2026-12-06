@@ -166,7 +166,7 @@ pub fn recipe_products(text: &str) -> Result<tag::Recipes> {
 }
 
 /// The recipes of the job's data file for tagging: the built-in game data (recipes.json) when the job names none;
-/// none when the file is not found. (verify.py looked for `data/recipes.json`, which is not there, so a base game
+/// none when the file is not found. (verify.py looked for `data/recipes.json`, not there then, so a base game
 /// job's makers of targets were never tagged as such.)
 fn job_recipes(job: Option<&Value>, env: &GameEnv) -> Result<tag::Recipes> {
     let name = job.and_then(|j| j.get("data")).filter(|d| truthy(d)).and_then(|d| d.as_str()).unwrap_or("recipes.json");
