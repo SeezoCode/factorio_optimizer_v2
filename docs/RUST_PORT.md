@@ -286,7 +286,11 @@ checked for what it should do instead).
 - Beacons (beacons.rs `place_beacons`): lattice spots were all checked free before any was added; each is checked as
   it is added now.
 - Port ends (port_ends.rs `with_port_ends`): an output whose end is `chest` or `provider` got an inserter and a chest
-  even when it was a fluid; a fluid is left as it is now, with a note.
+  even when it was a fluid (old splits marked fluid by-products as local sinks: Py logi_L1, chem_L1,
+  py-science-pack-4_s4 blocks; the fluid then backed up into its machines). A fluid's `chest` is now a `void` (the
+  building that destroys it, as the current split asks for), or a note where nothing destroys it or there is no room;
+  a fluid's `provider` gets a note. tests/route_helpers_parity.rs judges those 10 of 339 calls by that, the rest of
+  each call against Kotlin's.
 
 ## Log
 

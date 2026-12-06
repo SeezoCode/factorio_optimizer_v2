@@ -123,7 +123,8 @@ impl Ends {
 /// outside the block where its port belt or pipe ends, as part of the block (docs/STITCH_REWRITE.md): the floorplan
 /// then keeps room for them and the stitch only copies them.
 /// - `chest` (a local sink, blocks.local_sinks) and `provider` (a robot link's sending end, blocks.bot_links): an
-///   inserter off the port's last belt into a chest beyond it.
+///   inserter off the port's last belt into a chest beyond it. A fluid's `chest` is a `void`; a fluid's `provider`
+///   is left out, with a note in [PortEnds::missing].
 /// - `requester` (a robot link's receiving end): a requester chest asking for ten minutes' worth (at least 10) and an
 ///   inserter from it onto the port's first belt.
 /// - `void` (a small fluid by-product): an overflow valve on the tile out of the port's pipe (the block's own users
@@ -170,7 +171,11 @@ pub fn with_port_ends(
 
     let mut outs: Vec<OutputSpec> = Vec::with_capacity(outputs.len());
     for o in outputs {
-        let end = end_of(o.port);
+        // A fluid sunk locally is destroyed (old splits, the Kotlin version's among them, marked fluids `chest`).
+        let end = match end_of(o.port) {
+            "chest" if o.fluid => "void",
+            e => e,
+        };
         match end {
             // (Not a fluid: it cannot go into a chest. The Kotlin version gave one an inserter and a chest.)
             "chest" | "provider" if !o.fluid => {
@@ -230,7 +235,8 @@ pub fn with_port_ends(
                     }
                 }
             }
-            "chest" | "provider" => {
+            "provider" => {
+                // (A fluid cannot go into a robot's chest.)
                 missing.push(format!("{} is a fluid: no {} for it at {}", o.item, end, o.tile));
                 outs.push(o.clone());
             }

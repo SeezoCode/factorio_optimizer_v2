@@ -709,6 +709,19 @@ fn run_group(g: &Value, tally: &mut Tally) {
                     int(&a["h"]),
                 );
                 let our_outside: Vec<Tile> = ours.outside.iter().copied().collect();
+                // A fluid with a `chest` or `provider` end (old splits): the Kotlin version gave it an inserter and
+                // a chest; it gets a void, or a note, now (docs/RUST_PORT.md, Kotlin bugs fixed). Judged by
+                // behaviour: those outputs ended so, everything else as Kotlin's.
+                let args_out = outputs(&a["outputs"]);
+                let end_of = |port: i32| usize::try_from(port).ok().and_then(|i| p.ports.get(i)).map(|q| q.end.as_str());
+                let fluid_sunk: Vec<&OutputSpec> = args_out
+                    .iter()
+                    .filter(|o| o.fluid && matches!(end_of(o.port), Some("chest") | Some("provider")))
+                    .collect();
+                if !fluid_sunk.is_empty() {
+                    tally.record(f, &at, port_ends_fixed(&ours, &fluid_sunk, &end_of, r, &lists));
+                    continue;
+                }
                 tally.record(
                     f,
                     &at,
@@ -902,4 +915,69 @@ fn route_helpers_match_kotlin_calls() {
         groups
     );
     tally.report("route helpers' calls");
+}
+
+/// [with_port_ends] where a fluid had a `chest` or `provider` end (see the call): each such output has a void (a
+/// `chest`; local, its sink a fluid void building), or a note saying why not; Kotlin's inserter and chest for it are
+/// gone and nothing else is; the other outputs, the sources and the rest of the notes are Kotlin's.
+fn port_ends_fixed<'p>(
+    ours: &PortEnds,
+    sunk: &[&OutputSpec],
+    end_of: &dyn Fn(i32) -> Option<&'p str>,
+    r: &Value,
+    lists: &[Vec<PlacedEntity>],
+) -> Vec<Option<String>> {
+    let mut problems: Vec<Option<String>> = vec![diff("sources", &ours.sources, &sources(&r["sources"]))];
+    let theirs_out = outputs(&r["outputs"]);
+    let is_sunk = |o: &OutputSpec| sunk.iter().any(|s| s.port == o.port && s.tile == o.tile && s.item == o.item);
+    let others = |v: &[OutputSpec]| v.iter().filter(|o| !is_sunk(o)).cloned().collect::<Vec<_>>();
+    problems.push(diff("other outputs", &others(&ours.outputs), &others(&theirs_out)));
+    let mut notes: Vec<String> = names(&r["missing"]).into_iter().collect();
+    for s in sunk {
+        let o = ours.outputs.iter().find(|o| is_sunk(o) && o.port == s.port && o.tile == s.tile).expect("the output");
+        let noted = ours
+            .missing
+            .iter()
+            .find(|m| {
+                **m == format!("nothing destroys {}", s.item)
+                    || **m == format!("no room for a void for {} at {}", s.item, s.tile)
+                    || **m == format!("{} is a fluid: no provider for it at {}", s.item, s.tile)
+            })
+            .cloned();
+        let ok = match end_of(s.port) {
+            // (The sink is the overflow valve's tile; the building that destroys the fluid is a few tiles on.)
+            Some("chest") => match o.sink {
+                Some(t) => {
+                    let void = gc::game().fluid_void(&s.item).map(|(n, _)| n);
+                    o.local
+                        && ours.entities.iter().any(|e| {
+                            Some(&e.name) == void.as_ref() && (e.x - t.x).abs() + (e.y - t.y).abs() <= 12
+                        })
+                }
+                None => noted.is_some() && !o.local,
+            },
+            _ => noted.is_some() && !o.local,
+        };
+        if !ok {
+            problems.push(Some(format!("{} at {}: neither a void nor a note ({:?})", s.item, s.tile, o)));
+        }
+        if let (Some(n), None) = (noted, o.sink) {
+            notes.push(n);
+        }
+    }
+    let mut ours_notes = ours.missing.clone();
+    ours_notes.sort();
+    notes.sort();
+    problems.push(diff("notes", &ours_notes, &notes));
+    // Kotlin's entities not in ours: only its inserter and chest beside each such output's tile.
+    let key = |e: &PlacedEntity| (e.name.clone(), e.x, e.y, e.dir);
+    let ours_keys: HashSet<_> = ours.entities.iter().map(key).collect();
+    let theirs = list_of(&r["entities"], lists);
+    for e in theirs.iter().filter(|e| !ours_keys.contains(&key(e))) {
+        let beside = sunk.iter().any(|s| (e.x - s.tile.x).abs() + (e.y - s.tile.y).abs() <= 2);
+        if !(beside && matches!(e.kind, Kind::Inserter | Kind::Chest)) {
+            problems.push(Some(format!("Kotlin's {} at ({},{}) is gone", e.name, e.x, e.y)));
+        }
+    }
+    problems
 }
