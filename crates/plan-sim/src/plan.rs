@@ -130,6 +130,7 @@ impl Plan {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
+        let terminals = unpack_sushi(v, ms, terminals)?;
         let ports = match v.get("ports") {
             None => vec![],
             Some(Value::Array(a)) => a
@@ -147,5 +148,37 @@ impl Plan {
             ports,
             rings: strings(v.get("rings"), "rings")?,
         })
+    }
+}
+
+/// A sushi loop's terminals (plan "sushi": item -> loop name; the terminals' item is the loop's name) as one terminal
+/// per item of the machine's that goes round on it: the tools pool every item on its own, and a loop is ideal
+/// transport for each of its items.
+fn unpack_sushi(v: &Value, ms: &[Value], terminals: Vec<Terminal>) -> Result<Vec<Terminal>> {
+    let loop_of: Vec<(String, String)> = pairs_str(v.get("sushi"))?;
+    if loop_of.is_empty() {
+        return Ok(terminals);
+    }
+    let mut out = Vec::with_capacity(terminals.len());
+    for t in terminals {
+        let Some(m) = t.machine.filter(|_| loop_of.iter().any(|(_, b)| *b == t.item)) else {
+            out.push(t);
+            continue;
+        };
+        let key = if t.role == "PRODUCER" { "products" } else { "demand" };
+        for (item, rate) in pairs(ms[m].get(key), key)? {
+            if loop_of.iter().any(|(i, b)| *i == item && *b == t.item) {
+                out.push(Terminal { role: t.role.clone(), item, rate, machine: Some(m), fluid: false });
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn pairs_str(v: Option<&Value>) -> Result<Vec<(String, String)>> {
+    match v {
+        None | Some(Value::Null) => Ok(vec![]),
+        Some(Value::Object(o)) => o.iter().map(|(k, v)| Ok((k.clone(), str_of(v, "sushi")?))).collect(),
+        Some(v) => bail!("sushi: not an object ({v})"),
     }
 }

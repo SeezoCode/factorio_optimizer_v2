@@ -632,6 +632,7 @@ fn machine_spec(v: &Value) -> MachineSpec {
             .iter()
             .map(|p| (text(&p[0]).to_string(), text(&p[1]).to_string()))
             .collect(),
+        ..Default::default()
     }
 }
 /// A validation spec as RouteHelpersDump writes it; its inserter rates from [config], recipes from [data].

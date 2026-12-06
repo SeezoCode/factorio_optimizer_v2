@@ -427,8 +427,14 @@ pub struct PathFinder<'a> {
     /// Direction of this net's belt or underground exit on a tile (valid where own_belt_stamp matches); -1 on an
     /// underground entrance, which feeds nothing in front of it.
     own_dir: Vec<i32>,
-    /// The leg being searched heads for the output port (every terminal is served).
+    /// The leg being searched heads for the output port (every terminal is served), or on a sushi loop back into the
+    /// chain's start.
     output_leg: bool,
+    /// The chain being routed is a sushi loop: its last leg runs back into its first belt ([loop_start]), and it has
+    /// no branches or dead-end stubs (every item must pass every machine, and go round again).
+    closing: bool,
+    /// A sushi loop's first belt state (its leg 1 start), or -1.
+    loop_start: i32,
     out_dir_at: Vec<i32>,
     /// Branch start tile -> trunk tile the splitter goes on, for the current search.
     branch_from: HashMap<i32, i32>,
@@ -467,6 +473,9 @@ pub struct PathFinder<'a> {
     heat_on: bool,
     /// Names of the plan's mixed belts (sushi): their producers' inserters take every product that goes there.
     mixed_names: HashSet<String>,
+    /// Names of the plan's sushi belts (ProductionPlan::sushi): one chain each, past every producer before any
+    /// consumer (which takes its own items through a filtered inserter), closed into a loop.
+    sushi_names: HashSet<String>,
     occ_heat: Vec<i32>,
     /// Heat lattice rows (heat pipes laid first): an inserter beside one needs no slot of its own.
     heat_row: Vec<bool>,
@@ -604,6 +613,8 @@ impl<'a> PathFinder<'a> {
             own_chan_stamp: vec![0; nu * 4],
             own_dir: vec![0; nu],
             output_leg: false,
+            closing: false,
+            loop_start: -1,
             out_dir_at: vec![0; nu],
             branch_from: HashMap::new(),
             stamp: 0,
@@ -635,6 +646,7 @@ impl<'a> PathFinder<'a> {
             stubs_on: config.trick("B14") && config.spoilage.mode == "off",
             heat_on,
             mixed_names: plan.mixed.values().cloned().collect(),
+            sushi_names: plan.sushi.values().cloned().collect(),
             occ_heat: vec![0; nu],
             heat_row,
             heat_wall_cost: tun.heat_wall_cost as f32,
@@ -894,7 +906,9 @@ impl<'a> PathFinder<'a> {
         // A machine that gives back some of what it takes (Py's catalysts) first gets its own return loop: a chain from
         // its output of the item to its own input, as much as it gives back and takes. Only the rest of its need comes
         // from the item's other belts, through an inserter that works only while the loop is empty (route loop gates).
-        if !self.mixed_names.contains(&net.item) {
+        // (Not on a mixed or sushi belt: a machine there puts some items on and takes others off.)
+        let sushi = self.sushi_names.contains(&net.item);
+        if !self.mixed_names.contains(&net.item) && !sushi {
             // The last producer of a machine wins.
             let mut makers: IndexMap<i32, EffectiveTerminal> = IndexMap::new();
             for pr in producers.iter().filter(|e| term(e).machine.is_some()) {
@@ -977,8 +991,15 @@ impl<'a> PathFinder<'a> {
             );
         let g0 =
             ceil_div(visits, self.tun.max_chain_visits).min(room).max((flow / belt_cap - 1e-9).ceil() as i32).max(1);
-        // Each chain ends at the output port when there is one, so chains need not have consumers.
-        let gn = if output.is_some() { g0 } else { g0.min(consumers.len() as i32) };
+        // Each chain ends at the output port when there is one, so chains need not have consumers. A sushi belt is one
+        // chain: every item on it passes every consumer.
+        let gn = if sushi {
+            1
+        } else if output.is_some() {
+            g0
+        } else {
+            g0.min(consumers.len() as i32)
+        };
         let out_rate = output.as_ref().map(|o| o.rate).unwrap_or(0.0);
         let groups: Vec<Vec<EffectiveTerminal>> = if consumers.len() as i32 >= gn {
             self.group_within(&consumers, gn, &center, &|n| out_rate / n as f64)
@@ -1026,7 +1047,10 @@ impl<'a> PathFinder<'a> {
                 };
                 let gx = average(around.iter().map(|&b| center(b).0));
                 let gy = average(around.iter().map(|&b| center(b).1));
-                let (takes, left) =
+                // A sushi belt takes every producer whole: a consumer's item comes only from its own makers.
+                let (takes, left) = if sushi {
+                    (producers.iter().map(|p| (*p, p.rate, p.k)).collect(), 0.0)
+                } else {
                     self.lane_takes(demand, &mut remaining, drop_rate, &|rem: &[(EffectiveTerminal, f64)]| {
                         let cands: Vec<usize> = (0..rem.len()).filter(|&i| rem[i].1 > 1e-9).collect();
                         first_min_by(&cands, |&i| {
@@ -1034,7 +1058,8 @@ impl<'a> PathFinder<'a> {
                             (x - gx).abs() + (y - gy).abs()
                         })
                         .map(|k| cands[k])
-                    });
+                    })
+                };
                 // A producer whose whole spare goes here in one piece keeps its k; a share gets its own count.
                 for (pr, take, k) in takes {
                     let kk = if (take - pr.rate).abs() < 1e-9 && k <= pr.k { pr.k } else { k };
@@ -2192,6 +2217,11 @@ impl<'a> PathFinder<'a> {
         let net = &self.nets[self.term_net[v]];
         self.need[v] > 0
             && (self.role(v) == Role::Producer || self.surplus[vt.slot] >= self.share(v) * (1.0 - 1e-4) - 1e-6)
+            // A sushi belt passes every producer before any consumer: the surplus counts all its items as one, and
+            // only then is each consumer's own item surely aboard (production loops included).
+            && (self.role(v) == Role::Producer
+                || !self.sushi_names.contains(&net.item)
+                || net.terms.iter().all(|&t| self.role(t) != Role::Producer || self.need[t] <= 0))
             && (vt.rank == 0
                 || !self.order_last[self.term_net[v]]
                 || net.terms.iter().all(|&t| {
@@ -2313,7 +2343,13 @@ impl<'a> PathFinder<'a> {
             }
         }
         let mut any_goal = false;
-        if self.output_leg {
+        if self.output_leg && self.closing {
+            for (t, h) in self.close_goals() {
+                self.goal_stamp[t as usize] = gg;
+                self.out_dir_at[t as usize] = h;
+                any_goal = true;
+            }
+        } else if self.output_leg {
             for (i, &t) in n.out_tiles.iter().enumerate() {
                 self.goal_stamp[t as usize] = gg;
                 self.out_dir_at[t as usize] = n.out_out[i];
@@ -2331,7 +2367,7 @@ impl<'a> PathFinder<'a> {
                     }
                     self.goal_stamp[self.opt_belt[o] as usize] = gg;
                     any_goal = true;
-                    if self.stubs_on && self.role(t) == Role::Consumer {
+                    if self.stubs_on && !self.closing && self.role(t) == Role::Consumer {
                         for dd in 0..4 {
                             let x = self.opt_belt[o] + self.d_idx[dd];
                             if self.in_grid(x) {
@@ -2425,7 +2461,7 @@ impl<'a> PathFinder<'a> {
             let g_s = self.g_arr[su];
             let ps = self.par[su];
 
-            // Output leg: a belt on a port tile facing out of the box.
+            // Output leg: a belt on a port tile facing out of the box (on a sushi loop: into the loop's first belt).
             if self.output_leg
                 && kind == BELT
                 && self.goal_stamp[tu] == gg
@@ -2433,7 +2469,7 @@ impl<'a> PathFinder<'a> {
                 && !banned.contains(&s)
                 && (self.out_dir_at[tu] < 0 || self.out_dir_at[tu] == d)
             {
-                let key = g_s + self.dead_end_cost(t + self.d_idx[d as usize], d);
+                let key = g_s + if self.closing { 0.0 } else { self.dead_end_cost(t + self.d_idx[d as usize], d) };
                 self.push_done(s, -1, -1, key);
             }
             // Goal: a belt on an option's belt tile (not the very start state).
@@ -2475,6 +2511,7 @@ impl<'a> PathFinder<'a> {
             // catalyst that also leaves through a port: the stub fills only once the belt to the port has backed up.
             if self.stubs_on
                 && !self.output_leg
+                && !self.closing
                 && !catalyst_out
                 && kind == BELT
                 && self.stub_stamp[tu] == gg
@@ -3239,6 +3276,8 @@ impl<'a> PathFinder<'a> {
     fn route_net_from(&mut self, n: &Rc<RNet>, start_term: i32, start_opts: Option<Vec<i32>>) -> bool {
         self.stamp += 1;
         self.cur = n.idx as i32;
+        self.closing = self.sushi_names.contains(&n.item);
+        self.loop_start = -1;
         self.guide_for(n);
         // Weaving undergrounds of a slower tier only on chains whose flow fits one of its lanes (each item its own lane
         // on a lane pair): which lane the items ride on is up to the inserters and belts upstream.
@@ -3309,6 +3348,21 @@ impl<'a> PathFinder<'a> {
                 }
             }
         }
+        // A sushi loop runs back into its first belt: start where a belt can stand behind it.
+        if self.closing {
+            let closable: Vec<Start> = starts
+                .iter()
+                .filter(|st| {
+                    let (t, d) = (st.state >> 3, (st.state >> 1) & 3);
+                    self.feeder_tile(t, d)
+                        .is_some_and(|q| self.placeable(q) && (st.opt < 0 || self.opt_ins[st.opt as usize] != q))
+                })
+                .cloned()
+                .collect();
+            if !closable.is_empty() {
+                starts = closable;
+            }
+        }
         if starts.is_empty() {
             return self.fail(n, "no free start tile".into(), r);
         }
@@ -3331,9 +3385,10 @@ impl<'a> PathFinder<'a> {
                 self.need[st] -= 1;
                 self.surplus[self.vts[st].slot] += self.share(st);
             }
-            self.output_leg = !n.out_tiles.is_empty() && n.terms.iter().all(|&t| self.need[t] <= 0);
-            // The last terminal ends the chain only when there is no output port to go on to.
-            let final_ = self.output_leg || (self.remaining_visits(n) == 1 && n.out_tiles.is_empty());
+            let goes_on = !n.out_tiles.is_empty() || self.closing;
+            self.output_leg = goes_on && n.terms.iter().all(|&t| self.need[t] <= 0);
+            // The last terminal ends the chain only when there is no output port (or loop start) to go on to.
+            let final_ = self.output_leg || (self.remaining_visits(n) == 1 && !goes_on);
             // Following a remembered order: head for the first terminal in it that still needs a visit.
             self.leg_target = match &self.order {
                 Some(o) => {
@@ -3481,6 +3536,9 @@ impl<'a> PathFinder<'a> {
             let branched = !leg1 && (first >> 3) != (head >> 3);
             let (go, gs) = (self.done_opt[fu], self.done_stub[fu]);
             self.commit_leg(n, &mut r, s, go, leg1, gs);
+            if leg1 {
+                self.loop_start = first;
+            }
             if branched {
                 let hd = (head >> 1) & 3;
                 let t2 = (head >> 3) + self.d_idx[hd as usize];
@@ -3497,13 +3555,15 @@ impl<'a> PathFinder<'a> {
                 r.branch_from_belt = r.belts.len() as i32;
             }
             leg1 = false;
-            if was_output_leg {
+            if was_output_leg && !self.closing {
                 r.out_tile = s >> 3;
             }
-            if n.terms.iter().all(|&t| self.need[t] <= 0) && (n.out_tiles.is_empty() || was_output_leg) {
+            if n.terms.iter().all(|&t| self.need[t] <= 0)
+                && ((n.out_tiles.is_empty() && !self.closing) || was_output_leg)
+            {
                 let hd = (s >> 1) & 3;
                 let t2 = (s >> 3) + self.d_idx[hd as usize];
-                if self.in_grid(t2) {
+                if self.in_grid(t2) && !self.closing {
                     self.add_dead_end(&mut r, t2, hd);
                 }
                 r.ok = true;
@@ -3522,12 +3582,32 @@ impl<'a> PathFinder<'a> {
         }
     }
 
+    /// The tile behind belt tile [t] heading [d] (where a belt runs straight into it), if on the grid.
+    fn feeder_tile(&self, t: i32, d: i32) -> Option<i32> {
+        let (x, y) = (self.dims.x(t) - self.d_x[d as usize], self.dims.y(t) - self.d_y[d as usize]);
+        self.dims.in_full(x, y).then(|| t - self.d_idx[d as usize])
+    }
+
+    /// Where a sushi loop's last belt may stand to run into its first ([loop_start]): behind it heading its way, or
+    /// beside it heading into it (the first belt then curves; nothing else feeds it). Each with that heading.
+    fn close_goals(&self) -> Vec<(i32, i32)> {
+        if self.loop_start < 0 {
+            return vec![];
+        }
+        let (s, d0) = (self.loop_start >> 3, (self.loop_start >> 1) & 3);
+        [d0, (d0 + 1) % 4, (d0 + 3) % 4]
+            .into_iter()
+            .filter_map(|h| self.feeder_tile(s, h).map(|q| (q, h)))
+            .filter(|&(q, _)| self.placeable(q) && !self.out_of_bound(q))
+            .collect()
+    }
+
     /// Branch starts (B9): a splitter on a straight trunk belt placed after every producer was visited, with its second
     /// half beside it; the branch leaves from that half. The leg's search picks a branch only when it beats continuing
     /// from the head.
     fn branch_starts(&mut self, r: &Routed, head: i32) -> Vec<Start> {
         self.branch_from.clear();
-        if !self.config.trick("B9") || r.branch_from_belt < 0 {
+        if !self.config.trick("B9") || r.branch_from_belt < 0 || self.closing {
             return vec![];
         }
         let mut out = Vec::new();
@@ -4614,14 +4694,16 @@ impl<'a> PathFinder<'a> {
                 let role = self.role(v);
                 let machine = self.machine_of(v);
                 let vitem = self.item_of(v).to_string();
-                let name = self.choose_inserter(
-                    self.vts[v].rate / self.vts[v].k as f64,
-                    role == Role::Consumer,
-                    opt.long,
-                    role == Role::Producer,
-                );
+                // Off a sushi loop an inserter waits for its own items to come by among the others: one fit for three
+                // times its rate (flow model, a loop of 0.5/s items: a plain inserter got 0.37/s of circuits).
+                let share = self.vts[v].rate / self.vts[v].k as f64;
+                let share =
+                    if role == Role::Consumer && self.sushi_names.contains(&vitem) { 3.0 * share } else { share };
+                let name = self.choose_inserter(share, role == Role::Consumer, opt.long, role == Role::Producer);
                 // A recycler takes whatever it is given: its inserters are filtered to what it should recycle.
-                let mixed_out = role == Role::Producer && self.mixed_names.contains(&vitem);
+                let mixed_out =
+                    role == Role::Producer && (self.mixed_names.contains(&vitem) || self.sushi_names.contains(&vitem));
+                let belt_of = |p: &String| plan.mixed.get(p).or_else(|| plan.sushi.get(p));
                 // Onto a mixed belt: one inserter takes every product that goes there, the machine's others left out: a
                 // filter of the one product when only one goes there (fewest filters), else a blacklist of the others.
                 let products: Vec<String> = if mixed_out {
@@ -4630,7 +4712,7 @@ impl<'a> PathFinder<'a> {
                     vec![]
                 };
                 let mut to_mixed: Vec<String> =
-                    products.iter().filter(|p| plan.mixed.get(*p).is_some_and(|m| *m == vitem)).cloned().collect();
+                    products.iter().filter(|p| belt_of(p).is_some_and(|m| *m == vitem)).cloned().collect();
                 to_mixed.sort();
                 let item: Option<String> = if role == Role::Consumer {
                     machine.filter(|&m| plan.machines[m as usize].machine == "recycler").map(|_| vitem.clone())
@@ -4648,7 +4730,7 @@ impl<'a> PathFinder<'a> {
                     None
                 } else {
                     let mut bl: Vec<String> = Vec::new();
-                    for p in products.iter().filter(|p| plan.mixed.get(*p).is_none_or(|m| *m != vitem)) {
+                    for p in products.iter().filter(|p| belt_of(p).is_none_or(|m| *m != vitem)) {
                         let gn = game_name(p).to_string();
                         if !bl.contains(&gn) {
                             bl.push(gn);
@@ -4679,6 +4761,22 @@ impl<'a> PathFinder<'a> {
                     None => None,
                 };
                 let blacklist = if whitelist.is_none() { blacklist0 } else { None };
+                // Off a sushi belt: a whitelist of the machine's own items there (an assembler takes only what its
+                // recipe needs anyway; a burner would take any fuel aboard), when an allowed inserter has the slots.
+                let whitelist = if role == Role::Consumer && self.sushi_names.contains(&vitem) {
+                    let mut wl: Vec<String> = Vec::new();
+                    for k in plan.machines[machine.unwrap() as usize].demand.keys() {
+                        let gn = game_name(k).to_string();
+                        if plan.sushi.get(k) == Some(&vitem) && !wl.contains(&gn) {
+                            wl.push(gn);
+                        }
+                    }
+                    wl.sort();
+                    let wf = self.with_filter_slots(&name, wl.len() as i32);
+                    (g.inserter(&wf).filter_slots >= wl.len() as i32).then_some(wl)
+                } else {
+                    whitelist
+                };
                 // Spoilage: out of a machine of several products that holds something spoiling, an inserter leaves the
                 // other products in (a blacklist) and so takes its own and the spoilage.
                 let spoil_out = blacklist.is_none()

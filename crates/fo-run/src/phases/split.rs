@@ -1,12 +1,13 @@
 //! The split phase (the start of Factory.kt runFactory): the plan split into blocks and floorplanned, the links between
 //! them. Saved in the Kotlin resume format (split/split.json), so old runs' splits load; the plan rebalanced for the
-//! split, with local sinks and robot links as the blocks are searched with them, as split/plan_rebalanced.json.
+//! split, with local sinks, robot links and sushi loops as the blocks are searched with them, as
+//! split/plan_rebalanced.json.
 
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
 use anyhow::{bail, Result};
 use fo_core::blocks::split::{SplitOptions, EDGE};
-use fo_core::blocks::{split_json, split_plan, with_bot_links, with_local_sinks, Split};
+use fo_core::blocks::{split_json, split_plan, with_bot_links, with_local_sinks, with_sushi_loops, Split};
 use fo_core::data::game_constants::game;
 use fo_core::data::loader::fluid_void;
 use fo_core::plan::ProductionPlan;
@@ -44,12 +45,25 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let valves = has_overflow_valve(&data);
     let targets: HashSet<String> = config.targets.iter().map(|t| t.name.clone()).collect();
     let with = with_local_sinks(&split, cfg.local_sinks, &targets, &|f: &str| valves && fluid_void(f).is_some());
-    let with = with_bot_links(&with, cfg.bot_links);
+    let with = with_sushi_loops(&with_bot_links(&with, cfg.bot_links));
     with.plan.write(&dir.join("plan_rebalanced.json"))?;
     for w in &with.warnings {
         ctx.say(&format!("WARNING: {w}"));
     }
     say_plan(&with, &with.plan, &|l| ctx.say(l));
+    let p = &with.plan;
+    if !p.sushi_items.is_empty() {
+        let on: Vec<&str> = p.sushi.keys().map(|s| s.as_str()).collect();
+        let crossing: Vec<&str> =
+            p.sushi_items.iter().filter(|i| !p.sushi.contains_key(*i)).map(|s| s.as_str()).collect();
+        let crossing = if crossing.is_empty() {
+            String::new()
+        } else {
+            format!("; between blocks on belts: {}", crossing.join(", "))
+        };
+        let on = if on.is_empty() { "none".to_string() } else { on.join(", ") };
+        ctx.say(&format!("on their block's sushi loop: {on}{crossing}"));
+    }
     Ok(Outcome::done(format!(
         "{} machines in {} blocks ({}), {} links",
         with.plan.machines.len(),

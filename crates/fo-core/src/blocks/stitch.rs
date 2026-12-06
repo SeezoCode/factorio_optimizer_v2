@@ -317,6 +317,8 @@ fn corridor_plan(ports: Vec<Port>, terminals: Vec<Terminal>, nets: Vec<Net>, bel
         outputs: Default::default(),
         belt_stack: 1,
         mixed: Default::default(),
+        sushi: Default::default(),
+        sushi_items: vec![],
         utilization: Default::default(),
         headroom: 1.0,
         launched: Default::default(),

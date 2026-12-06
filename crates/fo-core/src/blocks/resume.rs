@@ -14,7 +14,7 @@ use crate::data::data_model::RootData;
 use crate::geom::{Dir, Kind, Layout, PlacedEntity, Rect, Tile};
 use crate::place::{PlacedMachine, Placement};
 use crate::plan::ProductionPlan;
-use crate::route::{add_loop_gates, walled_port};
+use crate::route::{add_loop_gates, add_sushi_gates, walled_port};
 use crate::search::trial::{crowded_lane_pair, missing_link_ports, validation_spec, TrialResult};
 use crate::validate::{validate, ErrorType, OutputSpec, SourceSpec};
 use anyhow::{anyhow, Context, Result};
@@ -617,14 +617,16 @@ pub fn unstitchable(bp: &BlockPlan, r: &TrialResult) -> Option<String> {
 
 /// Why resumed layout [r] of a block (of [plan]) would lock up in game, or none: a machine that gives back what it
 /// takes fed back from a shared belt (see validate's DEADLOCK), which older versions of the router made. Its own
-/// return loops are gated first (route::add_loop_gates), as the search and the factory gate them.
+/// return loops and sushi loops are gated first (route::add_loop_gates, add_sushi_gates), as the search and the
+/// factory gate them.
 pub fn deadlock_of(data: &RootData, config: &RunConfiguration, plan: &ProductionPlan, r: &TrialResult) -> Option<String> {
     let lay = r.layout.as_ref()?;
     let placement = r.placement.as_ref()?;
-    let mixed: HashSet<&String> = plan.mixed.values().collect();
+    let mixed: HashSet<&String> = plan.mixed.values().chain(plan.sushi.values()).collect();
     let g = add_loop_gates(&lay.entities, &lay.circuit_wires, |n: i32| {
         usize::try_from(n).ok().and_then(|i| plan.nets.get(i)).map(|x| x.item.clone()).filter(|i| !mixed.contains(i))
     });
+    let g = add_sushi_gates(&g.entities, &g.circuit_wires, plan);
     let spec = validation_spec(data, plan, config, placement, &r.sources, false, &HashSet::new(), &r.outputs);
     let layout = Layout { circuit_wires: g.circuit_wires, ..Layout::new(lay.w, lay.h, g.entities) };
     validate(&layout, &spec)

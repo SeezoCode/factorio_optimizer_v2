@@ -11,6 +11,7 @@ pub mod port_ends;
 pub mod ring_ports;
 pub mod spoilage;
 pub mod surplus_control;
+pub mod sushi_gates;
 
 pub use access::{AccessOption, DiLink, EffectiveTerminal};
 pub use loop_gates::{add_loop_gates, LoopGates};
@@ -24,3 +25,4 @@ pub use port_ends::{
 pub use ring_ports::{ring_ports, RingedPorts};
 pub use spoilage::{place_drains, DrainResult};
 pub use surplus_control::{add_surplus_control, SurplusControl};
+pub use sushi_gates::add_sushi_gates;

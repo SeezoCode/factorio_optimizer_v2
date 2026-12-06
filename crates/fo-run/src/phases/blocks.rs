@@ -14,7 +14,7 @@ use anyhow::{bail, Context, Result};
 use fo_core::blocks::partition::machine_weights;
 use fo_core::blocks::{
     block_config, block_from_json, block_json, block_plan_of, deadlock_of, run_engine, split_from_json, unstitchable,
-    with_bot_links, with_local_sinks, BlockPlan, EngineCommand, EngineEvent, EngineSetup, Job, Split,
+    with_bot_links, with_local_sinks, with_sushi_loops, BlockPlan, EngineCommand, EngineEvent, EngineSetup, Job, Split,
 };
 use fo_core::config::RunConfiguration;
 use fo_core::data::game_constants::game;
@@ -56,7 +56,7 @@ pub fn split_and_plans_in(
     let valves = has_overflow_valve(data);
     let targets: HashSet<String> = config.targets.iter().map(|t| t.name.clone()).collect();
     let split = with_local_sinks(&split0, cfg.local_sinks, &targets, &|f: &str| valves && fluid_void(f).is_some());
-    let split = with_bot_links(&split, cfg.bot_links);
+    let split = with_sushi_loops(&with_bot_links(&split, cfg.bot_links));
     let bps: Vec<BlockPlan> =
         (0..split.blocks.len()).map(|b| block_plan_of(&split.plan, &split, b, tuning, cfg.shared_outputs)).collect();
     Ok((split, bps))

@@ -27,8 +27,8 @@ pub use rebalance::{imbalance, rebalance, rebalance_with, BalanceBound};
 pub use rotate::{turn_layout, turn_tile, turned};
 pub use split::{
     balances, block_plan, block_plan_of, estimated_area, link_mismatches, links_for, machine_depth, reserved_block,
-    shared_outputs, split_plan, whole_machines, with_bot_links, with_local_sinks, BlockGeometry, BlockPlan, Link,
-    SliverMove, Split, SplitOptions, EDGE, HUB,
+    shared_outputs, split_plan, whole_machines, with_bot_links, with_local_sinks, with_sushi_loops, BlockGeometry,
+    BlockPlan, Link, SliverMove, Split, SplitOptions, EDGE, HUB,
 };
 pub use stitch::{grow, stitch_route, tighten, Arrangement, BlockShape, FailedStitch, StitchAttempt, StitchOptions, Stitched};
 pub use finish::{factory_manifest, finish_factory, Factory};

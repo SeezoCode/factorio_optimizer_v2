@@ -284,7 +284,7 @@ fn diag(a: &DiagArgs) -> Result<()> {
             ProductionPlan::parse(&read(&saved)?)?
         } else {
             println!("planning");
-            build_plan(&data, &config, &tuning)?
+            fo_core::plan::sushi::for_job(build_plan(&data, &config, &tuning)?, &config)
         };
         (plan, config, "plan".to_string())
     };
@@ -634,7 +634,7 @@ fn sweep(a: &SweepArgs) -> Result<()> {
                             None => {
                                 let tuning = (t.tuning != "-").then(|| PathBuf::from(&t.tuning));
                                 let (config, tuning, data) = job_setting(Path::new(&t.job), tuning.as_deref())?;
-                                let plan = build_plan(&data, &config, &tuning)?;
+                                let plan = fo_core::plan::sushi::one_box(build_plan(&data, &config, &tuning)?);
                                 let p: Planned = Arc::new((config, tuning, data, plan));
                                 m.insert(key, p.clone());
                                 p
@@ -817,7 +817,7 @@ fn fuzz_plan(job: &serde_json::Value, base: &RootData, tuning: &Tuning, max_mach
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<_> {
             let config0 = RunConfiguration::parse(&job.to_string())?;
             let (data, config) = prepare(base, &config0);
-            let plan = build_plan(&data, &config, tuning)?;
+            let plan = fo_core::plan::sushi::one_box(build_plan(&data, &config, tuning)?);
             Ok((config, Arc::new(data), plan))
         }));
         let (config, data, plan) = match r {

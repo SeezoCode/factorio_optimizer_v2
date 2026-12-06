@@ -242,6 +242,10 @@ pub struct RunConfiguration {
     /// second) goes out on one mixed belt, after the [mixed_outputs] groups, instead of a port and belt each.
     #[serde(default)]
     pub byproducts_mixed: bool,
+    /// Items made and used inside at low rates share one belt (a sushi belt) instead of a belt each, see
+    /// [SushiConfig]. None: off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sushi: Option<SushiConfig>,
     #[serde(default)]
     pub tricks: IndexMap<String, bool>,
 
@@ -421,6 +425,23 @@ pub struct MixedOutput {
     pub items: Vec<String>,
     #[serde(default = "dv::any")]
     pub edge: String,
+}
+
+/// A sushi belt: the items a block both makes and uses, each made at fewer than [max_rate] per second in all, share one
+/// belt loop instead of a belt each (Py's logistic science: 58 of its 121 item belts carry under 0.01/s, 0.25/s
+/// together). The loop passes every machine that makes some (each puts its item on it with one inserter), then every
+/// machine that uses some (each takes its own with one inserter, filtered to them), and runs back into its own start:
+/// what no machine took goes round again, so nothing is lost and nothing piles up at an end. Each maker's inserter
+/// onto it works only while the whole loop holds fewer than a few of its item (a belt of the loop reads all of it,
+/// wired to them; enough for a lap of its users at twice their rate): no item can fill the loop and shut the others
+/// out, and a maker stops while its item goes round unused. Not on it: targets, fluids, what comes in from outside or
+/// leaves (a by-product's surplus too), mixed outputs, the carriers of rings (barrels that go round), catalysts, what
+/// spoils or is recycled, and a second such item of one machine (its inserter has one gate).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SushiConfig {
+    /// Items/s: an item goes on the sushi belt when its machines make fewer than this many in all.
+    pub max_rate: f64,
 }
 
 /// Aquilo heating. With mode "pipes" every entity that freezes (everything but chests and, unless [poles], electric
@@ -968,6 +989,9 @@ impl RunConfiguration {
         }
         let twice: Vec<&str> = seen.iter().filter(|(_, n)| **n > 1).map(|(k, _)| *k).collect();
         ensure!(twice.is_empty(), "items in more than one mixed output: {}", kotlin_list(twice));
+        if let Some(s) = &self.sushi {
+            ensure!(s.max_rate.is_finite() && s.max_rate > 0.0, "sushi.max_rate must be above 0");
+        }
         ensure!(!self.inserters.allowed.is_empty(), "inserters.allowed is empty");
         ensure!(
             (1..=data::MAX_BELT_STACK).contains(&self.belt_stack_size),

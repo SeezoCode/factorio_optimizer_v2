@@ -21,6 +21,7 @@ use crate::route::port_ends::{with_port_ends, PortEnds};
 use crate::route::ring_ports::{ring_ports, RingedPorts};
 use crate::route::spoilage::{place_drains, DrainResult};
 use crate::route::surplus_control::{add_surplus_control, SurplusControl};
+use crate::route::sushi_gates::add_sushi_gates;
 use crate::route::{route, RouteProblem, RouteResult};
 use crate::util::random::SplittableRandom;
 use crate::util::{jmax, kotlin_list, ksum};
@@ -50,11 +51,12 @@ pub fn validation_spec<'a>(
         let inst = &plan.machines[pm.id as usize];
         let info = recipe_info(&inst.recipe, Some(&inst.machine)).expect("recipe facts");
         let item_products = inst.item_products();
+        let belt_of = |k: &String| plan.mixed.get(k).or_else(|| plan.sushi.get(k));
         // Inserters move only item products; fluids leave through pipes. Products that leave on a mixed belt count as
         // one product, the belt's name: one inserter takes them all.
         let mut grouped: IndexMap<String, Vec<f64>> = IndexMap::new();
         for (k, v) in &item_products {
-            grouped.entry(plan.mixed.get(k).cloned().unwrap_or_else(|| k.clone())).or_default().push(*v);
+            grouped.entry(belt_of(k).cloned().unwrap_or_else(|| k.clone())).or_default().push(*v);
         }
         let items: IndexMap<String, f64> = grouped.into_iter().map(|(k, vs)| (k, ksum(vs.iter().copied()))).collect();
         let mut product = inst.product.clone();
@@ -65,9 +67,14 @@ pub fn validation_spec<'a>(
                 product = k.clone();
             }
         }
-        // Fuel counts as an ingredient (coal for stone furnaces, nutrients for biochambers).
-        let mut ingredients = info.ingredients.clone();
-        ingredients.extend(inst.demand.keys().cloned());
+        // Fuel counts as an ingredient (coal for stone furnaces, nutrients for biochambers). What comes by sushi belt
+        // counts as one ingredient, the belt's name, as it does in [demand].
+        let ingredients: IndexSet<String> =
+            info.ingredients.iter().chain(inst.demand.keys()).map(|i| plan.sushi.get(i).unwrap_or(i).clone()).collect();
+        let mut demand: IndexMap<String, f64> = IndexMap::new();
+        for (k, v) in &inst.demand {
+            *demand.entry(plan.sushi.get(k).cloned().unwrap_or_else(|| k.clone())).or_insert(0.0) += v;
+        }
         let sink_ts: Vec<_> =
             plan.terminals.iter().filter(|t| t.machine == Some(pm.id) && t.role == Role::Sink).collect();
         let mut sinks: IndexMap<String, Vec<f64>> = IndexMap::new();
@@ -75,8 +82,8 @@ pub fn validation_spec<'a>(
             sinks.entry(t.item.clone()).or_default().push(t.rate);
         }
         let mut filter_aliases: IndexMap<String, String> = IndexMap::new();
-        for p in item_products.keys() {
-            if let Some(m) = plan.mixed.get(p) {
+        for p in item_products.keys().chain(inst.demand.keys()) {
+            if let Some(m) = belt_of(p) {
                 filter_aliases.insert(p.clone(), m.clone());
                 filter_aliases.insert(game_name(p).to_string(), m.clone());
             }
@@ -95,13 +102,15 @@ pub fn validation_spec<'a>(
             ingredients,
             output_rate: ksum(items.values().copied()),
             sink_rate: ksum(sink_ts.iter().map(|t| t.rate)),
-            demand: inst.demand.clone(),
+            demand,
             needs_fluid: inst.needs_fluid.clone(),
             fluid_in: inst.fluid_in.clone(),
             fluid_out: inst.fluid_out.clone(),
             fluid_demand: Some(inst.fluid_demand.clone()),
             products: if items.len() > 1 { items.clone() } else { IndexMap::new() },
             filter_aliases,
+            sushi_makes: item_products.keys().filter(|k| plan.sushi.contains_key(*k)).cloned().collect(),
+            sushi_takes: inst.demand.keys().filter(|k| plan.sushi.contains_key(*k)).cloned().collect(),
             sinks: sinks.into_iter().map(|(k, vs)| (k, ksum(vs.iter().copied()))).collect(),
             beacon_need: beacon_need(inst.crafts, &inst.beacon_crafts),
             full_rates,
@@ -714,11 +723,14 @@ pub fn run_trial(s: &TrialSetup, observe: &mut dyn FnMut(TrialEvent<'_>)) -> Tri
             }
         };
         // A catalyst's machine takes from its own return loop first (route::loop_gates).
-        let mixed: HashSet<&String> = plan.mixed.values().collect();
-        let gates = add_loop_gates(&ctl1.entities, &ctl1.circuit_wires, &|n: i32| {
+        let mixed: HashSet<&String> = plan.mixed.values().chain(plan.sushi.values()).collect();
+        let loops = add_loop_gates(&ctl1.entities, &ctl1.circuit_wires, &|n: i32| {
             plan.nets.get(n as usize).filter(|_| n >= 0).map(|x| x.item.clone()).filter(|i| !mixed.contains(i))
         });
+        // Each maker onto a sushi loop puts its item on only while the loop holds few of it (route::sushi_gates).
+        let gates = add_sushi_gates(&loops.entities, &loops.circuit_wires, plan);
         let mut ctl_notes = ctl1.notes.clone();
+        ctl_notes.extend(loops.notes.iter().cloned());
         ctl_notes.extend(gates.notes.iter().cloned());
         let ctl = SurplusControl { entities: gates.entities, circuit_wires: gates.circuit_wires, notes: ctl_notes };
         if attempt == 0 {

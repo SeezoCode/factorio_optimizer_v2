@@ -9,6 +9,7 @@ pub mod modules;
 pub mod quality;
 pub mod rates;
 pub mod solver;
+pub mod sushi;
 
 pub use build::{build_plan, build_plan_with, loop_carriers, loop_seeds, overflow_items};
 pub use byproducts::{with_raw_byproducts, BYPRODUCT_SUFFIX};
@@ -16,6 +17,7 @@ pub use launches::{is_launch, with_launch_products, LAUNCH_MARK};
 pub use model::*;
 pub use modules::{beacon_need, beacon_spec, in_beacon_range, BeaconSpec};
 pub use quality::with_quality_production;
+pub use sushi::{pack_sushi, sushi_split_items, with_block_loops};
 
 use crate::config::RunConfiguration;
 use crate::data::data_model::RootData;

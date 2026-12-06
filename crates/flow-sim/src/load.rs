@@ -375,7 +375,7 @@ pub fn load_value(m: &Value) -> World {
                     set_filters: b(&c, "set_filters"),
                     conn,
                     read_hand: b(&c, "read_hand"),
-                    hand_pulse: c.get("hand_mode").and_then(|x| x.as_i64()).unwrap_or(0) == 0,
+                    hand_pulse: c.get("hand_mode").and_then(whole).unwrap_or(0) == 0,
                     phase: if hand.is_some() { InsPhase::Drop } else { InsPhase::Ready },
                     hand,
                     pos: pos(e),
@@ -407,7 +407,8 @@ pub fn load_value(m: &Value) -> World {
                     conn,
                     stopped: false,
                     read: if b(&c, "read_contents") {
-                        c.get("read_mode").and_then(|x| x.as_u64()).map(|x| x as u32)
+                        // (A model built from a layout writes 2.0: the game's export writes 2.)
+                        c.get("read_mode").and_then(whole).map(|x| x as u32)
                     } else {
                         None
                     },
@@ -1319,4 +1320,9 @@ fn build_belts(
         }
     }
     let _ = ents;
+}
+
+/// A whole number given as an integer or as a float ("2" or "2.0").
+fn whole(v: &Value) -> Option<u64> {
+    v.as_u64().or_else(|| v.as_f64().filter(|f| *f >= 0.0 && f.fract() == 0.0).map(|f| f as u64))
 }

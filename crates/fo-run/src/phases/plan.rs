@@ -3,7 +3,7 @@
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
 use anyhow::Result;
-use fo_core::plan::build_plan;
+use fo_core::plan::{build_plan, sushi};
 use std::sync::atomic::AtomicBool;
 
 pub fn run(ctx: &Ctx) -> Result<Outcome> {
@@ -14,7 +14,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         s.spawn(|| {
             ctx.serve_stop_only(&done, &|| {}, "the planner finishes its current program first (minutes for Pyanodon)")
         });
-        let p = build_plan(&data, &config, &tuning);
+        let p = build_plan(&data, &config, &tuning).map(|p| sushi::for_job(p, &config));
         done.store(true, std::sync::atomic::Ordering::Relaxed);
         p
     })?;
@@ -22,6 +22,9 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     plan.write(&dir.join("plan.json"))?;
     for w in &plan.warnings {
         ctx.say(w);
+    }
+    if !plan.sushi.is_empty() {
+        ctx.say(&format!("on the sushi loop: {}", plan.sushi.keys().cloned().collect::<Vec<_>>().join(", ")));
     }
     let blocks = config.blocks.as_ref().is_some_and(|b| plan.machines.len() > b.max_machines as usize);
     let summary = format!(

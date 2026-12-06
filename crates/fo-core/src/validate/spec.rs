@@ -193,6 +193,10 @@ pub struct MachineSpec {
     /// A filter's item -> the product it stands for here: a product leaving on a mixed belt counts as the belt (one
     /// product, its name), and an inserter filtered to it (by its own or the game's name) takes the belt's share.
     pub filter_aliases: IndexMap<String, String>,
+    /// The real items this machine puts on the sushi belt and takes off it (ProductionPlan::sushi): everywhere else the
+    /// belt's name stands for them all, so the order check (Validator::check_sushi) is made with these.
+    pub sushi_makes: IndexSet<String>,
+    pub sushi_takes: IndexSet<String>,
 }
 
 impl MachineSpec {

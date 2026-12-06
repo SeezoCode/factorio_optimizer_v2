@@ -153,7 +153,8 @@ pub fn assign_direct_insertion(
     let mut consumer_need: HashMap<i32, f64> = HashMap::new();
     let spoil_drain = config.spoilage.mode == "drain";
     for t in &plan.terminals {
-        if t.fluid {
+        // (A sushi belt's terminals name the belt, not an item: what one machine puts on it another may not take.)
+        if t.fluid || plan.sushi.values().any(|s| *s == t.item) {
             continue;
         }
         // A machine holding something that spoils hands its spoilage out with its products: not into another machine.

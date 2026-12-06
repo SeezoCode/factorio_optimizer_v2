@@ -134,6 +134,9 @@ fn minus_one() -> i32 {
     -1
 }
 
+/// The sushi loop's name: the item of its net and terminals (see [ProductionPlan::sushi]).
+pub const SUSHI_BELT: &str = "sushi-1";
+
 /// Where an input enters (or an output leaves): the union of the configured fixed tiles and edge segments.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -247,6 +250,16 @@ pub struct ProductionPlan {
     /// the belt's port, net and terminals; machines making them put them all on it with one inserter.
     #[serde(default)]
     pub mixed: IndexMap<String, String>,
+    /// Items on the sushi loop (config SushiConfig), each to the belt's name ("sushi-1"): that name is the item of the
+    /// loop's net and terminals. A machine making one puts it on with one inserter (gated on how many the loop holds,
+    /// route::sushi_gates), machines using some take theirs with one; the belt runs back into its start.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub sushi: IndexMap<String, String>,
+    /// The items the planner picked for the sushi loop (config SushiConfig), sorted. The planner gives them nets like
+    /// any item; plan::sushi folds those a box (or a block) makes and uses all of into the loop and lists them in
+    /// [sushi].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sushi_items: Vec<String>,
     /// The most of its full speed each recipe's machines are planned to run (planner.max_utilization, lower up the
     /// chain).
     #[serde(default)]

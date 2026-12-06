@@ -16,12 +16,12 @@ pub struct LoopGates {
 }
 
 /// Union-find over entity indices (path halving; a union links the first root to the second).
-struct UnionFind {
+pub(crate) struct UnionFind {
     parent: Vec<usize>,
 }
 
 impl UnionFind {
-    fn find(&mut self, x: usize) -> usize {
+    pub(crate) fn find(&mut self, x: usize) -> usize {
         let mut a = x;
         while self.parent[a] != a {
             self.parent[a] = self.parent[self.parent[a]];
@@ -46,6 +46,56 @@ struct Chain {
     puts: HashMap<i32, HashSet<usize>>,
     takes: HashMap<i32, HashSet<usize>>,
     other: bool,
+}
+
+/// Belt chains: a union-find over belt-family entities joined to what they feed (undergrounds paired as the validator
+/// pairs them), and the tiles each paired underground entrance spans below ground.
+pub(crate) fn belt_chains(ents: &[PlacedEntity], at: &HashMap<Tile, usize>) -> (UnionFind, HashMap<usize, i32>) {
+    let g = game();
+    let mut uf = UnionFind { parent: (0..ents.len()).collect() };
+    let mut gaps: HashMap<usize, i32> = HashMap::new();
+    for (i, e) in ents.iter().enumerate() {
+        if !e.kind.belt_family() {
+            continue;
+        }
+        match e.kind {
+            Kind::UgIn => {
+                let Some(gap) = g.tier_of_entity(&e.name).map(|t| t.max_underground_gap) else { continue };
+                for j in 1..=gap + 1 {
+                    let Some(&k) = at.get(&e.tile().step(e.dir, j)) else { continue };
+                    let o = &ents[k];
+                    if o.name != e.name || o.dir.axis() != e.dir.axis() {
+                        continue;
+                    }
+                    if o.kind == Kind::UgOut && o.dir == e.dir {
+                        uf.union(i, k);
+                        gaps.insert(i, j - 1);
+                    }
+                    break;
+                }
+            }
+            // (What takes items from what as the validator sees it: a belt running into a splitter's side or an
+            // underground exit's back feeds neither. Joining those too would make one chain of a loop and a supply
+            // belt ending beside its splitter: the loop would go unseen and its machine ungated.)
+            Kind::Splitter => {
+                for t in e.rect().iter_tiles() {
+                    if let Some(&k) = at.get(&(t + e.dir)) {
+                        if k != i && belt_accepts(&ents[k], e.dir) {
+                            uf.union(i, k);
+                        }
+                    }
+                }
+            }
+            _ => {
+                if let Some(&k) = e.output_tile().and_then(|t| at.get(&t)) {
+                    if belt_accepts(&ents[k], e.dir) {
+                        uf.union(i, k);
+                    }
+                }
+            }
+        }
+    }
+    (uf, gaps)
 }
 
 /// A machine's own return loop first. A machine that gives back some of what it takes (Py's catalysts) has its own
@@ -81,47 +131,7 @@ pub fn add_loop_gates(
     }
 
     // Belt chains (union-find over belt-family successors, undergrounds paired as the validator pairs them).
-    let mut uf = UnionFind { parent: (0..ents.len()).collect() };
-    for (i, e) in ents.iter().enumerate() {
-        if !e.kind.belt_family() {
-            continue;
-        }
-        match e.kind {
-            Kind::UgIn => {
-                let Some(gap) = g.tier_of_entity(&e.name).map(|t| t.max_underground_gap) else { continue };
-                for j in 1..=gap + 1 {
-                    let Some(&k) = at.get(&e.tile().step(e.dir, j)) else { continue };
-                    let o = &ents[k];
-                    if o.name != e.name || o.dir.axis() != e.dir.axis() {
-                        continue;
-                    }
-                    if o.kind == Kind::UgOut && o.dir == e.dir {
-                        uf.union(i, k);
-                    }
-                    break;
-                }
-            }
-            // (What takes items from what as the validator sees it: a belt running into a splitter's side or an
-            // underground exit's back feeds neither. Joining those too would make one chain of a loop and a supply
-            // belt ending beside its splitter: the loop would go unseen and its machine ungated.)
-            Kind::Splitter => {
-                for t in e.rect().iter_tiles() {
-                    if let Some(&k) = at.get(&(t + e.dir)) {
-                        if k != i && belt_accepts(&ents[k], e.dir) {
-                            uf.union(i, k);
-                        }
-                    }
-                }
-            }
-            _ => {
-                if let Some(&k) = e.output_tile().and_then(|t| at.get(&t)) {
-                    if belt_accepts(&ents[k], e.dir) {
-                        uf.union(i, k);
-                    }
-                }
-            }
-        }
-    }
+    let (mut uf, _) = belt_chains(&ents, &at);
 
     // Per belt chain: which machines put onto it and take from it (by the inserters' nets), and anything else touching
     // it. By the chain's root entity, the order they are gone through below.

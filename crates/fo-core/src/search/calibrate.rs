@@ -41,7 +41,7 @@ pub fn calibrate(
     for (name, cfg0) in jobs {
         let mut cfg = cfg0.clone();
         cfg.search.time_budget_s = budget_s;
-        let plan = build_plan(data, &cfg, base)?;
+        let plan = crate::plan::sushi::one_box(build_plan(data, &cfg, base)?);
         let log: Mutex<Option<std::fs::File>> = Mutex::new(match out {
             Some(o) => {
                 let d = o.join(name);

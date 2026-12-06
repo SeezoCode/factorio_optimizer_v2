@@ -13,7 +13,7 @@ use crate::plan::ProductionPlan;
 use crate::power::{build_harness, place_heat_pipes, place_poles, place_roboports, pole_candidates, HeatResult};
 use crate::route::{
     add_loop_gates, add_overflow_after_user, add_overflow_last, add_provider_level, add_surplus_control,
-    with_provider_bars, SurplusControl,
+    add_sushi_gates, with_provider_bars, SurplusControl,
 };
 use crate::search::{heat_port_tiles, score, validation_spec, TrialResult};
 use crate::validate::{validate, ErrorType, HeatSpec, OutputSpec, SourceSpec, ValidationError};
@@ -117,11 +117,14 @@ fn finish(data: &RootData, config: &RunConfiguration, plan: &ProductionPlan, s: 
     let ctl0 = add_surplus_control(ents, plan, config, w, h, rects);
     // A catalyst's machine takes from its own return loop first (loop gates): the blocks' wires are not stitched over,
     // so the gates are found and wired again on the whole factory.
-    let mixed: HashSet<&String> = plan.mixed.values().collect();
-    let gates = add_loop_gates(&ctl0.entities, &ctl0.circuit_wires, |n: i32| {
+    let mixed: HashSet<&String> = plan.mixed.values().chain(plan.sushi.values()).collect();
+    let loops = add_loop_gates(&ctl0.entities, &ctl0.circuit_wires, |n: i32| {
         usize::try_from(n).ok().and_then(|i| plan.nets.get(i)).map(|x| x.item.clone()).filter(|i| !mixed.contains(i))
     });
+    // So are the makers onto a sushi loop (sushi gates).
+    let gates = add_sushi_gates(&loops.entities, &loops.circuit_wires, plan);
     let mut ctl_notes = ctl0.notes.clone();
+    ctl_notes.extend(loops.notes.iter().cloned());
     ctl_notes.extend(gates.notes.iter().cloned());
     let ctl = SurplusControl { entities: gates.entities, circuit_wires: gates.circuit_wires, notes: ctl_notes };
     notes.extend(ctl.notes.iter().cloned());

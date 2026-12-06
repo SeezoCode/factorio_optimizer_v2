@@ -10,7 +10,7 @@ use super::rebalance::{block_of, rebalance, rebalance_with, BalanceBound};
 use crate::config::{BlocksConfig, ConfigSource, ReservedArea, Tuning, RESERVED_CORNERS};
 use crate::data::game;
 use crate::geom::{Dir, Rect};
-use crate::plan::{MachineInstance, Net, Port, ProductionPlan, Role, Terminal};
+use crate::plan::{pack_sushi, with_block_loops, MachineInstance, Net, Port, ProductionPlan, Role, Terminal};
 use crate::util::fmt::fixed;
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -1420,5 +1420,19 @@ pub fn block_plan(full: &ProductionPlan, ids: &[usize], links: &[Link], b: usize
     plan.launched = IndexMap::new();
     plan.margin = 0.0;
     plan.rings = vec![];
+    // The block's own sushi loop: the factory's sushi items its machines make ([with_sushi_loops]).
+    let sushi: Vec<String> = full
+        .sushi
+        .keys()
+        .filter(|i| plan.machines.iter().any(|m| m.products.get(*i).is_some_and(|r| *r > 1e-12)))
+        .cloned()
+        .collect();
+    let plan = pack_sushi(&plan, &sushi);
     BlockPlan { index: b, plan, global_ids: ids.to_vec(), link_of_port, links_of_port }
+}
+
+/// [split] with its blocks' sushi loops (config SushiConfig): the planner's sushi items that one block makes and uses
+/// all of go on a loop of that block (plan::with_block_loops; each [block_plan] folds its own).
+pub fn with_sushi_loops(split: &Split) -> Split {
+    Split { plan: with_block_loops(&split.plan, &split.blocks), ..split.clone() }
 }

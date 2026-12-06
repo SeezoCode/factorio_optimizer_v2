@@ -14,7 +14,7 @@ fn main() -> anyhow::Result<()> {
     let (data, config) = prepare(&base, &config0);
     let tuning = Tuning::defaults().with_overrides(config0.tuning.as_ref())?;
     let t0 = Instant::now();
-    let plan = build_plan(&data, &config, &tuning)?;
+    let plan = fo_core::plan::sushi::for_job(build_plan(&data, &config, &tuning)?, &config);
     println!("{}: {} machines, {:.1}s", path, plan.machines.len(), t0.elapsed().as_secs_f64());
     for w in plan.warnings.iter().filter(|w| w.starts_with("planner")) {
         println!("  {w}");

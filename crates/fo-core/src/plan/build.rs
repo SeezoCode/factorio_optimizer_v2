@@ -4,14 +4,15 @@
 use crate::config::{ConfigSource, MixedOutput, RunConfiguration, Tuning};
 use crate::data::data_model::RootData;
 use crate::data::game;
-use crate::data::game_constants::OVERFLOW_VALVE;
+use crate::data::game_constants::{spoils, OVERFLOW_VALVE};
 use crate::plan::launches::is_launch;
 use crate::plan::lp::{burnt_per_craft, fuel_item, fuel_per_craft, products_per_craft, solve_rates};
 use crate::plan::model::{
     belt_drop_rate, best_inserter_rate, inserter_count, MachineInstance, Net, Port, ProductionPlan, Rates, Role,
-    Terminal,
+    Terminal, SUSHI_BELT,
 };
 use crate::plan::modules::{check_modules, module_speed, planned_beacons};
+use crate::util::ksum;
 use anyhow::Result;
 use indexmap::{IndexMap, IndexSet};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -364,9 +365,55 @@ pub fn build_plan_with(
     launched.retain(|_, v| *v > 1e-12);
     let outputs: Rates =
         lp.output.iter().filter(|(k, _)| !launched.contains_key(*k)).map(|(k, v)| (k.clone(), *v)).collect();
+    // The sushi loop (SushiConfig): items the machines make and use up, fewer than max_rate per second made in all. A
+    // machine puts at most one of them on it (its inserter's gate is on that item): the rarest first. They get nets
+    // like any item here; plan::sushi folds them into the loop, for the whole box or block by block.
+    let mut sushi: IndexMap<String, String> = IndexMap::new();
+    if let Some(s) = &config.sushi {
+        let made_of = |i: &str| ksum(machines.iter().map(|m| m.products.get(i).copied().unwrap_or(0.0)));
+        let used: BTreeSet<&str> = machines.iter().flat_map(|m| m.demand.keys().map(|k| k.as_str())).collect();
+        let makers = |i: &str| -> Vec<&MachineInstance> {
+            machines.iter().filter(|m| m.products.get(i).copied().unwrap_or(0.0) > 1e-12).collect()
+        };
+        // Every maker also takes it: a catalyst, which gets a priming input instead.
+        let catalyst = |i: &str| makers(i).iter().all(|m| m.demand.contains_key(i));
+        // A recycler takes whatever reaches it: its inserters are filtered to its own item.
+        let recycled = |i: &str| machines.iter().any(|m| m.machine == "recycler" && m.demand.contains_key(i));
+        let mut candidates: Vec<(f64, &str)> = used
+            .into_iter()
+            .map(|i| (made_of(i), i))
+            .filter(|&(made, item)| {
+                made > 1e-12
+                    && made < s.max_rate
+                    && output_of(item) <= 1e-9
+                    && !is_fluid(item)
+                    && !lp.targets.contains_key(item)
+                    && !lp.supply.contains_key(item)
+                    && !mixed.contains_key(item)
+                    && !lp.rings.contains(item)
+                    && !spoils(item)
+                    && !catalyst(item)
+                    && !recycled(item)
+            })
+            .collect();
+        candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
+        let mut gated: HashSet<i32> = HashSet::new();
+        for (_, item) in candidates {
+            let by = makers(item);
+            if by.iter().any(|m| gated.contains(&m.id)) {
+                continue;
+            }
+            gated.extend(by.iter().map(|m| m.id));
+            sushi.insert(item.to_string(), SUSHI_BELT.to_string());
+        }
+        sushi.sort_keys();
+    }
     let mut out_items: Vec<&String> = outputs.keys().collect();
     out_items.sort();
-    for item in out_items.into_iter().filter(|i| (port_mode || is_fluid(i)) && !mixed.contains_key(*i)) {
+    for item in out_items
+        .into_iter()
+        .filter(|i| (port_mode || is_fluid(i)) && !mixed.contains_key(*i) && !sushi.contains_key(*i))
+    {
         let mut p = Port::new(ports.len() as i32, item.clone(), specs_or_any(&config.outputs, item));
         p.fluid = is_fluid(item);
         p.output = true;
@@ -387,7 +434,8 @@ pub fn build_plan_with(
     let overflow: BTreeSet<String> = if config.byproduct_overflow == "off" {
         BTreeSet::new()
     } else {
-        let leaving: HashSet<&str> = outputs.keys().chain(mixed.keys()).map(|s| s.as_str()).collect();
+        let leaving: HashSet<&str> =
+            outputs.keys().chain(mixed.keys()).chain(sushi.keys()).map(|s| s.as_str()).collect();
         let supplied: HashSet<&str> = lp.supply.keys().map(|s| s.as_str()).collect();
         overflow_items(&machines, &supplied, &leaving, config.byproduct_overflow == "all")
             .into_iter()
@@ -418,7 +466,12 @@ pub fn build_plan_with(
         let made: BTreeSet<&String> = machines.iter().flat_map(|m| m.products.keys()).collect();
         let candidates: Vec<String> = made
             .into_iter()
-            .filter(|i| !lp.supply.contains_key(*i) && !outputs.contains_key(*i) && !mixed.contains_key(*i))
+            .filter(|i| {
+                !lp.supply.contains_key(*i)
+                    && !outputs.contains_key(*i)
+                    && !mixed.contains_key(*i)
+                    && !sushi.contains_key(*i)
+            })
             .cloned()
             .collect();
         for item in candidates {
@@ -605,6 +658,8 @@ pub fn build_plan_with(
         outputs,
         belt_stack: config.belt_stack_size,
         mixed,
+        sushi: IndexMap::new(),
+        sushi_items: sushi.into_keys().collect(),
         utilization,
         headroom: if pt.headroom_check { pt.max_utilization } else { 1.0 },
         launched,

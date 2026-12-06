@@ -16,6 +16,7 @@ use crate::data::game_name;
 use crate::geom::{Dir, Kind, Layout, PlacedEntity, Rect, Tile};
 use crate::place::{connections_of, ConnTile};
 use crate::plan::in_beacon_range;
+use crate::plan::model::SUSHI_BELT;
 use crate::power::heat::{edge_neighbours, needs_heat};
 use crate::util::fmt::fixed;
 use crate::util::{jmax, jmin, kotlin_list, ksum};
@@ -249,6 +250,7 @@ impl<'s, 'a> Validator<'s, 'a> {
         self.check_inserter_ends();
         self.propagate_items(&mut belts);
         self.check_inserter_items(&belts);
+        self.check_sushi(&belts);
         self.check_deadlocks(&belts);
         self.check_outputs(&belts);
         if self.spec.check_rates {
@@ -788,6 +790,113 @@ impl<'s, 'a> Validator<'s, 'a> {
                             );
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// The sushi belt (config SushiConfig): a machine taking an item off it must pick downstream of every drop of
+    /// every machine making that item onto it (the router passes every maker before any user). Everywhere else the
+    /// belt's name stands for all its items, so this is where an item taken off before it came aboard shows.
+    fn check_sushi(&self, b: &Belts) {
+        let ents = self.ents;
+        // Inserters putting onto the sushi belt (maker, belt) and taking off it (user, belt).
+        let mut drops: Vec<(usize, usize)> = Vec::new();
+        let mut picks: Vec<(usize, usize)> = Vec::new();
+        for (k, ins) in ents.iter().enumerate() {
+            if ins.kind != Kind::Inserter {
+                continue;
+            }
+            let (Some(p), Some(d)) = (self.pick_idx(k), self.drop_idx(k)) else { continue };
+            if ents[p].kind == Kind::Machine && ents[d].kind.belt_family() {
+                if self.info(p).is_some_and(|m| !m.sushi_makes.is_empty())
+                    && self.carried_by_inserter(k, Some(b)).as_deref() == Some(SUSHI_BELT)
+                {
+                    drops.push((p, d));
+                }
+            } else if ents[p].kind.belt_family()
+                && ents[d].kind == Kind::Machine
+                && self.info(d).is_some_and(|m| !m.sushi_takes.is_empty())
+                && b.items.get(&p).is_some_and(|on| on.contains(SUSHI_BELT))
+            {
+                picks.push((d, p));
+            }
+        }
+        if drops.is_empty() {
+            return;
+        }
+        // A loop: no belt of it ends. (One that ends gathers what no machine took at its end and backs up: then no
+        // maker can put on what a user is waiting for.)
+        let comp = self.components(b);
+        let loops: BTreeSet<usize> = drops.iter().map(|&(_, d)| comp[&d]).collect();
+        for (i, e) in ents.iter().enumerate() {
+            if e.kind.belt_family() && comp.get(&i).is_some_and(|c| loops.contains(c)) && b.next_of(i).is_empty() {
+                self.err(
+                    ErrorType::Deadlock,
+                    e.tile(),
+                    "the sushi belt ends here instead of running back into its start: what no machine took piles up \
+                     at the end, and once it backs up no maker can put on what a user is waiting for"
+                        .to_string(),
+                );
+            }
+        }
+        // Every maker gated: its inserter works only while the loop holds fewer than some of its item (a belt of the
+        // loop reading all of it on the inserter's network), or one item fills the loop and shuts out the rest.
+        for (k, ins) in ents.iter().enumerate() {
+            if ins.kind != Kind::Inserter {
+                continue;
+            }
+            let (Some(p), Some(d)) = (self.pick_idx(k), self.drop_idx(k)) else { continue };
+            if !drops.contains(&(p, d)) {
+                continue;
+            }
+            let item = self.info(p).and_then(|m| m.sushi_makes.first()).expect("a sushi maker's item");
+            let c = comp[&d];
+            let gated = ins.circuit.as_ref().is_some_and(|cond| {
+                !cond.fluid
+                    && cond.signal == *item
+                    && cond.comparator == "<"
+                    && self
+                        .circuit_network_of(k)
+                        .iter()
+                        .any(|j| ents[*j].read_belt && ents[*j].kind.belt_family() && comp.get(j) == Some(&c))
+            });
+            if !gated {
+                self.err(
+                    ErrorType::Deadlock,
+                    ins.tile(),
+                    format!(
+                        "{} puts {} on the sushi loop with no gate (work only while the loop holds fewer than a few): \
+                         with its users full it fills the loop, and no other maker can put anything on",
+                        opt(&ents[p].recipe),
+                        item
+                    ),
+                );
+            }
+        }
+        let users: IndexSet<usize> = picks.iter().map(|&(m, _)| m).collect();
+        for m in users {
+            let info = self.info(m).expect("a sushi user's spec");
+            for item in &info.sushi_takes {
+                let from: Vec<usize> = drops
+                    .iter()
+                    .filter(|(p, _)| self.info(*p).is_some_and(|pi| pi.sushi_makes.contains(item)))
+                    .map(|&(_, d)| d)
+                    .collect();
+                let aboard = !from.is_empty()
+                    && picks.iter().filter(|&&(u, _)| u == m).any(|&(_, belt)| {
+                        from.iter().all(|&d| self.downstream(b, d, Some(SUSHI_BELT)).contains(&belt))
+                    });
+                if !aboard {
+                    self.err(
+                        ErrorType::Starved,
+                        ents[m].tile(),
+                        format!(
+                            "{} takes {} off the sushi belt where not every machine making it has put it on",
+                            opt(&ents[m].recipe),
+                            item
+                        ),
+                    );
                 }
             }
         }

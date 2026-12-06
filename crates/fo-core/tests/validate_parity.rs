@@ -162,6 +162,7 @@ fn machine_spec(v: &Value) -> MachineSpec {
             .iter()
             .map(|p| (p[0].as_str().unwrap().to_string(), p[1].as_str().unwrap().to_string()))
             .collect(),
+        ..Default::default()
     }
 }
 
