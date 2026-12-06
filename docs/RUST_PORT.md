@@ -20,8 +20,8 @@ The user's fixes on the way:
 5. **The flow model (tools/flow-sim) as part of the routine.**
 6. **Belts that look like belts** in the UI (direction, tier, undergrounds, splitters), with an option to show the
    items planned on them.
-7. Browser UI only (no terminal live view).
-8. Before deleting the Kotlin version from the main line: a branch with the old version. Done: `kotlin-legacy`
+6. Browser UI only (no terminal live view).
+7. Before deleting the Kotlin version from the main line: a branch with the old version. Done: `kotlin-legacy`
    (pushed 2026-12-05 14:40 UTC, at commit 358c383).
 
 ## Agreed design
@@ -141,7 +141,7 @@ make.sh's line needs them in the checkout it runs in, or their folder as a third
 | server + UI | ui/Server.kt, resources/ui | crates/fo/src/server.rs (axum: runs, phases, files, events over SSE from a byte offset, commands, queue, jobs, validation, icons when the game's graphics are there) and ui/ (runs and phases with start/stop, live status with the block engine's controls, commands with their answers, the log, layouts with belts drawn as belts: tier rails, curves, undergrounds with hoods, splitters, and the planned items moving at belt speed on both lanes, through undergrounds). Tested headless: a factory run created, planned, split and searched from the page, steered (pause, resume, focus, skip, lanes, stop), stitch refused while blocks lacked layouts |
 | diagnostic tools | src/test/kotlin DiagTest, RecheckTest, BlockCheckTest, SurplusDiagTest, SweepTest, JobFuzzTest, TemplateDiagTest | crates/fo/src/tools.rs: `fo diag` (single trials of a job, a run's plan, a saved plan or one block of a factory run; why routing fails; each trial's layout in the run's diag/ for the UI instead of a PNG), `fo recheck` (saved block layouts validated again, also as the factory sees them, with cracking control), `fo sweep`, `fo fuzz` (random jobs; the same seed makes the same jobs, though not Kotlin's). `fo templates` (TemplateDiagTest: each block's templates or the notes on why it got none, ports a template leaves out; `--caps`: the recipes the split keeps apart and their caps). LpFileTest: plan-sim's lp-solve |
 | plan-sim | tools/plan-sim (sim.py, sim2.py, margin.py + margin.sh, structure.py, balance.py, waits.py), src/test/kotlin/LpFileTest.kt | crates/plan-sim: `plan-sim sim`, `sim2`, `margin` (margin.sh's whole loop), `lp-solve`, `structure`, `balance`, `waits`, with the scripts' arguments. Tested by behaviour, not against Python goldens (the user's call): hand-made plans built to starve or block a machine, which both simulators flag; every item accounted for (a ledger per item: start + in + made = used + out + end), no pool below empty or over full, under every option on them and on a repository plan; lp-solve on LPs with known answers (optimal, infeasible, unbounded, bounds, repeated terms); margin, structure, balance and waits on repository plans and a check run (tests/golden/plan_sim/py1_c1) and on hand-made cases with known answers; the binary's commands (tests/{sims,lp_solve,readings,cli}.rs, 2 s in release). Spot checks against the scripts (PYTHONHASHSEED=0): the same output on 33 runs (sim and sim2 with 26 option sets on 3 plans, structure on 3 plans, balance on 1 and waits on 3 check runs) but for the bugs fixed (below); margin against GLOP through Python's OR-Tools on 3 plans (4 runs): the same lines and caps but one vertex (Known differences) |
-| game check launcher, levels | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels) | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). Not ported: the analysis scripts beside verify.py |
+| game check launcher, levels, analysis scripts | tools/factorio-verify/verify.py, tools/factory-flow/tag.py, tools/py-campaign/launch.py (levels); the scripts run by hand: tools/factorio-verify/{shortfall,why,stall,pipes,starve,chains,nets,live,blocks,bench}.py, probes/ (lua.py, peek2.py, chainlive.py, item.py, sum.py, sa.py, samp.sh, stop.sh, clean.py), tools/factory-flow/pack.py | crates/fo-check: options (verify.py's 126, its defaults), levels L5..L0 as presets, mod selection and the game's folders, the params table, RCON, the server's run with checkpoints, --resume and a stop flag, the report, the verdict as text and data, tagging and --built merging; the `fo-check` binary (check, --level, --dump-params, judge, tag). Tested without the game: verdicts, tagging and merging on hand-made inputs, every level from a real run (tests/golden/check/runs/t3), the launcher against a fake game (its command lines, folders, the RCON exchange, checkpoint and resume, failures), mods from a hand-made user folder; regression against the Python tools: 278 params tables, 48 tag runs, 49 verdicts (most need solves/, local). Python bugs fixed (below). The scripts run by hand are `fo-check` subcommands (shortfall, why, stall, pipes, starve, chains, nets; running, live, probe, peek, sum, samples, stop, clean; blocks, bench, pack: fo-check's analysis/, live.rs, probes.rs, blocks.rs, bench.rs, pack.rs), compared with the scripts on the reports of solves/ and on checks run with --dump (t3, van_chem, logi_x3, py3_L5), on a running check, and in the game once each; tested on hand-made and committed reports (tests/{analysis,probes,live,blocks,bench}.rs); 14 Python bugs fixed (below). Not ported: overflow_last.py (the optimizer does it), probes/mod.py (its query is missing), go.sh |
 | flow model from layout, sim phase | tools/flow-sim | crates/flow-sim (the simulator, moved; `run::run_model` with a progress callback and a stop flag) and its `model` module: the simulator's input built from a layout, a blueprint or a run folder without the game (`model_from_layout`, `model_from_blueprint`, `model_from_run`; `flow-sim model`), game values from the data and a probe of the game's prototypes (resources/protos_*.json.gz, tools/flow-sim/probe). On 4 runs (base, base with beacons, two Pyanodon up to 2295 entities) the built model equals the game's export field by field and the simulator's report is the same (tests/model.rs, fixtures small, gzip); the 13 distinct layouts of a local solves/ folder (Pyanodon, 288 to 58 264 entities) build in under 2 s, pass the plausibility checks and run, and on the two level-0 runs the game checked the model's entities, sources, sinks and primes equal the game's export and the simulator passes them as the game did, within a few packs an hour of the game's count; a good factory passes, the same factory with its inserters into one recipe removed fails. The flow-control parts of the built levels are built as the check builds them (`model::control`, `voids.rs`): L1c's flow combinators, L1 and L1s's relief, pull and self-exit deciders, relief exits and reserve gates, real voids and helper poles; on t3 at L1c and L1, Py automation at L1c and L1 and Py science 1 at L1 (up to 2540 entities) the model equals the game's export with the game's unit numbers and the report is the same, and the reserve gates equal the game's export 1,481 ticks into a run. Not built: belt_hold (no level asks for it), params.flow's script rules and params.bots's robots (the simulator does not run them from params, and the designs have no robots), warned about. The sim phase (fo-run phases/sim.rs): the emitted test copy under a help level's params (fo_check::build_params, `--level`, `--check-flags`; L0 when none), built and run through the level's warm-up and measured window, live status (game hour, speed, packs by hour), stop; sim/report.json, sim/verdict.json, sim/model.json.gz. The check phase (phases/check.rs): fo_check::check with its lines as the phase's log, stop saves a checkpoint, started again it goes on from it unless fresh; check/verdict.json beside the game's report. The page shows both verdicts (a bar per port against its plan, packs by hour, recipes short). Test: crates/fo-run/tests/sim_check_run.rs on a run of jobs/t3.json (red and green science, 0.5/s each, planned, searched and emitted): the flow model passes it at L0 (both packs 100% of plan over 10 minutes' warm-up and an hour measured, 0.3 s) and at L1c (a flow combinator per machine, its program run without an error, both packs 100%, 1.4 s), a stop ends a 1000-hour run early with a report of the part that ran, an unknown level fails with the levels named, and the game passes it at L0 (100% and 101%, 14 s) |
 | community blueprints, game data export | tools/blueprints/analyze.py, testcopy.py, benchmark.py, fetch.py; tools/factorio-exporter/export.py | crates/fo-blueprints, `fo bp` (analyze, testcopy, benchmark, fetch); fo-check export.rs, `fo export-data` (the mod stays Lua). Tested by behaviour on hand-made blueprints with known answers, fake site and clock for fetch, fake game for the export (55 tests). Against the Python tools: the same analysis on 20 of 22 repository blueprints and a live community one (the 2 others are Python bugs); test copies scored against the optimizer's own ports. A real export (Factorio 2.1.24) matches recipes.json in every value it has. Python bugs fixed (below) |
 | campaign pages, scripts | tools/py-campaign/builds_page.py, progress.py; go.sh, solve.sh, solve_queue.sh, resume.sh, watch.sh, launch.py | crates/fo/src/results.rs: `fo results` (the progress table as markdown, `--write` between a file's markers; `--json`) and the page's Results tab (`/api/results`): each science by help level, the best game verdict and below it the flow model's, opened to its layouts with their own verdicts, a run link and the blueprint string to copy. Verdicts come from each run's sim and check phases, kept per level (fo-run verdicts: `<phase>/levels/<L>.json`, `<phase>/history.jsonl`), and from the old campaign folders (solves/: cmd.txt, level.txt, verify.out) with `--legacy`; the sciences, names and notes from docs/campaign.json. The scripts are the queue and phases now: solve.sh, solve_queue.sh and resume.sh are queued runs (`fo queue`, phases resumed from the run folder), go.sh a check phase on a copied layout, watch.sh the page's live view, launch.py's levels the check phase's `--level`. Tested: the old folders' table is progress.py's, cell for cell, but for ties (two checks equally good: progress.py kept the first, the results the latest) |
@@ -250,8 +250,120 @@ Python bugs fixed:
 5. `--meter-start` failed (max of an empty sequence) on a plan where no machine had users to start with.
 6. `--with-built` merged the built copy before refusing `--relief-exits`/`--real-voids`; it refuses first now.
 
-Not ported (verify.py does not import them; analysis scripts run by hand on a report or a run): shortfall.py,
-starve.py, stall.py, why.py, pipes.py, overflow_last.py, bench.py, blocks.py, chains.py, live.py, nets.py.
+### The scripts run by hand (2026-12-06): `fo-check` subcommands
+
+The analysis scripts beside verify.py, the probes and pack.py are subcommands of `fo-check` (`fo-check --help` lists
+them with their options). A finished check's `<out>` is verify.py's out folder, a Rust run folder or its check/, or the
+report file (gzipped files too); the plan is the one the factory was built from (split/plan_rebalanced.json,
+plan_rebalanced.json, else plan.json) and the game data the job's data file found as the check finds it
+(`inputs::data_text`, the built-in files), or `--recipes FILE`. A running check (`<check>`) is found by its out folder,
+that folder's name (or the run's whose check/ it is) or `port:password`: the launcher now records itself in its work
+folder (`<temp>/factorio-verify-<letters>/check.json`: launcher and game process ids, out folder, RCON port and
+password, owner-only) and stops at the next checkpoint when a `stop` file appears there.
+
+| Script | Subcommand | Module |
+|---|---|---|
+| shortfall.py, why.py, stall.py, pipes.py, starve.py, chains.py, nets.py | `shortfall`, `why`, `stall`, `pipes`, `starve`, `chains`, `nets` (the scripts' options) | analysis/ |
+| live.py | `live <check> <query.lua> [--mod M] [--set NAME=LUA]` | live.rs |
+| probes/lua.py | `probe <check> <probe.lua>` (live in the check's own mod) | live.rs |
+| probes/samp.sh (and samp_bash.sh) | `live`/`probe` with `--every S [--rounds N] --append FILE` | live.rs |
+| probes/stop.sh, probes/clean.py | `stop <check>... [--kill] [--wait 120]`, `clean [--min-age 600]` | live.rs |
+| probes/peek2.py, chainlive.py, item.py | `peek <check> [--chain RECIPE \| --item ITEM] [--state FILE] [--save FILE]` | probes.rs (peek.lua is peek2.py's query) |
+| probes/sum.py | `sum <check or out> [window] [--state FILE] [--save FILE] [--target ITEM]` | probes.rs |
+| probes/sa.py | `samples <samples.jsonl>... [--items a,b] [--packs a@,b@]` | probes.rs |
+| blocks.py | `blocks <run> [blocks.py's options]` (fo_check::check per block, both layouts) | blocks.rs |
+| bench.py | `bench <job>... [bench.py's options] [--fo PATH]` (`fo run ... --until emit`, then fo_check::check) | bench.rs |
+| tools/factory-flow/pack.py | `pack [--build DIR]` | pack.rs |
+
+Not ported: overflow_last.py (an experiment on a built test copy, gating overflow exits on the robot network's stock:
+the optimizer does that itself now, OverflowLast.kt ported as fo_core::route::overflow_last, on with the job's
+`blocks.overflow_after_stacks`, and the check has `--overflow-last`); probes/mod.py (its query, probes/mod.lua, is not
+in the repository); probes/go.sh (a shell shortcut that copies a run folder and starts verify.py in the background:
+`fo-check <copy> &` does it); the probes' Lua queries stay Lua (`fo-check probe` runs any of them).
+
+Compared with the scripts (Python 3.13, PYTHONHASHSEED=0; reports of solves/ not in the repository, so these are
+local):
+
+- shortfall, why, stall, pipes: the 49 reports of solves/ (each with its built plan, Pyanodon's data), the biggest
+  py3_L5 (628 machines): 196 of 196 the same (shortfall finds something on 43, why on 43, stall on 9). why on more
+  recipes (py2_g12b 4, py2_g13b 3, logi_c1 1): the same. On the run folders as they are, shortfall differs only in
+  "planned" where plan.json is not the built plan (py2_g12b 4 lines, py2_g13b 8, logi_c1 12: bug 1 below).
+- starve, chains, nets, pipes (they need a report written with --dump; none in solves/ has one): checks run for this
+  (fo-check --dump): t3 and van_chem (committed: tests/golden/check/analysis, 130 cases, every tool on every item and
+  recipe: the same, starve's lines within a machine in another order, Python's set order), logi_x3 (Py logistic
+  science, 418 machines; 104 cases: starve with each option, pipes, and chains (with and without --all), nets and
+  starve --item on 25 items: 81 the same, 7 the same lines in another order, 16 differ, each by bugs 6 to 8 below:
+  the scripts with only those bugs fixed print what fo-check prints) and py3_L5 (Py science 3, 628 machines, the
+  biggest; 68 cases on 16 items: 49 the same, 5 the same lines in another order, 14 differ, again each by bugs 6 to 8
+  only).
+- live, probe, peek, sum, samples on a running check (logi_x3): `running` lists it; lua.py and `probe` (by name and
+  by folder) the same reply, but for a query with a comment at the end of a line (bug 10); live.py (given the server:
+  it finds only checks verify.py runs) and `live` (by name and by port:password, with --mod and --set) the same;
+  peek2.py and `peek` on one saved state (57 lines), chainlive.py and `peek --chain` (4 recipes), item.py and
+  `peek --item` (6 items), sa.py and `samples` (3 samples taken with `probe --every 20 --rounds 3 --append`), sum.py
+  and `sum --state` on one tl.lua reply: the same. sum on the 49 finished reports of solves/ with windows of 4, 1 and
+  12 hours: 138 of 147 the same, the 9 others the 3 reports without a timeline, where sum.py stops (bug 11).
+- pack: pack.py's zip and `fo-check pack`'s hold the same 5 entries (names, order, contents, deflate, modes, dates).
+- blocks --report-only: blocks.py on the test's hand-made blocks prints the same but for bug 14, and the same on the
+  two block reports of the game run below.
+- In the game (Factorio 2.1.24, headless): `bench` on a two-block red science job (a factory of blocks, solved by
+  `fo` to emit in 30 s, stitched 10x15, checked: 1.5 packs/s, PASS, 39 s in all); bench.py's metrics on the same
+  emit/ give the same counts (7 machines, 38 belts, 2 undergrounds, 15 inserters) and game rates, its box 12x14
+  against the layout's 10x15 (the centres' span: the overflow valves outside the box widen it, the half machine at
+  each end shortens it). `blocks` on that run (both blocks, 20 s; blocks_check.txt as blocks.py writes it), and with
+  `--timeout 8` (the block's check saves a checkpoint and stops; no game left running). `stop` on a running t3
+  check (a checkpoint, then the check ended in 2 s), the check resumed from it, `stop --kill` (launcher and game
+  ended, the work folder cleaned at once), `clean`.
+
+Tests (no game, no solves/): tests/analysis.rs (the 130 golden cases, both layouts, a test per bug), tests/probes.rs
+(21 cases of the probe scripts on hand-made replies, tests/golden/check/probes.json.gz from dump.py, which runs them
+with the reply given; the crashes), tests/live.rs (the check's record found by folder, name and port; a query against
+a stand-in RCON server; stop; clean), tests/blocks.rs, tests/bench.rs (a stand-in `fo`), pack.rs's own.
+
+Python bugs fixed in these (each with a test where one could be made):
+
+1. shortfall.py and chains.py took each machine's plan as plan.json's crafts over plan.json's machine count, not the
+   plan the factory was built from: in a factory of blocks the counts differ (chemical science: 487 planned, 539
+   built), so "planned" was off by their ratio.
+2. shortfall.py, stall.py and why.py counted a fluid at a temperature the recipe does not take as held; stall.py and
+   why.py read only a minimum or maximum temperature, not an exact one.
+3. stall.py, why.py, starve.py and chains.py looked a recipe up by its full name: a machine of `name@quality` (or
+   `name#tag`) vanished from their counts.
+4. why.py stopped with a TypeError on a recipe the data does not have, and printed nothing for one no machine runs:
+   both are said now.
+5. The scripts had fixed data defaults (data/pyanodon.json or recipes.json), so a base game report was read with
+   Pyanodon's recipes or the other way round: the job's data now.
+6. starve.py: its last list (producers standing full anywhere) left out those listed as taking the item instead of
+   those listed as making it (a reused variable), so a full producer upstream came twice and a full machine that
+   also takes the item never.
+7. starve.py listed a producer handing the item over by two inserters twice and counted a feed belt two inserters
+   take from twice.
+8. chains.py counted every product in full whatever its chance and stopped with KeyError on a product given as a
+   range (Pyanodon's ash 2-5); nets.py read a "probability" key Factorio 2.1's data does not have (3431 of
+   Pyanodon's products have a chance below one). Both count the expected amount now.
+9. peek2.py stopped with KeyError on a recipe its data file does not have, and gave up on a server's empty first
+   reply (it is asked again now).
+10. lua.py joined the query's lines with spaces after dropping whole comment lines: a comment at the end of a line
+    silenced the rest of the query (an empty reply). The query is sent as written.
+11. sum.py stopped on a report without a timeline (KeyError; a check under an hour), on a window of none and on two
+    timeline entries at the same hour (ZeroDivisionError), and on a target whose recipe has another name than the
+    item or is not in the plan (ZeroDivisionError): the window's lines are left out, the share is "n/a".
+12. live.py --set: a NAME starting or ending with a character other than a letter, digit or underscore was replaced
+    only next to a letter (the regex's `\b`); it is replaced wherever it stands.
+13. clean.py ran on macOS only (it asserted the temporary folder's form) and took a folder as in use only when a
+    command line named it in lowercase letters: the folder of a check fo-check runs (capitals in its name) would have
+    been removed under it. A folder is in use while its record names a live launcher or game, or a command line names
+    it, and one without a record younger than --min-age is left alone (a launcher copies the mods in before it
+    records itself).
+14. blocks.py never found a machine idle whose plan names its recipe with a tag (a fluid's temperature,
+    `agar#150`): the report names it without.
+
+Differences on purpose: starve's lines within a machine come in the order of the tiles (Python: its sets' order).
+stop asks the check to stop (it saves a checkpoint first) and ends it only after --wait or with --kill (stop.sh killed
+it). blocks stops a block's check over --timeout cleanly (blocks.py killed verify.py and left its game running). bench
+replaces a run folder of the same name (`fo run` does not start in a folder that holds a run), takes the box from
+emit/layout.json (bench.py spanned the entities' centres: half a machine short at each end, and widened by what
+stands outside the box) and says why a check that could not run failed ("FAIL: ...").
 
 ## Python tool bugs fixed in the port (plan-sim)
 
@@ -625,3 +737,13 @@ checked for what it should do instead).
   window's own whole hours. The sim phase also posts a last status where the run ends (a run shorter than a second
   left the Live panel at "starting"). `fo-check --dump-params --dump-blueprint FILE` writes the blueprint the check
   would send.
+- 2026-12-06 03:15 UTC: the scripts run by hand beside the game check are `fo-check` subcommands (fo-check
+  analysis/, live.rs, probes.rs, blocks.rs, bench.rs, pack.rs; the table in the fo-check section): shortfall, why,
+  stall, pipes, starve, chains, nets; running, live, probe, peek (peek2.py, chainlive.py, item.py), sum, samples,
+  stop, clean; blocks, bench (through `fo run ... --until emit` and fo_check::check), pack. The launcher records each
+  check in its work folder (check.json) and stops on a `stop` file there, so a running check is found by its folder
+  or name, not by a verify.py process. Compared with the scripts on the 49 reports of solves/, on checks run with
+  --dump for it (t3, van_chem, logi_x3, py3_L5), on a running check, and in the game (bench, blocks, stop, clean): the
+  same output but for 14 Python bugs, fixed (listed in the section). Not ported: overflow_last.py (the optimizer
+  gates overflow exits itself), probes/mod.py (its query is missing), go.sh. Tests on hand-made and committed
+  reports (tests/{analysis,probes,live,blocks,bench}.rs; goldens analysis.json.gz and probes.json.gz from dump.py).
