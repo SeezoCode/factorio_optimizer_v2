@@ -2,116 +2,75 @@
 //! one built from the optimizer's layout: `flow-sim model`).
 //!
 //!     flow-sim <model.json[.gz]> [--hours H] [--dt TICKS] [--programs DIR] [--report FILE] [--quiet]
+//!              [--data FILE | --no-upgrade] [run options]
 //!     flow-sim model (--blueprint FILE | --run DIR) --params FILE [--data FILE] [--tick N] [--first-unit N] [-o OUT]
 //!     flow-sim model compare A.json B.json
+//!     flow-sim compare|replay|verdicts|series|mseries|supply|sweep|upgrade ...   (`flow-sim <tool> --help`)
 //!
-//! The game's model is written by tools/factorio-verify (verify.py --export-model / --export-only, or live with
-//! tools/flow-sim/export_live.py). A run goes from the export's tick to the end of the check's measured window (or for
-//! H game hours) and reports pack crafts by game hour, the measured rate at the ports against the plan, and each
-//! recipe's crafts against its plan with the statuses its machines spent their time in.
+//! The game's model is written by tools/factorio-verify (verify.py --export-model / --export-only; a run's check
+//! with `fo-check run --export-model`, or live with `fo-check export-live`). A run goes from the export's tick to the
+//! end of the check's measured window (or for H game hours) and reports pack crafts by game hour, the measured rate at
+//! the ports against the plan, and each recipe's crafts against its plan with the statuses its machines spent their
+//! time in. An old export is upgraded as it is read (flow_sim::upgrade: the products' chances, fuel categories, the
+//! flow cells' util; said on stderr): --data FILE names the game data, --no-upgrade reads it as it is.
+//!
+//! The tools (flow_sim::tools, ports of tools/flow-sim's scripts): compare (the model against the game on one run),
+//! replay (a past run with the code of its day), verdicts (every replayed run), series and mseries (where the model
+//! parts from a sampled game), supply (planned supply per belt network), sweep (rule variants over models and seeds),
+//! upgrade (what an old export lacks).
 
 use flow_sim::diag;
-use flow_sim::run::{find_programs, Options, Sim};
+use flow_sim::run::{Options, Sim};
+use flow_sim::tools;
 use flow_sim::world::*;
 use std::time::Instant;
 
+const USAGE: &str = "usage: flow-sim <model.json> [--hours H] [--dt TICKS] [--programs DIR] [--report FILE] [--quiet] [--data FILE | --no-upgrade]
+       flow-sim model (--blueprint FILE | --run DIR) --params FILE [--data FILE] [--tick N] [--first-unit N] [-o OUT]
+       flow-sim model compare A.json B.json
+       flow-sim compare|replay|verdicts|series|mseries|supply|sweep|upgrade ...";
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).map(|a| a.as_str()) == Some("model") {
+    let sub = args.get(1).map(|a| a.as_str()).unwrap_or_default();
+    if sub == "model" {
         std::process::exit(model_main(&args[2..]));
     }
-    if args.len() < 2 {
-        eprintln!("usage: flow-sim <model.json> [--hours H] [--dt TICKS] [--programs DIR] [--report FILE] [--quiet]");
-        eprintln!("       flow-sim model (--blueprint FILE | --run DIR) --params FILE [--data FILE] [--tick N] [--first-unit N] [-o OUT]");
-        eprintln!("       flow-sim model compare A.json B.json");
+    if let Some(code) = tool_main(sub, &args[2..]) {
+        std::process::exit(code);
+    }
+    if args.len() < 2 || matches!(sub, "-h" | "--help" | "help") {
+        eprintln!("{USAGE}");
         std::process::exit(2);
     }
     let path = args[1].clone();
-    let mut o = Options::default();
-    let mut programs = String::new();
-    let mut report: Option<String> = None;
-    let mut quiet = false;
-    let mut i = 2;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--hours" => {
-                o.hours = args.get(i + 1).and_then(|x| x.parse().ok());
-                i += 1;
-            }
-            "--dt" => {
-                o.dt = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(10);
-                i += 1;
-            }
-            "--programs" => {
-                programs = args.get(i + 1).cloned().unwrap_or_default();
-                i += 1;
-            }
-            "--report" => {
-                report = args.get(i + 1).cloned();
-                i += 1;
-            }
-            "--quiet" => quiet = true,
-            "--trace-seg" => {
-                o.trace_seg = args.get(i + 1).and_then(|x| x.parse().ok());
-                i += 1;
-            }
-            _ => {}
+    let rest = &args[2..];
+    let o = match Options::parse_args(rest) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("flow-sim: {e}");
+            std::process::exit(2);
         }
-        i += 1;
-    }
-    if programs.is_empty() {
-        // the repository's programs, next to this tool
-        let exe = std::env::current_exe().unwrap();
-        programs = find_programs(exe.parent().unwrap()).unwrap_or_default();
-    }
+    };
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let flag = |name: &str| args.iter().any(|a| a == name);
-    let eq = |prefix: &str| args.iter().find_map(|a| a.strip_prefix(prefix)).map(|s| s.to_string());
-    // (--seed N: the inserters' shuffle and random products start from N; runs of one model with other seeds show
-    // how much a result is luck)
-    o.seed = opt("--seed").and_then(|x| x.parse::<u64>().ok());
-    // (--set k=v[,k=v...]: settings of every flow cell, as the check's --circuit-set gives them: true/false or a number)
-    if args.iter().any(|a| a == "--set") {
-        for kv in opt("--set").unwrap_or_default().split(',').filter(|x| !x.is_empty()) {
-            let (k, v) = kv.split_once('=').expect("--set k=v");
-            let val = match v {
-                "true" => serde_json::Value::Bool(true),
-                "false" => serde_json::Value::Bool(false),
-                _ => serde_json::json!(v.parse::<f64>().expect("--set: true, false or a number")),
-            };
-            o.set.push((k.to_string(), val));
-        }
-    }
-    o.seed_through = flag("--seed-through");
-    o.seed_stop_s = eq("--seed-stop=").map(|s| s.parse::<f64>().expect("--seed-stop=seconds"));
-    o.kit_through = flag("--kit-through");
-    o.kit_after_s = eq("--kit-after=").map(|s| s.parse::<f64>().expect("--kit-after=seconds"));
-    if args.iter().any(|a| a == "--tank") {
-        for kv in opt("--tank").unwrap_or_default().split(',') {
-            let Some((name, cap)) = kv.split_once('=') else { continue };
-            o.tanks.push((name.to_string(), cap.parse().expect("--tank fluid=capacity")));
-        }
-    }
-    o.loop_belts_box = eq("--loop-belts-box=").map(|v| {
-        let f: Vec<f64> = v.split(',').map(|x| x.parse().expect("--loop-belts-box=x0,y0,x1,y1")).collect();
-        (f[0], f[1], f[2], f[3])
-    });
-    o.loop_belts = flag("--loop-belts");
-    o.native = flag("--native");
-    if args.iter().any(|a| a == "--trace-until") {
-        o.trace_until_h = Some(opt("--trace-until").and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0));
-    }
-    o.trace_signal = opt("--trace-signal");
-    if args.iter().any(|a| a == "--trace-machine") {
-        o.trace_machine = Some(opt("--trace-machine").and_then(|x| x.parse().ok()).unwrap_or(0));
-    }
-    o.diagnose = flag("--diagnose");
-    o.diagnose_every_h = opt("--diagnose-every").and_then(|x| x.parse::<f64>().ok());
-    o.series_every_s = opt("--series").and_then(|x| x.parse::<u64>().ok());
-    o.mseries_every = opt("--mseries").and_then(|x| x.parse::<u64>().ok());
+    let quiet = flag("--quiet");
+    let report = opt("--report");
+    let programs = tools::programs(opt("--programs").as_deref());
+    let data = if flag("--no-upgrade") {
+        flow_sim::upgrade::Data::Off
+    } else {
+        opt("--data").map_or(flow_sim::upgrade::Data::Auto, |f| flow_sim::upgrade::Data::File(f.into()))
+    };
 
     let t_load = Instant::now();
-    let model = flow_sim::json::read_file(std::path::Path::new(&path)).expect("read the model");
+    let model = match tools::read_model(std::path::Path::new(&path), &data) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("flow-sim: {e:#}");
+            std::process::exit(1);
+        }
+    };
     let mut sim = Sim::new(&model, &programs, &o);
     drop(model);
     for (always, note) in sim.notes.iter() {
@@ -186,25 +145,42 @@ fn main() {
     if let Some(r) = &report {
         std::fs::write(r, serde_json::to_string_pretty(&js).unwrap()).unwrap();
     }
-    println!("pack crafts by game hour: {:?}", rep.by_hour);
-    for (k, v) in rep.ports.iter() {
-        println!("port {}: {} items, {:.4}/s of {:.4}/s planned ({:.1}%)", k, v.items, v.rate, v.planned, v.pct);
+    for l in sim.summary(&rep) {
+        println!("{l}");
     }
-    let errs = rep.cells.errors;
-    println!(
-        "cells: {} runs, {} errors{}",
-        rep.cells.runs,
-        errs,
-        rep.cells.first_error.clone().map(|e| format!(" (first: {})", e)).unwrap_or_default()
-    );
-    let secs = rep.seconds;
-    println!(
-        "{} game seconds in {:.1} s ({:.0}x real time); {}",
-        (end - sim.w.tick0) / 60,
-        secs,
-        ((end - sim.w.tick0) as f64 / 60.0) / secs,
-        if rep.pass { "PASS" } else { "FAIL" }
-    );
+}
+
+/// A tool's subcommand ([sub], its arguments [args]): its exit code, or None when [sub] is not a tool.
+fn tool_main(sub: &str, args: &[String]) -> Option<i32> {
+    type Tool = fn(&[String], &mut dyn FnMut(&str)) -> anyhow::Result<()>;
+    let (usage, go): (&str, Tool) = match sub {
+        "compare" => (tools::compare::USAGE, |a, say| tools::compare::compare(&tools::compare::parse(a)?, say)),
+        "replay" => (tools::replay::USAGE, |a, say| tools::replay::replay(&tools::replay::parse(a)?, say)),
+        "verdicts" => (tools::verdicts::USAGE, |a, say| tools::verdicts::verdicts(&tools::verdicts::parse(a)?, say)),
+        "series" => (tools::series::USAGE, |a, say| tools::series::series(&tools::series::parse(a)?, say)),
+        "mseries" => (tools::series::MUSAGE, |a, say| tools::series::mseries(&tools::series::parse_m(a)?, say)),
+        "supply" => (tools::supply::USAGE, |a, say| tools::supply::run(&tools::supply::parse(a)?, say)),
+        "sweep" => (tools::sweep::USAGE, |a, say| tools::sweep::sweep(&tools::sweep::parse(a)?, say).map(|_| ())),
+        "upgrade" => (tools::upgrade::USAGE, |a, say| tools::upgrade::upgrade(&tools::upgrade::parse(a)?, say)),
+        _ => return None,
+    };
+    if args.iter().any(|a| a == "-h" || a == "--help") {
+        println!("usage: {usage}");
+        return Some(0);
+    }
+    let mut say = |l: &str| {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{l}");
+        let _ = out.flush();
+    };
+    match go(args, &mut say) {
+        Ok(()) => Some(0),
+        Err(e) => {
+            eprintln!("flow-sim {sub}: {e:#}");
+            Some(1)
+        }
+    }
 }
 
 /// The binary's views of the end state: --where, --flow, --belt, --dump.

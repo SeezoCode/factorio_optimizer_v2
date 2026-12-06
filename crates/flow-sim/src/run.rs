@@ -83,6 +83,90 @@ impl Default for Options {
     }
 }
 
+impl Options {
+    /// The run options of the binary's command line ([args]: what follows the model): --hours, --dt, --seed, --set,
+    /// --seed-through, --seed-stop=S, --kit-through, --kit-after=S, --tank, --loop-belts, --loop-belts-box=..,
+    /// --native, --diagnose, --diagnose-every, --series, --mseries and the traces. Anything else (--programs,
+    /// --report, --quiet, the end-state views) is left to the caller; an argument that is not an option is skipped.
+    /// (Was the binary's main; sweep's variants pass their flags through it.)
+    pub fn parse_args(args: &[String]) -> Result<Options, String> {
+        let mut o = Options::default();
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
+                "--hours" => {
+                    o.hours = args.get(i + 1).and_then(|x| x.parse().ok());
+                    i += 1;
+                }
+                "--dt" => {
+                    o.dt = args.get(i + 1).and_then(|x| x.parse().ok()).unwrap_or(10);
+                    i += 1;
+                }
+                "--trace-seg" => {
+                    o.trace_seg = args.get(i + 1).and_then(|x| x.parse().ok());
+                    i += 1;
+                }
+                // (options with a value the caller reads: their value is not an option)
+                "--programs" | "--report" => i += 1,
+                _ => {}
+            }
+            i += 1;
+        }
+        let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+        let flag = |name: &str| args.iter().any(|a| a == name);
+        let eq = |prefix: &str| args.iter().find_map(|a| a.strip_prefix(prefix)).map(|s| s.to_string());
+        let num = |v: String, what: &str| v.parse::<f64>().map_err(|_| what.to_string());
+        // (--seed N: the inserters' shuffle and random products start from N; runs of one model with other seeds show
+        // how much a result is luck)
+        o.seed = opt("--seed").and_then(|x| x.parse::<u64>().ok());
+        // (--set k=v[,k=v...]: settings of every flow cell, as the check's --circuit-set gives them: true/false or a
+        // number)
+        if flag("--set") {
+            for kv in opt("--set").unwrap_or_default().split(',').filter(|x| !x.is_empty()) {
+                let (k, v) = kv.split_once('=').ok_or("--set k=v")?;
+                let val = match v {
+                    "true" => Value::Bool(true),
+                    "false" => Value::Bool(false),
+                    _ => serde_json::json!(v.parse::<f64>().map_err(|_| "--set: true, false or a number")?),
+                };
+                o.set.push((k.to_string(), val));
+            }
+        }
+        o.seed_through = flag("--seed-through");
+        o.seed_stop_s = eq("--seed-stop=").map(|s| num(s, "--seed-stop=seconds")).transpose()?;
+        o.kit_through = flag("--kit-through");
+        o.kit_after_s = eq("--kit-after=").map(|s| num(s, "--kit-after=seconds")).transpose()?;
+        if flag("--tank") {
+            for kv in opt("--tank").unwrap_or_default().split(',') {
+                let Some((name, cap)) = kv.split_once('=') else { continue };
+                o.tanks.push((name.to_string(), num(cap.to_string(), "--tank fluid=capacity")?));
+            }
+        }
+        if let Some(v) = eq("--loop-belts-box=") {
+            let f: Vec<f64> =
+                v.split(',').map(|x| num(x.to_string(), "--loop-belts-box=x0,y0,x1,y1")).collect::<Result<_, _>>()?;
+            if f.len() < 4 {
+                return Err("--loop-belts-box=x0,y0,x1,y1".into());
+            }
+            o.loop_belts_box = Some((f[0], f[1], f[2], f[3]));
+        }
+        o.loop_belts = flag("--loop-belts");
+        o.native = flag("--native");
+        if flag("--trace-until") {
+            o.trace_until_h = Some(opt("--trace-until").and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0));
+        }
+        o.trace_signal = opt("--trace-signal");
+        if flag("--trace-machine") {
+            o.trace_machine = Some(opt("--trace-machine").and_then(|x| x.parse().ok()).unwrap_or(0));
+        }
+        o.diagnose = flag("--diagnose");
+        o.diagnose_every_h = opt("--diagnose-every").and_then(|x| x.parse::<f64>().ok());
+        o.series_every_s = opt("--series").and_then(|x| x.parse::<u64>().ok());
+        o.mseries_every = opt("--mseries").and_then(|x| x.parse::<u64>().ok());
+        Ok(o)
+    }
+}
+
 /// Where a run is, for a progress callback.
 #[derive(Clone, Debug)]
 pub struct Progress {
@@ -140,6 +224,18 @@ pub struct KeptOn {
     pub hours: usize,
     pub crafts: u64,
     pub planned: f64,
+}
+
+impl KeptOn {
+    /// [crafts] against [planned] fails the run: under 80% of a plan of two crafts or more.
+    fn failed_with(crafts: u64, planned: f64) -> bool {
+        planned >= 2.0 && (crafts as f64) < 0.8 * planned
+    }
+
+    /// The target makers fell short over the last hours (the run fails).
+    pub fn failed(&self) -> bool {
+        KeptOn::failed_with(self.crafts, self.planned)
+    }
 }
 
 /// What a run gives. Written as JSON (`--report`) in sorted key order.
@@ -248,7 +344,9 @@ impl Sim {
             w.rng = sd.wrapping_mul(0x9E3779B97F4A7C15).max(1);
         }
         // (Ticks; a whole number written as a float counts too: 36000.0.)
-        let ticks = |k: &str| model.get(k).and_then(|x| x.as_u64().or_else(|| x.as_f64().filter(|f| *f >= 0.0).map(|f| f.round() as u64)));
+        let ticks = |k: &str| {
+            model.get(k).and_then(|x| x.as_u64().or_else(|| x.as_f64().filter(|f| *f >= 0.0).map(|f| f.round() as u64)))
+        };
         let t0 = ticks("t0").unwrap_or(w.tick0);
         let warm = ticks("warmup").unwrap_or(7200 * 60);
         let meas = ticks("measure").unwrap_or(36000 * 60);
@@ -569,6 +667,41 @@ impl Sim {
         self.wall
     }
 
+    /// What the binary prints at the end of a run, from its report [rep]: the target makers' shortfall over the last
+    /// hours when that failed the run, pack crafts by game hour, each target's port, the cells, the game time against
+    /// the wall time and the verdict. (The tools that run a model print these lines as the binary did.)
+    pub fn summary(&self, rep: &Report) -> Vec<String> {
+        let mut out = vec![];
+        if let Some(k) = rep.kept_on.as_ref().filter(|k| k.failed()) {
+            out.push(format!(
+                "target makers kept on to the end only in part: {} crafts in the last {} hours, planned {:.1}",
+                k.crafts, k.hours, k.planned
+            ));
+        }
+        out.push(format!("pack crafts by game hour: {:?}", rep.by_hour));
+        for (k, v) in rep.ports.iter() {
+            out.push(format!(
+                "port {}: {} items, {:.4}/s of {:.4}/s planned ({:.1}%)",
+                k, v.items, v.rate, v.planned, v.pct
+            ));
+        }
+        out.push(format!(
+            "cells: {} runs, {} errors{}",
+            rep.cells.runs,
+            rep.cells.errors,
+            rep.cells.first_error.clone().map(|e| format!(" (first: {})", e)).unwrap_or_default()
+        ));
+        let span = self.end - self.w.tick0;
+        out.push(format!(
+            "{} game seconds in {:.1} s ({:.0}x real time); {}",
+            span / 60,
+            rep.seconds,
+            (span as f64 / 60.0) / rep.seconds,
+            if rep.pass { "PASS" } else { "FAIL" }
+        ));
+        out
+    }
+
     /// After the last step: the cells' decision counts brought up to date (for --chain, --flow and the report).
     pub fn finish(&mut self) {
         self.cells.sync_why();
@@ -705,12 +838,9 @@ impl Sim {
             let want: f64 = w.machines.iter().filter(|m| m.target).map(|m| m.plan_crafts.unwrap_or(0.0)).sum::<f64>()
                 * span as f64
                 * 3600.0;
-            if want >= 2.0 && (got as f64) < 0.8 * want {
+            // (said in [Sim::summary], which the binary prints)
+            if KeptOn::failed_with(got, want) {
                 verdict = false;
-                println!(
-                    "target makers kept on to the end only in part: {} crafts in the last {} hours, planned {:.1}",
-                    got, span, want
-                );
             }
             kept = Some(KeptOn { hours: span, crafts: got, planned: want });
         }

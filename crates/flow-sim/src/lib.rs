@@ -11,6 +11,9 @@
 //! - [model]: the model document from a blueprint, the game data and the check's params.
 //! - [world], [sim], [step], [belts], [cells], [native]: the model's state and one step of it.
 //! - [diag]: diagnostics of a run (`--diagnose`, `--chain`).
+//! - [upgrade]: an old export's missing fields (products' chances, fuel categories, util), filled in as it is read.
+//! - [tools]: the binary's helper subcommands (compare, replay, verdicts, series, mseries, supply, sweep, upgrade),
+//!   ports of tools/flow-sim's scripts.
 
 // The step code works on parallel arrays by index (belts, lanes, machines, cells), and its tables are tuples.
 #![allow(clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments)]
@@ -25,4 +28,6 @@ pub mod native;
 pub mod run;
 pub mod sim;
 pub mod step;
+pub mod tools;
+pub mod upgrade;
 pub mod world;
