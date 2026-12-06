@@ -142,6 +142,11 @@ pub(crate) struct Game {
 }
 
 impl Game {
+    /// The file whose presence asks this check to stop (`fo-check stop` writes it in the work folder).
+    fn stop_file(&self) -> PathBuf {
+        self.user.parent().unwrap_or(&self.user).join(crate::live::STOP_FILE)
+    }
+
     pub(crate) fn exited(&mut self) -> bool {
         !matches!(self.child.try_wait(), Ok(None))
     }
@@ -312,8 +317,10 @@ pub fn run_game(
     out_dir: Option<&Path>,
     ctl: &Control,
 ) -> Result<GameEnd> {
-    let work = std::env::temp_dir().join(format!("factorio-verify-{}", letters(8)));
+    let work = std::env::temp_dir().join(format!("{}{}", crate::live::WORK_PREFIX, letters(8)));
     std::fs::create_dir_all(&work)?;
+    // (Who runs the check, recorded first: `fo-check clean` leaves the folder alone while this process runs.)
+    crate::live::register(&work, out_dir, None, &utc_now())?;
     let result = run_in(&work, o, bp, params, sel, env, out_dir, ctl);
     if o.keep {
         ctl.say(&format!("work folder kept: {}", work.display()));
@@ -351,6 +358,11 @@ fn run_in(
         }
     }
     let mut game = start_server(&dirs, &save, &log)?;
+    // Where its RCON listens, for queries into the running check (`fo-check live`).
+    let started = utc_now();
+    if let Err(e) = crate::live::register(work, out_dir, Some((game.child.id(), game.port, &game.password)), &started) {
+        ctl.say(&format!("  the check's RCON port was not recorded: {e}"));
+    }
     let r = drive(&mut game, o, bp, params, sel, resume, ck_dir.as_deref(), ctl);
     game.shut_down();
     r
@@ -369,7 +381,8 @@ fn drive(
 ) -> Result<GameEnd> {
     let log = game.log.clone();
     let deadline = Instant::now() + Duration::from_secs(o.timeout.max(0) as u64);
-    if !game.connect(deadline, &|| ctl.stopped())? {
+    let stop_file = game.stop_file();
+    if !game.connect(deadline, &|| ctl.stopped() || stop_file.exists())? {
         return Ok(GameEnd::Stopped);
     }
     let enabled = sel.enabled.join(", ");
@@ -478,7 +491,7 @@ fn wait_game(
         if st.get("phase").and_then(|p| p.as_str()) == Some("done") {
             break;
         }
-        if ctl.stopped() {
+        if ctl.stopped() || game.stop_file().exists() {
             if let Some(d) = ck_dir {
                 save_checkpoint(game, d, started, &st, ctl)?;
             }
@@ -526,7 +539,7 @@ fn wait_game(
         }
         // Two seconds, looking at the stop flag meanwhile.
         for _ in 0..20 {
-            if ctl.stopped() {
+            if ctl.stopped() || game.stop_file().exists() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));

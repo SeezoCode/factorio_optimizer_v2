@@ -2,14 +2,19 @@
 """Golden files for crates/fo-check, from the Python version of the in-game check (tools/factorio-verify/verify.py,
 tools/py-campaign/launch.py, tools/factory-flow/tag.py). No game is started.
 
-    python3 tests/golden/check/dump.py [params] [judge] [tag]    (all three without arguments)
+    python3 tests/golden/check/dump.py [params] [judge] [tag] [analysis] [probes]    (all five without arguments)
 
-params  verify.py's own main() with run_game replaced: the params table it would send to the game, the lines it prints
-        on the way, the mods it enables and the blueprint it would build (decoded, as a hash), for every run folder at
-        every level of launch.py and with a few sets of loose options -> params_<run>.json.gz
-judge   verify.py's main() with run_game handing back a saved report (solves/*/verify_report.json, and the reports in
-        runs/): the verdict as it prints it -> judge.json.gz
-tag     tag.py's main() on the run folders, with and without --built -> tag.json.gz
+params    verify.py's own main() with run_game replaced: the params table it would send to the game, the lines it
+          prints on the way, the mods it enables and the blueprint it would build (decoded, as a hash), for every run
+          folder at every level of launch.py and with a few sets of loose options -> params_<run>.json.gz
+judge     verify.py's main() with run_game handing back a saved report (solves/*/verify_report.json, and the reports
+          in runs/): the verdict as it prints it -> judge.json.gz
+tag       tag.py's main() on the run folders, with and without --built -> tag.json.gz
+analysis  the analysis scripts beside verify.py (shortfall.py, stall.py, why.py, pipes.py, starve.py, chains.py,
+          nets.py) on the reports in analysis/ (the game check of runs/t3 and runs/van_chem with --dump) ->
+          analysis.json.gz
+probes    the probe scripts that read a running check (probes/peek2.py, chainlive.py, item.py, sum.py, sa.py) on
+          hand-made replies given instead of asked from the game, with those replies -> probes.json.gz
 
 Run folders: the small vanilla ones in runs/ (committed) and Pyanodon factories in solves/ (local only: missing ones are
 skipped, and so are their cases in the Rust tests). Paths in the output are written as <RUN> (the run folder), <REPO>
@@ -23,6 +28,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -327,12 +333,256 @@ def dump_tag(tmp):
     print(f"tag: {len(out)} cases, {sum(1 for o in out if o['error'])} errors")
 
 
+# The reports of analysis/: the game check (fo-check <run> --dump --warmup 120 --measure 300, Factorio 2.1) of these
+# committed run folders, so the belt, inserter and pipe dumps are there. t3 passes; van_chem's packs come out at none
+# (its advanced circuits starve), which gives the tools something to find.
+ANALYSIS = [("t3", "rust"), ("van_chem", "kotlin")]
+
+
+def analysis_cases(report, recipes):
+    """Each tool on the report: why on every recipe it runs, and chains, nets, starve and shortfall on every item its
+    machines hold or their recipes use."""
+    items, used = set(), []
+    for m in report["machines"]:
+        items.update((m.get("input") or {}).keys())
+        items.update((m.get("output") or {}).keys())
+        r = recipes.get(m["recipe"].split("#")[0].split("@")[0], {})
+        items.update(i["name"] for i in r.get("ingredients", []) + r.get("products", []) if i.get("type", "item") == "item")
+        if m["recipe"] not in used:
+            used.append(m["recipe"])
+    cases = [["shortfall"], ["stall"], ["pipes"], ["starve"], ["starve", "--slow"], ["starve", "--slow", "--share", "0.5"]]
+    cases += [["why", r] for r in used]
+    for it in sorted(items):
+        cases += [["chains", it], ["chains", it, "--all"], ["nets", it], ["starve", "--item", it], ["shortfall", it]]
+    return cases
+
+
+def dump_analysis(tmp):
+    """The analysis scripts on each report of analysis/, in a folder laid out as verify.py's out folder (the report, the
+    built plan as plan.json, resume/job.json), with the base game's data: their output, exit code and last error line.
+    The case's arguments are fo-check's (shortfall takes the targets from the folder's job there)."""
+    recipes_file = os.path.join(REPO, "src", "main", "resources", "recipes.json")
+    recipes = json.load(open(recipes_file))["recipes"]
+    out = []
+    for name, layout in ANALYSIS:
+        run = os.path.join(HERE, "runs", name)
+        d = os.path.join(tmp, "analysis", name)
+        os.makedirs(os.path.join(d, "resume"))
+        with gzip.open(os.path.join(HERE, "analysis", name + "_report.json.gz"), "rt") as f:
+            report = json.load(f)
+        with open(os.path.join(d, "verify_report.json"), "w") as f:
+            json.dump(report, f)
+        shutil.copy(os.path.join(run, "plan", "plan.json") if layout == "rust" else os.path.join(run, "plan.json"),
+                    os.path.join(d, "plan.json"))
+        job = os.path.join(run, "job.json") if layout == "rust" else os.path.join(run, "resume", "job.json")
+        shutil.copy(job, os.path.join(d, "resume", "job.json"))
+        for case in analysis_cases(report, recipes):
+            tool, args = case[0], case[1:]
+            argv = [sys.executable, os.path.join(REPO, "tools", "factorio-verify", tool + ".py"), d] + args
+            if tool != "pipes":
+                argv += ["--recipes", recipes_file]
+            if tool == "shortfall" and not args:
+                argv += ["--job", os.path.join(d, "resume", "job.json")]
+            p = subprocess.run(argv, capture_output=True, text=True, cwd=REPO)
+            error = (p.stderr.strip().splitlines() or [""])[-1] if p.returncode else None
+            out.append({"run": name, "case": case, "out": p.stdout, "code": p.returncode, "error": error})
+    with gzip.open(os.path.join(HERE, "analysis.json.gz"), "wt") as f:
+        json.dump(out, f, indent=0)
+    print(f"analysis: {len(out)} cases, {sum(1 for o in out if o['code'])} errors")
+
+
+# The probes' readings on hand-made replies: the game data (as data/pyanodon.json, which peek2.py reads), the plan
+# (plan_rebalanced.json), the job, peek2.py's reply, a finished report's timeline, tl.lua's replies and loop samples.
+def _machine(recipe, crafts, products, demand):
+    return {"recipe": recipe, "crafts": crafts, "products": products, "demand": demand}
+
+
+def _entry(h, pf, seeded, voided, boot):
+    return {"h": h, "phase": "measure", "pf": pf, "seeded": seeded, "voided": voided, "boot": boot}
+
+
+def _item(name, amount):
+    return {"type": "item", "name": name, "amount": amount}
+
+
+def _fluid(name, amount):
+    return {"type": "fluid", "name": name, "amount": amount}
+
+
+PROBES = {
+    "data": {"recipes": {
+        "plate": {"name": "plate", "ingredients": [_item("ore", 1)], "products": [_item("plate", 1)]},
+        "gear": {"name": "gear", "ingredients": [_item("plate", 2)], "products": [_item("gear", 1)]},
+        "pack": {"name": "pack", "ingredients": [_item("gear", 1), _fluid("steam", 10)], "products": [_item("pack", 1)]},
+        "boil": {"name": "boil", "ingredients": [_fluid("water", 10)], "products": [_fluid("steam", 10)]},
+        "pump": {"name": "pump", "ingredients": [], "products": [_fluid("water", 100)]},
+        "tiny": {"name": "tiny", "ingredients": [_item("gear", 1)], "products": [_item("toy", 1)]},
+        "spare": {"name": "spare", "ingredients": [_item("plate", 1)], "products": [_item("gear", 1)]},
+    }},
+    "plan": {"machines": [
+        _machine("plate#1", 1.0, {"plate#1": 1.0}, {"ore": 1.0}),
+        _machine("plate#2", 1.0, {"plate": 1.0}, {"ore": 1.0}),
+        _machine("gear", 0.5, {"gear": 0.5}, {"plate": 1.0}),
+        _machine("pack@normal", 0.1, {"pack@normal": 0.1}, {"gear@normal": 0.1, "steam": 1.0}),
+        _machine("boil", 0.2, {"steam": 2.0}, {"water": 2.0}),
+        _machine("pump", 0.02, {"water": 2.0}, {}),
+        _machine("tiny", 0.0001, {"toy": 0.0001}, {"gear": 0.0001}),
+    ]},
+    "job": {"targets": [{"name": "pack", "amount": 0.1}]},
+    # peek2.py's reply an hour into measuring: gear lacks plate whose makers keep to plan (a root), the packs lack gear
+    # and steam, the boilers water; spare is not in the plan, tiny is due less than two crafts.
+    "peek": {"tick": 216000, "phase": "measure", "rec": {
+        "plate": {"pf": 7000, "n": 2, "st": {"working": 2}, "lack": {}, "out": {}},
+        "gear": {"pf": 600, "n": 1, "st": {"item_ingredient_shortage": 1}, "lack": {"plate": 1}, "out": {}},
+        "pack": {"pf": 30, "n": 1, "st": {"fluid_ingredient_shortage": 1}, "lack": {"gear": 0, "[steam]": 3},
+                 "out": {"pack": 2}},
+        "boil": {"pf": 300, "n": 1, "st": {"fluid_ingredient_shortage": 1, "working": 1}, "lack": {"[water]": 0},
+                 "out": {}},
+        "pump": {"pf": 70, "n": 1, "st": {"working": 1}, "lack": {}, "out": {}},
+        "tiny": {"pf": 0, "n": 1, "st": {"item_ingredient_shortage": 1}, "lack": {"gear": 0}, "out": {}},
+        "spare": {"pf": 5, "n": 1, "st": {"working": 1}, "lack": {}, "out": {"gear": 1}},
+    }, "stock": {"plate": 5, "gear": 0}, "fstock": {"steam": 120, "water": 0}, "seeded": {}, "voided": {}},
+    "report": {"timeline": [
+        _entry(1, {"pack": 100, "plate": 7000, "gear": 2000, "boil": 600, "pump": 70},
+               {"plate": 10}, {"gear": 5, "[steam]": 100.5}, {}),
+        _entry(2, {"pack": 250, "plate": 14200, "gear": 4900, "boil": 3200, "pump": 70},
+               {"plate": 10, "gear": 3}, {"gear": 9, "[steam]": 300}, {"barrel": 2}),
+        _entry(3, {"pack": 400, "plate": 21400, "gear": 7800, "boil": 5800, "pump": 70},
+               {"plate": 12, "gear": 3}, {"gear": 30, "[steam]": 900, "plate": 2}, {"barrel": 2}),
+        _entry(4, {"pack": 560, "plate": 28600, "gear": 10700, "boil": 8400, "pump": 70},
+               {"plate": 12, "gear": 3}, {"gear": 70, "[steam]": 1300, "plate": 2}, {"barrel": 4}),
+        _entry(5, {"pack": 700, "plate": 35800, "gear": 13600, "boil": 11000, "pump": 70},
+               {"plate": 12, "gear": 3}, {"gear": 99, "[steam]": 1300, "plate": 2.5}, {"barrel": 4, "cell": 1}),
+        _entry(6, {"pack": 850, "plate": 43000, "gear": 16500, "boil": 13600, "pump": 70},
+               {"plate": 12, "gear": 3}, {"gear": 130, "[steam]": 2000, "plate": 3}, {"barrel": 6, "cell": 1}),
+    ], "real_voids": {"built": [{"fluid": "steam", "voided": 25000}, {"fluid": "water", "voided": 1500},
+                                {"fluid": "steam", "voided": 500}]}},
+    # tl.lua's replies on a running check: the timeline as a list, then keyed by number (Lua's sparse table: read in
+    # the keys' order as numbers, 10 after 2).
+    "tl": [
+        {"h": 2.5, "phase": "measure", "rv": {"steam": 1234.5},
+         "tl": [_entry(1, {"pack": 100, "plate": 7000}, {"plate": 10}, {"gear": 5}, {}),
+                _entry(2, {"pack": 250, "plate": 14200}, {"plate": 10}, {"gear": 9, "[steam]": 40}, {"barrel": 1})],
+         "now": {"pf": {"pack": 330, "plate": 17800}, "seeded": {"plate": 11}, "voided": {"gear": 12, "[steam]": 70},
+                 "boot": {"barrel": 2}}},
+        {"h": 3.2, "phase": "warmup",
+         "tl": {"2": _entry(2, {"pack": 20}, {}, {}, {}), "1": _entry(1, {"pack": 5}, {}, {}, {}),
+                "10": _entry(3, {"pack": 60}, {}, {}, {})},
+         "now": {"pf": {"pack": 75}, "seeded": None, "voided": {}}},
+    ],
+    # Loop samples (ls_logi.lua): the first in each game hour counts for that hour, the last is now.
+    "samples": [
+        {"h": 0.1, "nets": {"seaweed": {"1": 10, "2": 5}, "fish": {"3": 7}},
+         "m": [["logistic-science-pack@normal@1,2", "working", 10, "seaweed<2=3 fish>2"],
+               ["py-science-pack-1@normal@5,5", "working", 5, ""], ["other@9,9", "working", 99, "seaweed<1=4"]]},
+        {"h": 0.6, "nets": {"seaweed": {"1": 1}},
+         "m": [["logistic-science-pack@normal@1,2", "working", 12, "seaweed<2=1"]]},
+        {"h": 1.2, "nets": {"seaweed": {"1": 30}, "fish-egg": {"4": 2}},
+         "m": [["logistic-science-pack@normal@1,2", "working", 40, "seaweed<2=0 fish>5 fish-egg<1=1"],
+               ["py-science-pack-2@normal@7,7", "working", 8, "sea-sponge>1"]]},
+        {"h": 2.05, "nets": {}, "m": [["logistic-science-pack@normal@1,2", "working", 70, "fish>1"]]},
+        {"h": 2.9, "nets": {"fertilizer": {"5": 12}},
+         "m": [["logistic-science-pack@normal@1,2", "item_ingredient_shortage", 90, ""]]},
+    ],
+}
+
+# The cases: peek2.py on the reply; chainlive.py and item.py from it; sum.py on the finished report and on tl.lua's
+# replies (windows of 4, 1 and 12 hours); sa.py on the samples.
+PROBE_CASES = (
+    [["peek"]]
+    + [["chain", r] for r in ["pack", "gear", "boil", "logistic-science-pack"]]
+    + [["item", i] for i in ["gear", "plate", "steam", "water", "pack", "toy", "nothing"]]
+    + [["sum", "report", w] for w in [4, 1, 5, 12]]
+    + [["sum", "tl", i, w] for i in [0, 1] for w in [4, 1]]
+    + [["samples"]]
+)
+
+# Runs a probe script with its reply given instead of asked from the game (cwd: a folder with tools/, data/ and
+# solves/): lua.py's and peek2.py's runs answer with the reply, peek2.py's RCON query too; the scripts' own folder (their
+# out/) is fake_probes/ in the cwd, not the repository's.
+PROBE_RUNNER = r'''
+import os, subprocess, sys
+script, reply_file = sys.argv[1], sys.argv[2]
+reply = open(reply_file).read() if reply_file != "-" else ""
+
+
+class Done:
+    stdout = reply
+
+
+class FakeRcon:
+    def __init__(self, *a): pass
+    def command(self, *a): return reply
+    def close(self): pass
+
+
+subprocess.run = lambda *a, **k: Done()
+src = open(script).read()
+if script.endswith("peek2.py"):
+    for old, new in [("assert target, 'no running check for ' + want", "target = (0, '')"),
+                     ("r = v.Rcon(target[0], target[1])", "r = FakeRcon()")]:
+        assert old in src, old
+        src = src.replace(old, new)
+sys.argv = [script] + sys.argv[3:]
+exec(compile(src, script, "exec"), {"__name__": "__main__", "FakeRcon": FakeRcon,
+                                    "__file__": os.path.abspath(os.path.join("fake_probes", os.path.basename(script)))})
+'''
+
+
+def dump_probes(tmp):
+    """The probe scripts on PROBES (no game): their output, exit code and last error line, with the fixtures, ->
+    probes.json.gz. The running check is "mini" (no report: sum.py asks tl.lua), the finished one "mini_done"."""
+    d = os.path.join(tmp, "probes")
+    os.makedirs(os.path.join(d, "data"))
+    os.makedirs(os.path.join(d, "fake_probes", "out", "samp2"))
+    os.symlink(os.path.join(REPO, "tools"), os.path.join(d, "tools"))
+    with open(os.path.join(d, "data", "pyanodon.json"), "w") as f:
+        json.dump(PROBES["data"], f)
+    for run in ["mini", "mini_done"]:
+        os.makedirs(os.path.join(d, "solves", run, "resume"))
+        with open(os.path.join(d, "solves", run, "plan_rebalanced.json"), "w") as f:
+            json.dump(PROBES["plan"], f)
+        with open(os.path.join(d, "solves", run, "resume", "job.json"), "w") as f:
+            json.dump(PROBES["job"], f)
+    with open(os.path.join(d, "solves", "mini_done", "verify_report.json"), "w") as f:
+        json.dump(PROBES["report"], f)
+    with open(os.path.join(d, "peek.json"), "w") as f:
+        json.dump(PROBES["peek"], f)
+    shutil.copy(os.path.join(d, "peek.json"), os.path.join(d, "fake_probes", "out", "mini_st.json"))
+    for i, r in enumerate(PROBES["tl"]):
+        with open(os.path.join(d, f"tl{i}.json"), "w") as f:
+            json.dump(r, f)
+    with open(os.path.join(d, "fake_probes", "out", "samp2", "mini.jsonl"), "w") as f:
+        f.write("".join(json.dumps(o) + "\n" for o in PROBES["samples"]))
+    probes = os.path.join("tools", "factorio-verify", "probes")
+    out = []
+    for case in PROBE_CASES:
+        kind = case[0]
+        if kind == "peek":
+            argv = [os.path.join(probes, "peek2.py"), "peek.json", "mini", "solves/mini/plan_rebalanced.json"]
+        elif kind in ("chain", "item"):
+            argv = [os.path.join(probes, "chainlive.py" if kind == "chain" else "item.py"), "-", "mini", case[1]]
+        elif kind == "sum" and case[1] == "report":
+            argv = [os.path.join(probes, "sum.py"), "-", "mini_done", str(case[2])]
+        elif kind == "sum":
+            argv = [os.path.join(probes, "sum.py"), f"tl{case[2]}.json", "mini", str(case[3])]
+        else:
+            argv = [os.path.join(probes, "sa.py"), "-", "mini"]
+        p = subprocess.run([sys.executable, "-c", PROBE_RUNNER] + argv, capture_output=True, text=True, cwd=d)
+        error = (p.stderr.strip().splitlines() or [""])[-1] if p.returncode else None
+        out.append({"case": case, "out": p.stdout, "code": p.returncode, "error": error})
+    with gzip.open(os.path.join(HERE, "probes.json.gz"), "wt") as f:
+        json.dump({"fixtures": PROBES, "cases": out}, f, indent=0)
+    print(f"probes: {len(out)} cases, {sum(1 for o in out if o['code'])} errors")
+
+
 def main():
-    what = sys.argv[1:] or ["params", "judge", "tag"]
+    what = sys.argv[1:] or ["params", "judge", "tag", "analysis", "probes"]
     tmp = tempfile.mkdtemp(prefix="fo-check-golden-")
     try:
         for w in what:
-            {"params": dump_params, "judge": dump_judge, "tag": dump_tag}[w](tmp)
+            {"params": dump_params, "judge": dump_judge, "tag": dump_tag, "analysis": dump_analysis,
+             "probes": dump_probes}[w](tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

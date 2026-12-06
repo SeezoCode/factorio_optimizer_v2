@@ -33,7 +33,7 @@ pub struct ModSelection {
 }
 
 /// One file out of a zip (stored or deflated; no zip64), by its name.
-fn zip_entries(bytes: &[u8]) -> Result<Vec<(String, usize)>> {
+pub(crate) fn zip_entries(bytes: &[u8]) -> Result<Vec<(String, usize)>> {
     let u16_at = |p: usize| -> Result<usize> {
         bytes.get(p..p + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).ok_or_else(|| anyhow!("truncated zip"))
     };
@@ -65,7 +65,7 @@ fn zip_entries(bytes: &[u8]) -> Result<Vec<(String, usize)>> {
     Ok(out)
 }
 
-fn zip_read(bytes: &[u8], local: usize) -> Result<Vec<u8>> {
+pub(crate) fn zip_read(bytes: &[u8], local: usize) -> Result<Vec<u8>> {
     let u16_at = |p: usize| bytes.get(p..p + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
     let u32_at = |p: usize| bytes.get(p..p + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
     let bad = || anyhow!("bad zip entry");

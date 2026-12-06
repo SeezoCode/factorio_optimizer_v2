@@ -16,8 +16,23 @@
 //! py        Python's number formats, sums and json.dumps, so the text and the table come out as verify.py's
 //! export    tools/factorio-exporter/export.py: the game data exported from a local Factorio with mods (the
 //!           exporter mod asked over RCON on the same kind of headless server)
+//! analysis  the scripts run by hand on a finished check's output (shortfall, starve, chains, stall, why, pipes,
+//!           nets)
+//! live      a running check: Lua queries over RCON (live.py, the probes), stop and clean up (probes/stop.sh,
+//!           clean.py)
+//! probes    the probes' readings: recipes behind plan now (peek2.py, chainlive.py, item.py), a run by the hour
+//!           (sum.py), loop samples (sa.py)
+//! blocks    blocks.py: each block of a factory run checked on its own, looking for machines that lock up
+//! bench     bench.py: jobs solved through the `fo` phases and checked in the game, a line each
+//! pack      tools/factory-flow/pack.py: the factory-flow mod zipped for a game's mods folder
 //! ```
 
+pub mod analysis;
+pub mod bench;
+pub mod blocks;
+pub mod live;
+pub mod pack;
+pub mod probes;
 pub mod export;
 pub mod inputs;
 pub mod judge;
