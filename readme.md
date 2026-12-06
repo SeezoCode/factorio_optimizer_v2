@@ -60,7 +60,7 @@ Compared with my most compact hand-built layouts, the generated ones take 110–
 closes only a little of that; the rest is the algorithm. Hand builds run one belt down a whole column of
 machines, put two inputs on one belt, and feed everything from a bus, while the router still treats each item
 as separate chains between scattered machines. [docs/COMMUNITY_BENCHMARK.md](docs/COMMUNITY_BENCHMARK.md) measures
-the same gap against 15 published community designs and lists what to copy; `tools/blueprints/analyze.py` prints
+the same gap against 15 published community designs and lists what to copy; `fo bp analyze` prints
 any blueprint's footprint, parts, rate and layout patterns.
 
 | Example | Machines | Box | Search ran | Best layout found after | J*b |
@@ -175,163 +175,146 @@ of time its rate needs, peak with every machine running flat out.
 
 ## How to run
 
-Java 25 (LTS) with Gradle 9.8.2 (the wrapper downloads it) and Kotlin 2.4; it runs on macOS, Linux and
-Windows. Point `JAVA_HOME` at a JDK 25, for example on macOS:
+The optimizer is a Rust workspace (`crates/`). It builds with a recent stable Rust ([rustup](https://rustup.rs)) on
+macOS, Linux and Windows. Two libraries are built from source on the way: HiGHS, the planner's linear and integer
+program solver, and LuaJIT, which runs the flow combinators' programs in the flow model. They need CMake, a C and C++
+compiler and libclang (Debian/Ubuntu: `sudo apt-get install -y cmake g++ libclang-dev`; macOS: the Xcode command line
+tools and `brew install cmake`).
 
 ```sh
-export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+cargo build --release          # -j 2 to keep it to two cores
 ```
 
-on Linux (Debian/Ubuntu package `openjdk-25-jdk`, or any JDK 25 build such as Temurin or Zulu), point it at
-the JDK that `java` runs from:
+This puts four programs in `target/release/`:
+
+| Program | What it does |
+|---------|--------------|
+| `fo` | the optimizer: runs of jobs phase by phase, the browser UI and its job queue, the diagnostic tools, community blueprints (`fo bp`), the game data export |
+| `fo-check` | the in-game check: a layout built and run in a headless Factorio, judged against its plan ([below](#checking-a-layout-in-the-real-game)), and the tools that read a check |
+| `flow-sim` | the flow model: a check's hours in minutes, without the game ([below](#the-flow-simulator-a-checks-hours-in-minutes)) |
+| `plan-sim` | plan-level simulators and readings of a check ([below](#starting-a-deep-factory-and-controlling-its-flow)) |
+
+Run them from the repository root: job files name their game data by paths such as `data/pyanodon.json`, and the
+check takes its game mods from `mods/`. (`cargo run --release --bin fo -- <args>` builds and runs in one go.)
+
+Or open the folder in a GitHub Codespace or in VS Code with the Dev Containers extension: `.devcontainer/` uses the
+Rust image, installs CMake and libclang and builds everything on creation.
+
+Run a job:
 
 ```sh
-export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+target/release/fo run tests/jobs/t3.json
 ```
 
-Rendering needs FreeType and fontconfig, which minimal Linux images leave out (Debian/Ubuntu:
-`sudo apt-get install -y libfreetype6 fontconfig fonts-dejavu-core`).
+A run is a folder, `runs/<job> <time>/` (`--runs <dir>`, `--name <name>`), and a sequence of phases. Each phase
+reads what the earlier ones wrote, can be started, stopped and run again on its own, and records the hashes of what
+it read, so a phase whose inputs changed since shows as stale:
 
-On Windows use `gradlew.bat` instead of `./gradlew`.
+| Phase | What it does |
+|-------|--------------|
+| `plan` | the production plan: recipes, machine counts, nets and ports |
+| `search` | a job that fits one box: place, route, power and validate, shrinking the box for as long as it has time |
+| `split`, `blocks`, `reshape` | a [factory of blocks](#big-jobs-a-factory-of-blocks): the plan split into blocks, every block searched in turns, blocks far from their floorplan's shape searched again |
+| `stitch`, `merge` | the blocks floorplanned and routed together (on command only), then neighbouring blocks merged where the factory gets smaller |
+| `emit` | the run's outputs, from the best result |
+| `sim` | the flow model on the emitted test copy, at a help level |
+| `check` | the in-game check of the emitted test copy |
 
-Or open the folder in a GitHub Codespace or in VS Code with the Dev Containers extension: `.devcontainer/` uses
-the Java 25 image (`JAVA_HOME` is already set), installs the font libraries and compiles everything on
-creation.
-
-Run a job (the job file is a classpath resource name or a path):
+`fo run` runs the phases in order up to `emit`, printing their progress lines. A factory of blocks stops after its
+block search: stitching runs on command only (`--until stitch` or `--until emit` to include it, or `fo phase <run>
+stitch` later). `sim` and `check` run when asked (`fo phase <run> check --level L1c`). The other commands:
 
 ```sh
-./optimize --config=src/test/resources/jobs/t3.json
+fo new <job.json>                         # a run folder for a job, without running anything
+fo phase <run> <phase> [--limit S] [--until-stopped] [--threads N] [--fresh] [--level L] [--check-flags "..."]
+fo status <run>                           # every phase and where it stands
+fo log <run> [--follow] [--all]           # the run's progress lines
+fo cmd <run> <phase|*> <text...>          # a command to the running phase, and its answer
+fo serve                                  # the browser UI and its job queue
+fo tuning [--job J]                       # every tuning knob with the value the job would use
+fo calibrate <job>... [--budget S]        # refits the placer's q(k) table and the search's area factor
+fo verify-kit <dir>                       # the in-game verification blueprints (docs/VERIFY.md)
+fo test-copy <dir> [--job J]              # a layout's test copy again, with this version's harness
+fo diag | recheck | sweep | fuzz | templates ...    # the diagnostic tools (`fo help <tool>`)
+fo bp analyze | testcopy | benchmark | fetch ...    # community blueprints (docs/COMMUNITY_BENCHMARK.md)
+fo export-data <out.json> [--mods a,b]    # the game data, exported from your Factorio
 ```
 
-`./optimize` (`optimize.bat` on Windows) builds whatever changed and runs the program in your terminal, which a
-factory of blocks needs for its [live view](#watching-and-steering-a-factory-run). `--ram=12g` sets the Java heap
-(default 6g; on Windows `set OPTIMIZE_RAM=12g` first), e.g. `./optimize --ram=12g --config=job.json`. `./gradlew run
---args="--config=..."` works too, but Gradle runs the program without a terminal, so you get plain output (the
-control file still works).
+`--limit S` gives a phase S seconds (default: the job's time budget, shared out); `--until-stopped` lets a search
+or block search go on until it is stopped; `--fresh` starts a phase afresh without what it saved (the block search
+otherwise goes on from every block's saved layouts, the check from its checkpoint). `fo phase <run> blocks` again
+gives the blocks more time; a changed job or plan makes the phases after it stale.
 
-Results go to `src/main/resources/solves/<time> - sa/` (or `--out=<dir>`):
+The run's outputs are in `emit/`:
 
 | File | Contents |
 |------|----------|
-| `best_output_string.txt` | Blueprint string of the best layout so far |
+| `best_output_string.txt` | Blueprint string of the best layout |
 | `best_blueprint.json` | The same blueprint as readable JSON |
-| `test_output_string.txt` | The same blueprint with test feeds on its ports, for trying it in the editor (see below) |
+| `test_output_string.txt` | The same blueprint with test feeds on its ports, for trying it in the editor or the in-game check |
 | `test_feeds.txt` | Ports the test copy could not feed (`every port fed` when there are none) |
-| `best.png`, `renders/` | Render of the best layout, and one per improvement |
-| `allSolves/` | Blueprint string of every improvement |
-| `scores.tsv`, `score_vs_time.svg` | Score log and graph |
-| `plan.json` | Stage 1 output: machines, terminals, nets and rates |
 | `ports.json` | Where each input and output enters or leaves the block (tile, edge, item, rate) |
-| `log.txt` | Search log |
+| `blocks.json`, `factory_notes.txt` | A factory of blocks: where each block is, and what the stitch said |
+| `layout.json` | The layout as the browser UI draws it |
+| `levels/` | Each help level's blueprints: the factory with the parts the check builds at that level (overflow exits, real voids, deciders, flow combinators), and its test copy (`levels.json` says what each holds) |
 
-Ctrl-C stops the search and rewrites the best result first. Other flags:
-
-- `--print-tuning`: every tuning knob with the value the job uses.
-- `--tuning=<file>`: a tuning file instead of the built-in defaults.
-- `--calibrate=<job>,<job>,... --budget=<s>`: refits `tuning.json` from short searches.
-- `--verify-kit=<dir>`: in-game check blueprints (see [docs/VERIFY.md](docs/VERIFY.md)).
-- `--render=<dir>`: redraws `best.png` of an output folder from its blueprint and `ports.json`.
-- `--render-blocks=<dir>`: a factory run's blocks that have no picture (layouts carried over by `--resume` that no
-  search improved on; runs now write those themselves): blueprint, picture and test copy from `resume/block_N.json`.
-- `--resume=<dir>`: continues a factory-of-blocks run in that output folder. The split and every block's best
-  layout were saved in `<dir>/resume/`; blocks without one are searched, and the others keep shrinking from where
-  they were for the time given, then the factory is stitched and validated again. Useful after stopping a run, to
-  give a run more time, or to re-stitch finished blocks with newer code. It uses the job saved there unless
-  `--config` is given. A bare `--resume` continues the run in `--out`, so the same command with `--resume`
-  added works:
-
-  ```bash
-  ./optimize --ram=12g --config=job.json --out=solves/big --resume
-  ```
-
-  It stops with a message, instead of starting afresh, when nothing is saved in the folder, or when the job's
-  plan has changed since (other targets, rates, modules or beacons give other machines, and the saved split no
-  longer fits).
-- `--until-stopped`: a factory of blocks searches its blocks until stopped (see below) instead of until the
-  time budget; the final factory is stitched after the stop.
-- `--plain`: line-by-line output instead of the live view.
+The plan is in `plan/plan.json`; a search's log in `search/log.txt` and every trial in `search/attempts.tsv`
+(a factory's blocks: `blocks/block_<n>/`); every phase's progress lines in the run's `events.jsonl` (`fo log`).
+No pictures are written: the browser UI draws every layout.
 
 ### The browser UI
 
 ```sh
-./optimize --ui            # then open the address it prints: http://localhost:8765, or the next free port (--port=<n> to start elsewhere)
+fo serve            # then open the address it prints: http://localhost:8765, or the next free port (--port <n>)
 ```
 
-![The browser UI: a finished 2/s six-science factory with its stages, in-game check and history](docs/ui/run_history.png)
+`--runs <dir>` (default `runs`) is where its runs live, `--cores N` how many cores its queue keeps busy (default all).
+The page is built into the program (`FO_UI_DIR=ui` reads `ui/` instead, so it can be edited while the server runs).
 
-*A finished factory of blocks (six science at 2/s each, 207 × 227): its stages and how long each took, what the
-in-game check measured, and the history with the factory's size at each preview.*
+- **Runs**: every run with its phases and where each stands (done, running, failed, stale), started from the page
+  with their options (a time limit, until stopped, threads, fresh, and for `sim` and `check` the help level and
+  extra flags) through the queue, and stopped. A running phase's live status streams in as it happens (a factory's
+  block table, the search's boxes, the check's game hours and packs by hour), with its controls; commands typed
+  there show whether they were received and applied, or refused and why. The log follows the run.
+- **Layouts** of every phase drawn to scale (drag to pan, wheel to zoom, hover for details): belts as belts with
+  their tier, curves, undergrounds and splitters, and optionally the planned items moving on both lanes at belt
+  speed; machines with their recipe, ports with item and rate, a factory's blocks outlined, validation errors marked.
+  With Factorio installed the game's own icons are used (`FACTORIO_DATA` points elsewhere).
+- **Verdicts**: the flow model's and the game's, each port's packs against its plan, packs by hour, the recipes
+  short; each help level's blueprints to copy.
+- **New run**: the repository's job files (`jobs/`, `docs/examples/`, `docs/community_benchmark/jobs/`), edited and
+  checked in place; create the run, or create and start it.
+- **Queue**: what runs and waits, with its core budget and time limits (a phase over its limit is stopped, then
+  killed).
+- **Results**: every layout's verdicts by help level, grouped by what the layouts make (`fo results` prints the same
+  table; `--legacy solves` adds the Py campaign's old check folders).
 
-- **Jobs**: every job file in the repository, edited in a form built from the job and tuning types themselves:
-  each setting with its type, default and documentation (from the source), item and recipe names suggested from
-  the game data. Unchecked settings stay out of the file (the default applies). The JSON is beside it and can be
-  edited too. Save, check, and start a run (out folder, RAM, resume).
-- **Runs**: run folders (`solves/`, `out/`, ...) with live status, the block table and the log of a running
-  factory; the best layout, the test copy and each block drawn to scale (drag to pan, wheel to zoom, hover for
-  details), with the game's own icons when Factorio is installed (`FACTORIO_DATA` points elsewhere), blocks
-  outlined in a factory, and machines outlined by what they did in game once verified. Inputs and outputs are
-  marked on the edge and labelled with item and rate. **Verify in game** runs the in-game check below, and **Why
-  short?** traces any machine that starved there (`starve.py`). Drag the divider to widen the side panel.
-- **Steering a factory run** (while it runs, started here or in a terminal): pause and resume, stitch a preview,
-  move the time limit (−5, +5, +30 minutes, no limit, or minutes left from now), lanes up and down, **Finish**
-  (the turns running, then the final factory), **Stop now** (keeping the best factory so far) and **Kill** (runs
-  started from the UI); each block row has **focus** (every thread on it) and **skip**. These are the terminal's
-  keys, sent through the run's control file.
-- **Stages** at the top of the side panel: plan, first layouts, refining blocks, final factory, done, and the
-  in-game check, each done stage with how long it took, the current one with a running counter (and the time
-  left while blocks are refined), and the run's total time.
-- **History** of a factory run (from its `factory.txt`): each phase and how long it took, the factory's size at
-  each preview and save as a chart, every preview with how long its stitch took, each block's first and current
-  size with how often and when it last got smaller (hover a row for every step), and every steering action.
-
-The UI only reads and writes files and starts `./optimize` and the verifier as separate processes, so runs started
-from a terminal show up too, and the solver does not depend on it.
+The page only starts phases as separate processes and reads the run folders, so runs started from a terminal show up
+too. The queue is kept in `<runs>/queue.json`: a restarted server shows what ran and watches the phases still
+running.
 
 ### Watching and steering a factory run
 
-(The live view needs the program in a terminal: start it with `./optimize`, not `./gradlew run`.)
+A factory of blocks first gives every block one layout, then keeps shrinking blocks in turns until the time budget is
+spent or it is stopped. Search time is shared fairly: the row with the least time for its weight goes next, weight 2
+for blocks that set the factory's width or height (shrinking any other cannot shrink the factory), 1 for the others,
+a fifth of that for parked rows. A block is parked after `park_after` turns without improving. Shape variants have
+rows of their own (`3 x0.6`). The page's Live panel shows the block table: threads on each block, its first and
+current size, turns, the time since it last got smaller, the time spent, its state.
 
-A factory of blocks first gives every block one layout and stitches a preview factory from them (within a few
-minutes even for hundreds of machines; it is saved like any result, so `best.png` shows it), then keeps shrinking
-blocks in turns until the time budget is spent or you stop it, stitching a new preview whenever the blocks have
-shrunk enough. In a terminal it shows a live view:
+Commands go to the running block search from the page, or from a terminal:
 
-```
-out   12:41 elapsed, 27:19 left   2 lane(s) on 4 thread(s)
-factory 163x176 (28688 tiles), stitched 1:02 ago   refining
-
- thr  block  mach  weight   size     first    turns  better ago   spent   state
- [2]      1    29    29.0   34x23    46x31        4        0:14    4:10   refining *
- [ ]      2    29    29.0   34x23    46x31        3        2:31    3:05   refining
- [ ]      3    17    27.4   28x28    38x38        6        6:02    5:40   parked
- ...
-q stop  Q stop now  s stitch  +/- limit 5 min  u no limit  p pause  arrows select  f focus  x skip  l/L lanes
+```sh
+fo cmd <run> blocks "limit +600"
 ```
 
-`thr` is the number of threads on a block right now, `first` its first layout, `better ago` the time since it last
-got smaller (or better at its size), `*` marks blocks that set the factory's width or height (shrinking any other
-cannot shrink the factory). Search time is shared fairly: the row with the least time for its weight goes next,
-weight 2 for `*` rows (a block's shape variants count as the block), 1 for the others, a fifth of that for parked
-rows. A block is parked after `park_after` turns without improving. Keys: `q` stops after the current turns and builds the final
-factory, which the view keeps showing (`q` twice, `Q`, or `q` while the final factory is built: stop at once,
-keeping the best factory so far), `s` stitches a preview now, `+`/`-` move
-the limit by five minutes, `u` removes it, `p` pauses, the arrows (or `j`/`k`) select a row, `f` gives it every
-thread and runs nothing else until you press `f` again (a turn it is in on fewer threads is cut short and started
-again on all of them), `x` skips it, `l`/`L` add or remove a lane. Shape variants have rows of their own
-(`3 x0.6`). When the time is up, focus, pause and skip end for blocks that still have no layout, so the run always
-finishes. Everything also goes to `factory.txt` and each block's
-`log.txt`.
+`stop` (after the current turns), `stop now`, `pause`, `resume`, `limit +600`, `limit -300`, `limit 3600` (seconds
+from the start), `limit none`, `focus 3` (every thread on block 3 until `focus off`), `skip 3`, `unskip 3`,
+`lanes 2` (`3:1` is block 3's first shape variant). Each is answered: applied, or refused with the reason. When the
+time is up, focus, pause and skip end for blocks that still have no layout, so the search always finishes. Then
+`fo phase <run> stitch` stitches the blocks (`fo phase <run> emit` writes the factory's blueprints from it).
 
-The same controls work without a terminal: write a command into `<out>/control` (`stop`, `stop now`, `stitch`,
-`pause`, `resume`, `limit +600`, `limit -300`, `limit 3600` (seconds from the start), `limit none`, `focus 3`,
-`focus off`, `skip 3`, `unskip 3`, `lanes 2`; `3:1` is block 3's first shape variant), e.g. `echo "limit +600" > out/control`. `<out>/status.json`
-holds what the live view shows, refreshed every second.
-
-Renders show each machine's name and recipe, and mark every input (green) and output (red) with a number on its
-tile, listed underneath with item, rate and tile. Input belts also say which lane the item goes on: "both lanes"
-for a belt of its own, "left lane" or "right lane" when it shares the belt with a second item, seen looking
-along the belt into the block (for a belt entering from the west, left is the north side).
+Each block's search writes its lines and trials to `blocks/block_<n>/` (`log.txt`, `attempts.tsv`).
 
 ## Job config
 
@@ -430,7 +413,7 @@ Unknown keys are an error. Everything except `targets` has a default.
   minutes' worth, at least 10) and an inserter. Roboports go over all those chests as one network (each chest within
   a roboport's logistic area, the roboports joined along free corridor spots); the robots go in by hand (the in-game
   check puts 20 in each roboport, `--robots N`). `ports.json` lists the chests under `bots`, and flow control (check
-  and mod, through `tag.py`) counts each item's provider and requester belts as one, so pull still reaches the
+  and mod, through the blueprint's tags) counts each item's provider and requester belts as one, so pull still reaches the
   makers behind a provider, and a requester holding less than its request counts as demand. Each provider chest may
   fill `blocks.bot_provider_slots` slots (default 2, its inventory bar; null: all): robots carry only what requesters
   ask for, and an unlimited provider took everything its makers sent. On a large factory raise `bot_links` until
@@ -646,8 +629,9 @@ Reserved areas are placed by the floorplan in their corners. `rows` is ignored n
 
 Every smaller valid factory is saved as it is found, so stopping the run early keeps the best so far.
 
-The output folder holds the factory (`best_output_string.txt`, its test copy `test_output_string.txt`, `best.png`, `ports.json`, `factory.txt` with the
-split, the links, the pipe trees and every stitching step) and each block in `block_<n>/`.
+A factory run keeps the split in `split/`, each block's search in `blocks/block_<n>/` and each stitch in `stitch/`; its
+outputs (`best_output_string.txt`, the test copy `test_output_string.txt`, `ports.json`, `blocks.json` with where each
+block is, and `factory_notes.txt` with what the stitch said) are written to `emit/`.
 
 #### Templates: ready-made columns
 
@@ -746,8 +730,8 @@ conflicts each) and kept a 25,428-tile preview, and resuming it (`--resume`, 200
 **23,103 tiles**. With columns for any machine (split, one-sided, double and piped columns, ingredients passing on,
 blocks kept within what one column carries): **22,356 tiles** (35 blocks again; the chemical plants making plastic
 get a piped column). Keeping every recipe a column holds apart, even with one or two machines, split the small T3 job
-into four blocks instead of two, hence `template_min_machines` 4. `TemplateDiagTest` (`TEMPLATE_DIAG=<factory output dir>`,
-`TEMPLATE_JOB=<job>`) says why a block got none; `TEMPLATE_DEBUG=1` traces the header search.
+into four blocks instead of two, hence `template_min_machines` 4. `fo templates <run>` says why a
+block got none; `TEMPLATE_DEBUG=1` traces the header search.
 
 ### Space Age
 
@@ -919,17 +903,19 @@ and space science are not modelled.
 
 ### Game data and mods
 
-`src/main/resources/recipes.json` is Factorio 2.1 with Space Age, written by the exporter mod in
-`tools/factorio-exporter`: recipes, items, fluids, quality, every crafting machine with its fluid boxes, and the
-belts, inserters, poles and pipes of the game. To export a game with mods, install them in Factorio (Mods ->
-Install; they may stay disabled there) and run
+`data/recipes.json` is Factorio 2.1 with Space Age, written by the exporter mod in `mods/factorio-optimizer-exporter`
+(it is built into the program, and a job without `data` uses it): recipes, items, fluids, quality, every crafting
+machine with its fluid boxes, and the belts, inserters, poles and pipes of the game. To export a game with mods,
+install them in Factorio (Mods -> Install; they may stay disabled there) and run
 
 ```
-python3 tools/factorio-exporter/export.py data/krastorio2.json --mods Krastorio2
+fo export-data data/krastorio2.json --mods Krastorio2
 ```
 
-It enables those mods and their dependencies in a mod folder of its own (your mod list stays as it is), starts a
-new game, waits for the file and closes the game. A job uses it with `"data": "data/krastorio2.json"`.
+It enables those mods and their dependencies in a mod folder of its own (your mod list stays as it is), runs the game
+headless with the exporter mod, asks for the data over RCON and stops the game (`FACTORIO` and `FACTORIO_USER_DIR`
+say where the game and its mods are, as for the [in-game check](#checking-a-layout-in-the-real-game)). A job uses it
+with `"data": "data/krastorio2.json"`.
 
 What a mod brings is then known as the job is read: its crafting machines (size, speed, categories, modules and
 fluid connections, from their fluid boxes), its belt tiers (`belt_tier` is the belt's name, e.g.
@@ -989,17 +975,17 @@ native flora, 24 machines, checked in game at its planned rate.
   "belt_tier": "express", "power": { "pole": "substation" } }
 ```
 
-Checked in game so far (`verify.py`, which starts the game with the job's mods): formamide with its methanol loop,
+Checked in game so far (the in-game check, which starts the game with the job's mods): formamide with its methanol loop,
 seaweed farms, gas-fired glassworks, and red science from raw resources. Py's chains are long: science pack 1 at
 0.2/s from raw resources plans to about 750 machines (farms and their breeding included), chemical science at
 0.05/s to about 480.
 
 ### Tuning knobs
 
-Every algorithm knob (placer, router, search) has a measured default in `src/main/resources/tuning.json`. A
+Every algorithm knob (placer, router, search) has a measured default in `data/tuning.json` (built into the program). A
 job overrides any of them in its `tuning` section, with the same layout and only the keys it changes; unknown
-keys are an error. `--print-tuning` prints every knob with the value the job would use, and each run saves the
-values it used as `tuning.json` in its output folder. The ones that matter most:
+keys are an error. `fo tuning --job <job>` prints every knob with the value the job would use, and each run saves the
+values it used as `tuning.json` in its run folder. The ones that matter most:
 
 | Knob | Default | What it does |
 |------|--------:|--------------|
@@ -1029,7 +1015,7 @@ values it used as `tuning.json` in its output folder. The ones that matter most:
 | `planner.di_consumers_per_producer`, `place.clusters`, `place.cells` | 0, false, true | Direct-insertion clusters of every kind: producers per consumer (2 is a good value), consumers around their producers as fixed groups (sandwich, stack, duo, and cells: a row between two clusters). Measured on science jobs they cost more area than the belts they save (red + green 1.5/s: 44 x 44 against 32 x 32); worth it for circuits, where `place.duos` alone does the same. |
 | `planner.beacon_side` | true | A machine planned with beacons in the lattice has one side against its beacon row, so `access_share` counts the other three. Beaconed assembler 3s making circuits from cable (9 inserters at hand size 2) get 5 each instead (10 machines for 45/s instead of 6); a single block of them then routed at 40 x 40 at once, against 50 x 50 after 3 minutes, and a block of 6 such machines with 5 cable machines did not route at all in a factory. |
 
-The full list with explanations is in `src/main/kotlin/config/Tuning.kt`; measurements in
+The full list with explanations is in `crates/fo-core/src/config/tuning.rs`; measurements in
 [docs/TUNING.md](docs/TUNING.md). The block options `link_belt_share` (a link between blocks above this share
 of a belt gets a second belt), `split_at_weight` (how much `split_at` items' traffic counts when grouping
 machines into blocks) and `block_time_share` (budget share for generating blocks; the rest is for stitching)
@@ -1048,22 +1034,26 @@ At the start the search prints the plan: machines per recipe, and per item its r
 
 "closest" is the routing run that came nearest: tile conflicts left, chains it could not route, and where the
 conflicts are, grouped by the items that meet there. After each box size comes the history of every box tried,
-smallest first, with its tries, successes, and best score or closest miss. The same lines go to `log.txt`, and
-every trial is a row of `attempts.tsv` (box, seed, stage, seconds, routing runs, conflicts, unrouted items,
-score, where). A box that fails every seed at the same spot, whatever the size, points at the job (a port too
-narrow, fluids pinned side by side) rather than the box.
+smallest first, with its tries, successes, and best score or closest miss. The same lines go to the run's
+`search/log.txt` (`fo log <run>` prints them), and every trial is a row of `search/attempts.tsv` (box, seed, stage,
+seconds, routing runs, conflicts, unrouted items, score, where). A box that fails every seed at the same spot,
+whatever the size, points at the job (a port too narrow, fluids pinned side by side) rather than the box.
 
 ## How it works
 
-| Stage | Package | What it does |
-|-------|---------|--------------|
+The stages are modules of `crates/fo-core`; `crates/fo-run` runs them as the phases of a run folder, and `crates/fo`
+is the command line and the browser UI's server.
+
+| Stage | Module | What it does |
+|-------|--------|--------------|
 | 1 | `plan` | LP over recipe rates (by-products, recipe choice) → machine instances, terminals, nets and ports |
 | 2 | `place` | Simulated annealing (VPR schedule) on HPWL × q(k), RUDY congestion, pin access, direct-insertion bonus, rotation and mirroring, fluid connection legality |
 | 3 | `route` | Negotiated-congestion routing: belt chains leg by leg with A* over (tile, heading, belt/underground), splitter branches, pipe trees with pipe-to-ground, and a rip-up-and-reroute endgame around the last conflicts |
 | 4 | `power` | Beacon lattice and set cover, pole set cover and MST wiring (lattice fallback), test-mode harness |
 | 5 | `search` | Box size search (gentle growth to a first success, then bisection), K seeds per size in parallel, warm starts, anytime outputs, calibration |
 | — | `validate` | Re-derives belts, lanes, splitters, underground pairing, items, order-aware rates, power, fluid networks and ports from the entity list alone; a machine putting one item onto separate belts divides it as the game does (by inserter speed, wherever there is room), not as planned; machines that give back what they take, wired so that their returns can get stuck for good, are a `DEADLOCK`. Lanes are checked per item and belt chain with a lane-true split (inserters drop on the far lane, sideloads on the near one); only an item whose draws that split cannot meet falls back to one that ignores lanes |
-| — | `emit`, `viz` | Blueprint 2.0 encode/decode, PNG renders |
+| — | `emit` | Blueprint 2.0 encode/decode, the in-game verification kit (no pictures: the browser UI draws every layout) |
+| — | `blocks` | A factory of blocks: the split, the block search in turns, floorplan, stitching, merging, ready-made columns |
 
 Two things go beyond the original plan and are described in [docs/TUNING.md](docs/TUNING.md): nets with many
 inserter visits are split into several belt chains, and chains may interleave producers and consumers when the
@@ -1072,27 +1062,37 @@ supply upstream already covers a consumer.
 ## Tests
 
 ```sh
-./gradlew test
+cargo test --workspace         # -j 2 to keep it to two cores; add --release for the slow ones
 ```
 
-The suite covers Stage 1 counts (T1–T4), blueprint round trips, one fixture per validator check, router
-fixtures and random belt and fluid instances, placer properties, full trials and the search loop.
+Each crate has its own tests (`crates/*/tests/`): game data, job and tuning reading, blueprint round trips, the
+planner, validator, router, placer, power, searches, splits, stitching and templates against the regression data in
+`tests/golden/` (written by the Kotlin version this one was ported from, and checked against it; with `FO_BLESS=1` the
+fo-core tests write them anew from this version's output, after a change meant to alter them), runs of whole jobs
+through their phases (`tests/jobs/` holds the small test jobs), the in-game check without the game (a stand-in
+server), the flow model against the game's own exports, and the plan-level simulators. The Pyanodon plans and layouts
+take hours and are left out unless asked for (`cargo test --release -p fo-core --test plan_parity -- --ignored`,
+`FO_PLAN_FILTER=<text>` for the cases whose file name contains it). Most golden tests take such a filter
+(`FO_TRIAL_FILTER`, `FO_VALIDATE_FILTER`, `FO_POWER_FILTER`, ...). Three of them (config_parity, blueprint_parity,
+split_parity) and the Pyanodon plans also read job files and layouts of the campaign's own solves/ folder, which is
+not in the repository: in a checkout without it they fail on the first missing file.
 
-Five diagnostics are skipped unless their environment variable is set: `DiagTest` (`DIAG=<job>,<size>,<seeds>`)
-runs single trials and prints why routing fails (`DIAG_ITEM=<item>` lists the plan's terminals of an item,
-`DIAG_AT=<x>,<y>,<radius>` the entities around a tile); `SweepTest` (`SWEEP=<spec file>`) runs many trials in
-parallel for parameter sweeps (see [docs/TUNING.md](docs/TUNING.md)); `JobFuzzTest` (`FUZZ=<minutes>`, with
-`FUZZ_THREADS`, `FUZZ_SEED`, `FUZZ_OUT`) makes random jobs (base game, Space Age, space platform), builds each at
-a roomy size and records every planner or trial exception, invalid layout or failed blueprint round trip in
-`results.tsv`, saving the job for `DiagTest`; `TemplateDiagTest` (see [Templates](#templates-ready-made-columns));
-`BlockCheckTest` (`BLOCKCHECK=<job>,<run folder>,<block>`, block counted from 1) validates every layout a factory
-run saved for one block, against the block's own plan and against the whole factory's, and prints the errors of
-each, for a block that keeps failing in the factory but not alone.
-Run them with `--rerun -i`. A factory run draws every stitch that did not route into `<out>/failed_stitches/`
-(`stitch_<time>_<w>x<h>.png`, the trouble marked, and a `.txt` beside it with the blocks' places, the tiles no pipe
-could reach and the router's last log lines), and every stitched factory that fails validation there too (it is
-skipped for the next smallest; `<what>_<w>x<h>_*.png`, `.json`, and `.txt` with each error's block).
-`STITCH_DEBUG_DIR=<dir>` and `FACTORY_INVALID_DIR=<dir>` send them elsewhere outside a factory run (tests).
+The diagnostics are commands of their own (`fo help <command>`):
+
+- `fo diag <job or run> --size 30 --seeds 3` runs single trials of a job, or of one block of a factory run
+  (`--block N`), at a box size and prints why routing fails (`--item <item>` lists the plan's terminals and nets of an
+  item, `--at <x>,<y>,<radius>` the entities around a tile); each trial's layout goes to the run's `diag/` folder for
+  the browser UI.
+- `fo sweep <spec file>` runs many trials in parallel for parameter sweeps (see [docs/TUNING.md](docs/TUNING.md)).
+- `fo fuzz --minutes M` makes random jobs (base game, Space Age, space platform), builds each at a roomy size and
+  records every planner or trial failure, invalid layout or failed blueprint round trip in `results.tsv`, saving the
+  job for `fo diag`.
+- `fo templates <run>` says why a factory run's blocks got no ready-made layout (see
+  [Templates](#templates-ready-made-columns)).
+- `fo recheck <run> [--block N] [--factory]` validates every layout a factory run saved for its blocks, against the
+  block's own plan and (`--factory`) as the whole factory sees it, and prints the errors of each, for a block that
+  keeps failing in the factory but not alone.
+
 `LANE_DEBUG=1` prints each belt chain that has no lane-true split, with what it carries and what its draws need.
 
 ## Status
@@ -1160,27 +1160,31 @@ and practically useless:
 
 ## Not verified in game yet
 
-Some 2.0 facts are marked `VERIFY` in `data/GameConstants.kt` (inserter rates, underground pairing details,
-fluid input side, wire format, Space Age fluid connections, inserter filters, beacon profile and module requests,
-which tile and lane a recycler drops on, whether poles freeze on Aquilo, blacklist filters). [docs/VERIFY.md](docs/VERIFY.md)
-has a blueprint for each.
+Some 2.0 facts are marked `VERIFY` in `crates/fo-core/src/data/game_constants.rs` (inserter rates, underground
+pairing details, fluid input side, wire format, Space Age fluid connections, inserter filters, beacon profile and
+module requests, which tile and lane a recycler drops on, whether poles freeze on Aquilo, blacklist filters).
+[docs/VERIFY.md](docs/VERIFY.md) has a blueprint for each.
 
 ### Checking a layout in the real game
 
-`tools/factorio-verify/verify.py` runs a layout in Factorio itself, with no window and no clicking:
+`fo-check` runs a layout in Factorio itself, with no window and no clicking (`FACTORIO` is the game's binary,
+`FACTORIO_USER_DIR` the folder its mods are installed in; by default the Steam install on macOS, `/opt/factorio` and
+`/opt/factorio-user` on Linux):
 
 ```
-python3 tools/factorio-verify/verify.py out                          # a run's out folder
-python3 tools/factorio-verify/verify.py out --warmup 600 --measure 300
-python3 tools/factorio-verify/verify.py out --job my_job.json         # a single-block run (no resume/job.json)
+fo-check runs/<run>                              # a run folder (its emit/ test copy); the check writes to check/
+fo-check runs/<run> --warmup 600 --measure 300
+fo-check runs/<run> --level L1c                  # with a help level's options (below) first
+fo phase runs/<run> check --level L1c            # the same as the run's check phase (the browser UI shows it)
 ```
 
 It takes the run's test copy (`test_output_string.txt`: the layout plus a loader from an infinity chest on every
 input and into one on every output) and starts Factorio as a headless server, with a mod folder and data folder of
 its own as the exporter does (your saves, settings and mod list stay as they are; it runs beside an open game). The
-verify mod in that folder builds the blueprint on a lab-tile surface (every ghost revived, modules put in), gives
-each electric network an energy interface, and runs the game as fast as it goes (`game.speed`, driven over RCON):
-a warm-up (default 300 game seconds), then a measured window (default 300). It reports:
+verify mod (`mods/factorio-optimizer-verify`) builds the blueprint on a lab-tile surface (every ghost revived,
+modules put in), gives each electric network an energy interface, and runs the game as fast as it goes
+(`game.speed`, driven over RCON): a warm-up (default 300 game seconds), then a measured window (default 300). It
+reports:
 
 - every machine: its usual status, crafts and crafts/min while measured, and crafting progress (grouped by recipe;
   all listed when there are 40 or fewer, or with `--machines`);
@@ -1190,30 +1194,30 @@ a warm-up (default 300 game seconds), then a measured window (default 300). It r
 
 Outputs are taken at their planned rate (`--uncapped` empties the output chests without limit), so a factory cannot
 look good by over-making one item while starving another. `--dump` adds every belt's lanes, every inserter and pipe
-to the report, and then `python3 tools/factorio-verify/starve.py out` explains each machine that waited for an
-ingredient: the belts that bring it traced upstream, who makes it there and in what state, who else takes it on
-the way, and whether a producer standing with full output can reach the machine at all.
-`python3 tools/factorio-verify/chains.py out iron-plate` lists the belt networks of one item as built: which
-producers reach which consumers, what each made and took in game against the plan, and the blocks each network
-runs through (`--all` includes networks that kept up), so a network whose producers run flat out while a consumer
-starves shows up as short.
+to the report, and then `fo-check starve <out>` explains each machine that waited for an ingredient: the belts that
+bring it traced upstream, who makes it there and in what state, who else takes it on the way, and whether a producer
+standing with full output can reach the machine at all. `fo-check chains <out> iron-plate` lists the belt networks of
+one item as built: which producers reach which consumers, what each made and took in game against the plan, and the
+blocks each network runs through (`--all` includes networks that kept up), so a network whose producers run flat out
+while a consumer starves shows up as short. (`<out>` is the run folder, its `check/`, or the report file.)
 
-`python3 tools/factorio-verify/blocks.py out --job my_job.json` checks each block of a factory of blocks in game on
-its own (its test copy: every input from an infinity chest, every output taken off without limit; `--parallel 3` at a time, 30
-minutes warm-up and 10 measured by default). A factory's own check shows only the first thing that stops it, while
-here a machine standing with a full output is stuck by its block's wiring alone; those holding one of their own
-ingredients in their output (a returned catalyst that cannot go back) are listed as `DEADLOCK`. Each block's check
-goes to `block_N/verify.txt`, the summary to `out/blocks_check.txt`.
+`fo-check blocks runs/<run>` checks each block of a factory of blocks in game on its own (its test copy: every input
+from an infinity chest, every output taken off without limit; `--parallel 3` at a time, 30 minutes warm-up and 10
+measured by default). A factory's own check shows only the first thing that stops it, while here a machine standing
+with a full output is stuck by its block's wiring alone; those holding one of their own ingredients in their output
+(a returned catalyst that cannot go back) are listed as `DEADLOCK`. Each block's check goes to
+`blocks/block_<n>/check/`, the summary to the run's `blocks_check.txt`.
 
-`tools/factorio-verify/bench.py` does both for a set of jobs: solves each (optionally with tuning overrides, a time
+`fo-check bench <job>...` does both for a set of jobs: solves each with `fo` (optionally with tuning overrides, a time
 budget and threads), checks it in game, and writes one line per job (box, belts, undergrounds, inserters, what came
 out, PASS or why not) to `results.tsv`, for comparing a change on, say, `docs/community_benchmark/jobs/*.json`.
 
 It passes when everything was built, every machine crafted something, each output item reached its planned rate
 (within `--tolerance`, default 5%) and no inserter stayed stuck. Belts that stand still are listed but do not fail
 it: the end of a belt past its last inserter stands still in a working factory too. The full report, every machine
-included, goes to `<out>/verify_report.json`. Mods come from the job's `data` file (`--mods`, `--no-space-age`
-to override), and the job's `research` and `belt_stack_size` are applied to the game.
+included, goes to `check/verify_report.json` (the check phase adds the verdict as `check/verdict.json`). Mods come
+from the job's `data` file (`--mods`, `--no-space-age` to override), and the job's `research` and `belt_stack_size`
+are applied to the game.
 
 #### Starting a deep factory, and controlling its flow
 
@@ -1261,7 +1265,7 @@ blueprint: they are the check's own help or control, run by the verify mod.
   token bucket of one craft that fills at that rate. Needs neither `--pull` nor `--flow`. Unlike `--rate-cap` (ten
   minutes' plan plus three crafts) it holds the slow machines too. See `docs/WHY_NO_SCIENCE.md`: a Py plan run with
   ideal transport makes its target only when no machine runs past its plan.
-- `--meter-file FILE` (with `--void-full`): meters at the rates of a plan with margins (`tools/plan-sim/margin.py`
+- `--meter-file FILE` (with `--void-full`): meters at the rates of a plan with margins (`plan-sim margin`
   writes the file); its carriers are kept out of the virtual sinks. `--meter-start`: each meter starts with enough
   crafts in hand to give every user of its machine's products one craft's worth, so a new factory does not wait hours
   for slow machines' second crafts. See `docs/GO_NO_GO.md`. `--meter-start-factor F`: F crafts' worth for each user;
@@ -1356,32 +1360,33 @@ blueprint: they are the check's own help or control, run by the verify mod.
   the flags try them on a factory built without. `--void-wait S` (with `--void-full`): a machine must stand full so
   long before anything is deleted (30), and what a user still lacks is left ten minutes more.
 - `--flow-mod`: the same pull, quotas, gates, loop-first, shares and slow-machine rule run by the **factory-flow
-  mod** (`tools/factory-flow`), which a player can install: the test copy is tagged by the mod's `tag.py` and built
-  raising build events, as a player's build would. The check's `--rate-cap`, `--quota-window`, `--pull-stock`,
+  mod** (`mods/factory-flow`), which a player can install: the test copy is tagged for the mod (`fo-check tag`) and
+  built raising build events, as a player's build would. The check's `--rate-cap`, `--quota-window`, `--pull-stock`,
   `--loop-first`, `--out-share` and `--cap-slow` become the mod's settings (set through the mod itself; before
   2026-11-18 they were written from the check's mod, which the game ignores, and every such run used the defaults).
   `--export-built FILE` writes the test copy as built, with the overflow exits of `--relief-exits` and the fluid
   voids of `--real-voids`; `--with-built FILE` merges those into the test copy as blueprint parts, as
-  `tag.py --built` does for the player's blueprint, and the check then builds none itself and only empties the
+  `fo-check tag --built` does for the player's blueprint, and the check then builds none itself and only empties the
   exits' chests.
 
-**Does a plan settle at all?** `tools/plan-sim/sim.py <run>/plan_rebalanced.json <target>` runs a plan as a factory
+**Does a plan settle at all?** `plan-sim sim <run>/split/plan_rebalanced.json <target>` runs a plan as a factory
 with ideal transport (one pool per item, machines at their real speed, no layout) under rules named on the command
 line (`cap=1`: every machine held to its plan; `rule=stock`: pull; `noise=0.05`: meters 5% off; `outage=0.05:3:4`),
-in about ten seconds. What fails there fails in any layout. `margin.sh <plan> <target> <prefix> <tolerance>` computes
-rates with a margin (every item still in surplus with every rate that far off; needs the planner's solver through
-`LpFileTest`), and `sim2.py` runs them: whole crafts, late deliveries, rate errors, outages, sharing rules, each
-machine's own two-craft input stock (`tank=2`), fluids without storage (`fluidk`), room for carriers (`ringroom`),
-need first (`needfirst=1`), a fast start (`fill=K:H`) (`docs/GO_NO_GO.md`). `structure.py` counts what makes a plan fragile (how far
-machines can outrun their plan, items balanced exactly, the biggest loop); `waits.py` and `balance.py` read an in-game
-report: what every machine waits for, down to the roots, and what came in and left against the plan.
+in about ten seconds. What fails there fails in any layout. `plan-sim margin <plan> <target> <prefix> <tolerance>`
+computes rates with a margin (every item still in surplus with every rate that far off; solved with HiGHS, the
+planner's solver), and `plan-sim sim2` runs them (`caps=`): whole crafts, late
+deliveries, rate errors, outages, sharing rules, each machine's own two-craft input stock (`tank=2`), fluids without
+storage (`fluidk`), room for carriers (`ringroom`), need first (`needfirst=1`), a fast start (`fill=K:H`)
+(`docs/GO_NO_GO.md`). `plan-sim structure` counts what makes a plan fragile (how far machines can outrun their plan,
+items balanced exactly, the biggest loop); `plan-sim waits` and `plan-sim balance` read an in-game report: what every
+machine waits for, down to the roots, and what came in and left against the plan.
 
 **The factory-flow mod** keeps your own factory near its plan the same way. Tag the blueprint, pack the mod, put the
-zip in Factorio's mods folder, and build the tagged blueprint with the mod enabled (`tools/factory-flow/README.md`):
+zip in Factorio's mods folder, and build the tagged blueprint with the mod enabled (`mods/factory-flow/README.md`):
 
 ```bash
-python3 tools/factory-flow/tag.py solves/<run> --job jobs/<job>.json    # writes solves/<run>/flow_blueprint.txt
-python3 tools/factory-flow/pack.py                                       # writes build/factory-flow_0.1.0.zip
+fo-check tag runs/<run> --job jobs/<job>.json    # writes runs/<run>/emit/flow_blueprint.txt
+fo-check pack                                    # writes build/factory-flow_<version>.zip
 ```
 
 The progress lines show the machines working, the targets' crafts so far, and what flow control holds back. "Machines
@@ -1391,11 +1396,11 @@ their plan are listed. Under `--pull` and `--flow` most machines stand switched 
 With `--dump` (and a mod recording belt networks: the current one does), these help find why:
 
 ```
-python3 tools/factorio-verify/why.py out logistic-science-pack --recipes data/pyanodon.json --depth 12   # what each machine waits for, down the chain
-python3 tools/factorio-verify/shortfall.py out --job jobs/py_sciences/logistic-science-pack.json         # the same from the targets, as a tree: crafts against plan, time in each status
-python3 tools/factorio-verify/nets.py out sand                                                           # each belt network of an item: makers, users, items on it, edge ports
-python3 tools/factorio-verify/stall.py out --recipes data/pyanodon.json                                  # items idle machines are short of
-python3 tools/factorio-verify/pipes.py out                                                               # fluid boxes joined to a pipe of another fluid
+fo-check why <out> logistic-science-pack --recipes data/pyanodon.json --depth 12   # what each machine waits for, down the chain
+fo-check shortfall <out> --job jobs/py_sciences/logistic-science-pack.json         # the same from the targets, as a tree: crafts against plan, time in each status
+fo-check nets <out> sand                                                           # each belt network of an item: makers, users, items on it, edge ports
+fo-check stall <out> --recipes data/pyanodon.json                                  # items idle machines are short of
+fo-check pipes <out>                                                               # fluid boxes joined to a pipe of another fluid
 ```
 
 Py's logistic science so far (warm start, 4 hours' warm-up, 20 minutes measured): on its own 0 to 33% of its 0.02/s
@@ -1415,24 +1420,25 @@ known yet.
 
 #### The flow simulator: a check's hours in minutes
 
-`tools/flow-sim` (Rust) runs a factory as the check builds it, without the game: belts with item positions
+`flow-sim` (`crates/flow-sim`) runs a factory as the check builds it, without the game: belts with item positions
 (transport lines, undergrounds, splitters, side-loads, loaders, gates), inserters, machines (speed, modules,
 productivity, burners, the output limit), fluid segments and machine boxes, overflow valves and Py's voids, circuit
-networks with deciders, and the flow combinators' own Lua programs (`tools/flow-combinator/programs`, run
+networks with deciders, and the flow combinators' own Lua programs (`mods/flow-combinator/programs`, run
 unchanged in LuaJIT). The check's scripts that act at L1c are reimplemented from their spec
-(`tools/flow-sim/CHECK_SCRIPTS.md`): sources and sinks with the target budget and overflow gating, loop starters,
+(`crates/flow-sim/CHECK_SCRIPTS.md`): sources and sinks with the target budget and overflow gating, loop starters,
 the carrier kit, the relief script and exit chests. Py science 1 runs at about 750 times real time, logistic
 science (34,729 entities) at about 35: a 12-hour check in 15 to 20 minutes.
 
-The model comes from the game, not from the plan: the check exports the factory right after building it, every
-part it adds included, so the simulator and the game start from the same thing.
+The model is built from the layout with every part the check adds at a help level (a run's `sim` phase:
+`fo phase runs/<run> sim --level L1c`), or exported by the check from the game right after building it; the two give
+the same model on the layouts checked both ways.
 
 ```bash
-cargo build --release -p flow-sim
-python3 tools/factorio-verify/verify.py solves/<run> <flags> --export-only    # build, export solves/<run>/flow_sim_model.json, stop
-target/release/flow-sim solves/<run>/flow_sim_model.json --hours 12 --chain --report out.json
-python3 tools/flow-sim/compare.py <run> [--hours H]                           # against the game's report or a live run
-python3 tools/flow-sim/replay.py <run> [--hours H]                            # a past run, rebuilt with the code of its day
+fo phase runs/<run> sim --level L1c                       # the run's test copy in the flow model, at a help level
+fo-check runs/<run> <flags> --export-only                 # build in the game, export check/flow_sim_model.json, stop
+flow-sim runs/<run>/check/flow_sim_model.json --hours 12 --chain --report out.json
+flow-sim compare <run> [--hours H]                        # against the game's report or a live run
+flow-sim replay <run> [--hours H]                         # a past run, rebuilt with the code of its day
 ```
 
 `--chain` prints what each stopped machine down the target's chain lacks at the end, with what its flow combinator
@@ -1448,7 +1454,7 @@ for nobody, at their rate cap, ...); machines bound by their inserters (starved 
 all the time: a layout fault); machines that stopped for good; waits no maker answers (a wiring gap of the check's
 builder, or a loop of its own); fluids at the wrong temperature; belt queues no inserter takes from; machines
 standing full and who takes their products; the stock of every loop item by hour, with the loops that ran dry; what
-ports and relief exits took while machines stood short of it; each item's balance. `tools/flow-sim/sweep.py` runs
+ports and relief exits took while machines stood short of it; each item's balance. `flow-sim sweep` runs
 variants of the flow program (literal edits of flow.lua) over several models and seeds and prints each variant's
 verdicts and share of plan, so that a rule change is judged on more than one run's luck.
 
@@ -1459,7 +1465,7 @@ game. Py science 1's pack crafts by hour are 58, 48, 24, 25, 24 against the game
 science's 8, 7, 7 against 10, 8, 9, with 285 of 385 recipes within 30% over three hours. A big looped factory still
 parts from the game in its details within minutes (threshold rules on small amounts), so where the model and the
 game disagree on a new layout, the game decides. Machine behaviour was measured in a sandbox game where it
-mattered (tools/flow-combinator/test/sandbox.py): an assembler stops taking input once its output holds the
+mattered (`fo-check sandbox`): an assembler stops taking input once its output holds the
 insertion limit's crafts (3 gears at 0.667 s a craft, 2 crafts for slow recipes); a machine's one-way fluid box
 fills before its pipes, a pass-through box is part of the segment; a segment shares fluid among its input boxes by
 the order they were built; "include in crafting" counts the craft's fluid; inserters' swing times and a bulk

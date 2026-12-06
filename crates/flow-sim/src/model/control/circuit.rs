@@ -1,9 +1,10 @@
-//! params.circuit (level L1c, tools/factorio-verify/control.lua `start`): a flow combinator (tools/flow-combinator)
-//! beside each machine, running the "flow" program on what its wires carry. Red is the machine's own network: the
-//! machine reads its contents with the craft in hand, its working signal and its recipe-finished pulse onto it, and
-//! it and its inserters take their enable signals from it. Green is the bus over the poles: a channel signal per
-//! (item, belt network), (fluid, pipe network) and (item, machine handing it over), one per item, one per overflow
-//! port. The plan per machine comes from the blueprint's flow tags (tools/factory-flow/tag.py).
+//! params.circuit (level L1c, mods/factorio-optimizer-verify/control.lua `start`): a flow combinator
+//! (mods/flow-combinator) beside each machine, running the "flow" program on what its wires carry. Red is the
+//! machine's own network: the machine reads its contents with the craft in hand, its working signal and its
+//! recipe-finished pulse onto it, and it and its inserters take their enable signals from it. Green is the bus over
+//! the poles: a channel signal per (item, belt network), (fluid, pipe network) and (item, machine handing it over),
+//! one per item, one per overflow port. The plan per machine comes from the blueprint's flow tags (fo-check's tag.rs,
+//! once tools/factory-flow/tag.py).
 
 use super::super::check::Builder;
 use super::super::game::{LuaKey, LuaMap, LuaSet};

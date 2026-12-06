@@ -695,7 +695,7 @@ impl Level {
                 7200,
                 22 * 3600,
             ),
-            // L1c (phase 2, from 2026-11-29): real parts, the factory run by flow combinators (tools/flow-combinator):
+            // L1c (phase 2, from 2026-11-29): real parts, the factory run by flow combinators (mods/flow-combinator):
             // one beside each machine runs the flow program on its wires (the machine's own red network, the bus over
             // the poles).
             mk("L1c", "circuit", cat(&[strs(FAIR), strs(&["--circuit"])]), 7200, 10 * 3600),

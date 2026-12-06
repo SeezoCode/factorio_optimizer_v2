@@ -1,8 +1,8 @@
-//! Port of the probes' readings (tools/factorio-verify/probes): peek2.py (recipes behind their plan in a running check,
-//! what they lack, and whether the makers of that kept to plan), chainlive.py (from the target recipe down, what each
-//! stopped machine lacks now), item.py (an item's makers and users now), sum.py (a run by the hour: packs, recipes at
-//! their rate in the last hours, carriers and starters handed in, what the overflow took) and sa.py (loop samples by
-//! the hour). The Lua probes stay Lua (probes/*.lua; peek.lua is peek2.py's query).
+//! Port of the probes' readings (mods/factorio-optimizer-verify/probes): peek2.py (recipes behind their plan in a
+//! running check, what they lack, and whether the makers of that kept to plan), chainlive.py (from the target recipe
+//! down, what each stopped machine lacks now), item.py (an item's makers and users now), sum.py (a run by the hour:
+//! packs, recipes at their rate in the last hours, carriers and starters handed in, what the overflow took) and sa.py
+//! (loop samples by the hour). The Lua probes stay Lua (probes/*.lua; peek.lua is peek2.py's query).
 //!
 //! Each reading takes the probe's reply as data, so a saved reply reads the same as a live one (`--state`). The
 //! scripts' fixed paths (solves/<run>/plan_rebalanced.json, data/pyanodon.json, resume/job.json) are the out folder's
@@ -21,9 +21,9 @@ use indexmap::IndexMap;
 use serde_json::Value;
 
 /// The Lua of `fo-check peek` (peek2.py's query): per recipe the crafts finished, statuses, what is lacking, outputs.
-pub const PEEK_LUA: &str = include_str!("../../../tools/factorio-verify/probes/peek.lua");
+pub const PEEK_LUA: &str = include_str!("../../../mods/factorio-optimizer-verify/probes/peek.lua");
 /// The Lua of `fo-check sum` on a running check (probes/tl.lua): the timeline so far and the counts now.
-pub const TIMELINE_LUA: &str = include_str!("../../../tools/factorio-verify/probes/tl.lua");
+pub const TIMELINE_LUA: &str = include_str!("../../../mods/factorio-optimizer-verify/probes/tl.lua");
 
 /// `'%d' % v`: a float truncated toward zero, an int as it is.
 fn pct_d(v: f64) -> String {

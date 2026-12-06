@@ -144,7 +144,7 @@ mod dv {
 pub struct RunConfiguration {
     #[serde(default = "dv::engine")]
     pub engine: String,
-    /// The game data this job uses: a file written by the exporter mod (tools/factorio-exporter), e.g. with mods
+    /// The game data this job uses: a file written by the exporter mod (`fo export-data`), e.g. with mods
     /// loaded. Default: the built-in recipes.json. Its machines, belts, inserters and poles become known as the job is
     /// read (see data::register).
     #[serde(default, skip_serializing_if = "Option::is_none")]

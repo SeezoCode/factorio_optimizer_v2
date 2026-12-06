@@ -1,6 +1,6 @@
 //! Port of tools/factorio-verify/verify.py main() from reading the inputs to launching the game: the `params` table the
-//! check's script (tools/factorio-verify/control.lua `start`) gets with /verify_start, and the blueprint it builds
-//! (tagged by tools/factory-flow/tag.py for --circuit and --flow-mod).
+//! check's script (mods/factorio-optimizer-verify/control.lua `start`) gets with /verify_start, and the blueprint it
+//! builds (tagged as tag.py tagged it, tag.rs, for --circuit and --flow-mod).
 //!
 //! The table's keys come in verify.py's order; maps verify.py filled from sets (whose order Python leaves to string
 //! hashes, so it changes from run to run) are in name order here. The lines verify.py prints on the way are returned
@@ -166,7 +166,7 @@ pub fn recipe_products(text: &str) -> Result<tag::Recipes> {
 }
 
 /// The recipes of the job's data file for tagging: the built-in game data (recipes.json) when the job names none;
-/// none when the file is not found. (verify.py looked for `data/recipes.json`, which is not there, so a base game
+/// none when the file is not found. (verify.py looked for `data/recipes.json`, not there then, so a base game
 /// job's makers of targets were never tagged as such.)
 fn job_recipes(job: Option<&Value>, env: &GameEnv) -> Result<tag::Recipes> {
     let name = job.and_then(|j| j.get("data")).filter(|d| truthy(d)).and_then(|d| d.as_str()).unwrap_or("recipes.json");

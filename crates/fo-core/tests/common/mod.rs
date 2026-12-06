@@ -1,4 +1,7 @@
-//! Shared by the parity tests: where the repository is, and the golden files the Kotlin version wrote.
+//! Shared by the parity tests: where the repository is, and the golden files the Kotlin version wrote. The programs
+//! that wrote them (tests/golden/src/*Dump.java, which the test files name, run by tests/golden/make.sh) were removed
+//! with the Kotlin version on 2026-12-06; they are in the history up to commit a1f46bc. The goldens are regression
+//! data now; where a test supports it, FO_BLESS=1 writes them anew from this version ([blessing]).
 
 #![allow(dead_code)]
 

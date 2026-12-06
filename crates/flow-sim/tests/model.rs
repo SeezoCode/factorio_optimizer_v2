@@ -95,7 +95,7 @@ fn sim_whole(m: &Value) -> Report {
 
 fn sim_for(m: &Value, hours: Option<f64>) -> Report {
     let o = RunOptions { hours, seed: Some(7), ..RunOptions::default() };
-    let programs = find_programs(&root()).expect("tools/flow-combinator/programs");
+    let programs = find_programs(&root()).expect("mods/flow-combinator/programs");
     run_model(m, &programs, &o, 1.0, &AtomicBool::new(false), &mut |_| {})
 }
 

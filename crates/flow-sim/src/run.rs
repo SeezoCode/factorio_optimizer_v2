@@ -899,18 +899,14 @@ pub fn run_model(
     sim.report()
 }
 
-/// The repository's flow programs (tools/flow-combinator/programs), searched upward from [from] (the binary's
+/// The repository's flow programs (mods/flow-combinator/programs), searched upward from [from] (the binary's
 /// folder, or the working directory).
 pub fn find_programs(from: &std::path::Path) -> Option<String> {
     let mut d = from.to_path_buf();
     for _ in 0..6 {
-        let cand = d.join("tools/flow-combinator/programs");
+        let cand = d.join("mods/flow-combinator/programs");
         if cand.exists() {
             return Some(cand.to_string_lossy().to_string());
-        }
-        let cand2 = d.join("../flow-combinator/programs");
-        if cand2.exists() {
-            return Some(cand2.to_string_lossy().to_string());
         }
         if !d.pop() {
             break;

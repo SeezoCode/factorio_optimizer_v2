@@ -535,7 +535,7 @@ fn route_helpers_match_kotlin_trials() {
         s.ends_with(".json.gz") && s.contains(&filter)
     });
     files.sort();
-    assert!(files.len() >= 20 || !filter.is_empty(), "golden trials missing: run tests/golden/make.sh");
+    assert!(files.len() >= 20 || !filter.is_empty(), "golden trials missing from tests/golden/trials");
     let mut tally = Tally::default();
     for f in &files {
         run_trial_file(f, &mut tally);
@@ -911,7 +911,7 @@ fn route_helpers_match_kotlin_calls() {
     }
     assert!(
         groups >= 40 || !filter.is_empty(),
-        "route_helpers.json.gz has {} groups: run tests/golden/make.sh",
+        "route_helpers.json.gz has {} groups, fewer than the 40 it was written with",
         groups
     );
     tally.report("route helpers' calls");

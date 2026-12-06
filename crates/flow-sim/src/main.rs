@@ -7,8 +7,8 @@
 //!     flow-sim model compare A.json B.json
 //!     flow-sim compare|replay|verdicts|series|mseries|supply|sweep|upgrade ...   (`flow-sim <tool> --help`)
 //!
-//! The game's model is written by tools/factorio-verify (verify.py --export-model / --export-only; a run's check
-//! with `fo-check run --export-model`, or live with `fo-check export-live`). A run goes from the export's tick to the
+//! The game's model is written by the in-game check (`fo-check <run> --export-model FILE [--export-only]`, the verify
+//! mod's flow_sim_export, or live with `fo-check export-live`). A run goes from the export's tick to the
 //! end of the check's measured window (or for H game hours) and reports pack crafts by game hour, the measured rate at
 //! the ports against the plan, and each recipe's crafts against its plan with the statuses its machines spent their
 //! time in. An old export is upgraded as it is read (flow_sim::upgrade: the products' chances, fuel categories, the

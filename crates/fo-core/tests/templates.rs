@@ -475,7 +475,7 @@ fn mixed_blocks_and_other_plans_get_no_template_and_say_why() {
     let iron = job("iron-plate", 12.5, "iron-ore", "west", "north");
     let c = cfg(iron.clone());
     let base = plan_of(&c);
-    let t3 = RunConfiguration::parse(&std::fs::read_to_string(common::root().join("src/test/resources/jobs/t3.json")).unwrap()).unwrap();
+    let t3 = RunConfiguration::parse(&std::fs::read_to_string(common::root().join("tests/jobs/t3.json")).unwrap()).unwrap();
     refused("mixed", &t3, &plan_of(&t3), "more than one recipe");
     refused("no_ring", &cfg(with(iron.clone(), json!({"ports_on_ring": false}))), &base, "ports_on_ring is off");
     refused("heat", &cfg(with(iron.clone(), json!({"heat": {"mode": "pipes"}}))), &base, "heating (Aquilo)");

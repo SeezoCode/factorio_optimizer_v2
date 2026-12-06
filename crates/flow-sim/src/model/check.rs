@@ -1,6 +1,6 @@
-//! Port of the in-game check's build (tools/factorio-verify/control.lua `start`) up to its export: the blueprint
-//! built where the game puts it, item requests fulfilled, power, then the check's own records and changes (loop
-//! starters, warm start, sources and sinks at the loaders' chests, fluid drains, local sinks, overflow and target
+//! Port of the in-game check's build (mods/factorio-optimizer-verify/control.lua `start`) up to its export: the
+//! blueprint built where the game puts it, item requests fulfilled, power, then the check's own records and changes
+//! (loop starters, warm start, sources and sinks at the loaders' chests, fluid drains, local sinks, overflow and target
 //! marks, plain pipe ends under the relief rules). The layout's own circuit settings and wires come with the
 //! blueprint ([control_from_blueprint]).
 

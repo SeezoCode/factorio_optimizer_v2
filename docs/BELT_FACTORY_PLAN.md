@@ -67,8 +67,8 @@ run (see "Timing" below).
 | Carriers as empties only, during the warm-up | no free animals or filled barrels | none lost in the runs counted |
 | Fluid voids from real parts | Py's valve with an exhaust pipe or sinkhole at every fluid port | runs with them match runs without |
 | Overflow exits from real parts | inserter, chest and deciders at each machine a by-product could stop | 89 to 93 of them a layout, all wired |
-| The mod (`tools/factory-flow` 0.2.0) | carries every rule above | hour for hour the check's numbers on Py science 1; 14 hours on logistic science |
-| The player's blueprint (`tag.py --built`) | the layout with exits, fluid voids and tags in one string | builds complete in the game, 24,780 entities |
+| The mod (`mods/factory-flow` 0.2.0) | carries every rule above | hour for hour the check's numbers on Py science 1; 14 hours on logistic science |
+| The player's blueprint (`fo-check tag --built`) | the layout with exits, fluid voids and tags in one string | builds complete in the game, 24,780 entities |
 | Py science 1 as a test bench | twelve hours in a quarter of an hour | told six rule sets apart in one night |
 
 ## What did not work
@@ -124,7 +124,8 @@ them; its remaining stops need shorter belts and loop margins in the planner.
 with all loop rules and the time reserve (one run of two; the other stopped at hour 16.5 on sponge parked on a dead
 end, now `loop-dead-end`). Distinct check runs: four of six pass, the two stops traced to rule faults with new
 options (`--quota-catalyst`, `--loop-short-on`); k1's start with its option passed. Py science 2 runs at plan two to
-three hours past its starters and stops on its animal chains or barrels. Probes are in `tools/factorio-verify/probes`.
+three hours past its starters and stops on its animal chains or barrels. Probes are in
+`mods/factorio-optimizer-verify/probes`.
 
 **Update 2026-11-21** ([NIGHT_LOG_2026-11-21.md](NIGHT_LOG_2026-11-21.md)): with `--loop-keep-time 3600` all five
 logistic science runs pass 24 hours (three distinct: repeats with the same flags are often identical, so make them

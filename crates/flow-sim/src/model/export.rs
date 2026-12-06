@@ -1,4 +1,4 @@
-//! Port of the check's flow_sim_export (tools/factorio-verify/control.lua): the model document from the built
+//! Port of the check's flow_sim_export (mods/factorio-optimizer-verify/control.lua): the model document from the built
 //! surface and the check's records, as the game writes it right after the build.
 
 use super::check::{Builder, CRAFTERS};

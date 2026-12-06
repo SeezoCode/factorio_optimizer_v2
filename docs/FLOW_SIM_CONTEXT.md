@@ -16,13 +16,13 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 
 ## Decisions
 
-- **The model comes from the game**: the check (tools/factorio-verify/control.lua) exports the factory as built,
-  with every part the check adds (flow combinators, share counters, moved gates, exits, place chests, real voids),
-  the game's own belt connectivity (undergrounds, splitters, side-loads, loaders), inserter targets, furnace recipes,
-  and the state (inventories, belt contents, fluids). Exported right after the build (`--export-model`) or live
-  from a running game (a probe over RCON) at any hour, so a live run's next hours are the ground truth for the model
-  started from that hour.
-- **The control program runs unchanged**: tools/flow-combinator/programs/flow.lua (and share) in Lua 5.2 through
+- **The model comes from the game**: the check (mods/factorio-optimizer-verify/control.lua) exports the factory as
+  built, with every part the check adds (flow combinators, share counters, moved gates, exits, place chests, real
+  voids), the game's own belt connectivity (undergrounds, splitters, side-loads, loaders), inserter targets, furnace
+  recipes, and the state (inventories, belt contents, fluids). Exported right after the build (`--export-model`) or
+  live from a running game (a probe over RCON) at any hour, so a live run's next hours are the ground truth for the
+  model started from that hour.
+- **The control program runs unchanged**: mods/flow-combinator/programs/flow.lua (and share) in Lua 5.2 through
   the `mlua` crate (features lua52, vendored), the same Lua Factorio uses.
 - **Belts with positions**: lines (belts between junctions) with items moving at the belt's speed, queueing at the
   end or a stopped belt, picked at the inserter's tile; splitters and side-loads join lines. (Stock stranded past
@@ -33,7 +33,8 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 - **The check's scripts that act at L1c** reimplemented: sources (raw inputs), sinks (overflow ports opening),
   loop starters in the warm-up, the carrier kit, the relief script where no exit stands, place chests.
 - Crate: `crates/flow-sim` in the workspace (library `flow_sim`, binary `flow-sim`; moved from tools/flow-sim on
-  2026-12-05; its Python helpers stay in tools/flow-sim).
+  2026-12-05; its Python helpers became `flow-sim` subcommands, and those that need the game `fo-check`
+  subcommands; the Python went on 2026-12-06).
 
 ## Status
 
@@ -116,7 +117,7 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   13 recipes within 30%. Logistic L1c (logi_x3 vs the game's logi_x1, same build): pack crafts by hour 8, 7, 7 vs
   10, 8, 9; 285 of 385 recipes within 30% over three hours. Py-1 (py1_x1): 58, 48, 24, 25, 24 vs 59, 46, 25, 24, 25.
   Automation (auto_x1): 99.6% vs 99.6%.
-- The spec of the check's scripts: tools/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
+- The spec of the check's scripts: crates/flow-sim/CHECK_SCRIPTS.md (written by a subagent from control.lua and
   verify.py at commit 24f8fca). It found two faults of the check, both fixed: L1c's overflow ports keyed by a
   boolean (they never opened), and target ports turning into overflow ports for good.
 
@@ -139,7 +140,7 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 - Circuits: networks summed from members' outputs each step (held values; pulses summed over the step for counted
   signals); conditions incl. signal-anything/everything; deciders as in 2.0 (OR of AND groups, per-network inputs,
   one step of delay); inserters with circuit-set filters (relief exits).
-- Cells: programs from tools/flow-combinator/programs run unchanged (flow.lua in LuaJIT; share natively), period 30
+- Cells: programs from mods/flow-combinator/programs run unchanged (flow.lua in LuaJIT; share natively), period 30
   in the slot unit % 30, reads only the listed signals with its own output taken out where in and out share a
   network, counted signals integrated per step.
 - The check's scripts: sources (50 of each kept item), sinks (target budget per item shared by its sinks, the
@@ -152,24 +153,26 @@ Read this first when resuming work on the simulator (it is the simulator's memor
 
 ## How to use
 
-- Export: `verify.py <run> <flags> --export-model solves/<run>/flow_sim_model.json` (exports at the build, then the
-  game runs as usual) or `--export-only` (build, export, stop: minutes). Live: `tools/flow-sim/export_live.py <run>`
-  (games started with the exporter only).
+- Export: `fo-check <run> <flags> --export-model <file>` (exports at the build, then the game runs as usual) or
+  `--export-only` (build, export, stop: minutes; the model in the check's out folder, flow_sim_model.json). Live:
+  `fo-check export-live <check>` (games started with the exporter only). Without a game: `fo phase runs/<run> sim`
+  builds the model from the run's blueprint as the check would build it, runs it, and keeps it in sim/model.json.gz.
 - Run: `target/release/flow-sim <model.json> [--hours H] [--report out.json] [--chain] [--dump]
   [--trace-machine N] [--trace-seg ID]`; build with `cargo build --release -p flow-sim`.
-- Compare with the game: `python3 tools/flow-sim/compare.py <run> [model] [--hours H] [--programs DIR]` (pack crafts
-  by hour, recipes).
-- Replay a past run with its own code: `FLOW_SIM_SCRATCH=<dir> python3 tools/flow-sim/replay.py <run> [--hours H]
-  [--no-sim]` (a git worktree at the last commit before the run's start, today's exporter patched in, `--export-only`
-  with the run's flags, then compare.py with that day's combinator programs). L0, L1, L1c only.
+- Compare with the game: `flow-sim compare <run> [model] [--hours H] [--programs DIR]` (pack crafts by hour, recipes).
+- Replay a past run with its own code: `FLOW_SIM_SCRATCH=<dir> flow-sim replay <run> [--hours H] [--no-sim]` (a git
+  worktree at the last commit before the run's start, today's exporter patched in, `--export-only` with the run's
+  flags, then compare with that day's combinator programs). L0, L1, L1c only, and only runs from before 2026-12-06
+  (that day's check is its verify.py, which needs python3).
 - The report (`--report`) also holds `end` (crafts by recipe at the end, for a live game at any hour),
   `bootstrapped`, `seeded`, `carrier_base`, `taken`/`taken_measure` (sinks), `given`/`given_measure` (sources),
-  `voided` (Py's voids, by fluid), `relieved`. Probes to set beside them: probes/taken.lua, given.lua, sinks.lua,
-  tl.lua (`now.voided` is the relief), rstat.lua and feed.lua (machines of a recipe), cell.lua.
+  `voided` (Py's voids, by fluid), `relieved`. Probes to set beside them (mods/factorio-optimizer-verify/probes, run
+  with `fo-check probe <check> <probe.lua>`): taken.lua, given.lua, sinks.lua, tl.lua (`now.voided` is the relief),
+  rstat.lua and feed.lua (machines of a recipe), cell.lua.
 - `--trace-machine` takes a machine index or its entity id; the trace shows what the cell read and wrote.
   `--trace-signal SIG`: every cell that puts SIG out in the first 3000 ticks. `--where ITEM`, `--belt ID`,
-  `--dump --dump-all` (every inserter). `--series N` (crafts by recipe every N s; series.py against a game sampled
-  by probes/pf.lua), `--mseries N` (every machine every N ticks for 6000 ticks; mseries.py against
+  `--dump --dump-all` (every inserter). `--series N` (crafts by recipe every N s; `flow-sim series` against a game
+  sampled by probes/pf.lua), `--mseries N` (every machine every N ticks for 6000 ticks; `flow-sim mseries` against
   probes/recall_start.lua injected right after a --speed 1 build). A recorder for a few machines: probes/rec_start.lua.
 - Unit numbers differ between builds of the same layout: compare a game with its own export.
 - **Diagnostics** (`--diagnose [--diagnose-every H]`, src/diag.rs; printed at the end, and under `diagnose` in the
@@ -183,7 +186,7 @@ Read this first when resuming work on the simulator (it is the simulator's memor
   takers; 5 loop items by hour; 6 item balance. `--chain` / `--chain-every H`: the pack's shortage chain, each machine
   with its cell's decision.
   7 leaks (what ports and relief exits took of an item while machines stood short of it); loop items include
-  two- and three-recipe loops, those that ran dry first. `--where a,b`, `--seed N`; `sweep.py --models run:h,...
+  two- and three-recipe loops, those that ran dry first. `--where a,b`, `--seed N`; `flow-sim sweep --models run:h,...
   --seeds 1,2,3 --variant base --variant 'name:old=>new;;old=>new'` (flow.lua variants over models and seeds).
   `--flow a,b` (2026-11-30): every maker and user of an item or fluid over the run, planned and actual rate, the
   share of plan, the status it stood in most and its cell's decisions (chem's ammonia: one by-product maker for 11

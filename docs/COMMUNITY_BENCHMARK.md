@@ -29,14 +29,14 @@ consumers and surplus upstream and no stuck inserters. That looks like the same 
 
 Fetched for this study: 8 search pages and 13 blueprint records (books) from factorio.school, at most one request
 every 2 seconds, cached locally (`~/.cache/factorio-optimizer/blueprints`, outside the repo). Nothing from them is
-republished here: the repo holds only keys, links and measured numbers. `tools/blueprints/fetch.py` does the same
+republished here: the repo holds only keys, links and measured numbers. `fo bp fetch` does the same
 politely and cached.
 
 ## Designs
 
 All 2.0 or 2.1 blueprints (the version stored in each blueprint), picked from books with many favourites, for jobs
 the solver does: red/green science, electronic circuits from plates, plastic, sulfuric acid, and beaconed science.
-Most labels state a rate; the "made" column is what `analyze.py` computes from the machines, modules and beacons
+Most labels state a rate; the "made" column is what `fo bp analyze` computes from the machines, modules and beacons
 (all machines at full speed, then limited by whatever the design's own intermediate machines can supply).
 
 | id | design (book, path in book) | book favourites | game | machines | made /s (computed) |
@@ -59,13 +59,13 @@ Most labels state a rate; the "made" column is what `analyze.py` computes from t
 
 ## Method
 
-- **Measure.** `tools/blueprints/analyze.py` decodes a blueprint (string, file or the site's JSON; `--list` and
-  `--pick` for books) and measures the entity bounding box, machines by recipe, beacons, belt tiles (belts,
-  undergrounds, splitters × 2), inserters, poles and pipes. Throughput comes from the machines' crafting speed, their
-  modules and the beacons in reach (2.0 rules), and a small linear program for the rate the design's own
-  intermediate machines can sustain (refinery by-products included). It also counts layout patterns: direct
-  insertion, long-handed inserters reaching over a belt, belts served from both sides, belts that must carry two
-  items, splitter-free designs, beacons per machine and machines per beacon. `--map` draws the design as text.
+- **Measure.** `fo bp analyze` (then tools/blueprints/analyze.py) decodes a blueprint (string, file or the site's
+  JSON; `--list` and `--pick` for books) and measures the entity bounding box, machines by recipe, beacons, belt
+  tiles (belts, undergrounds, splitters × 2), inserters, poles and pipes. Throughput comes from the machines'
+  crafting speed, their modules and the beacons in reach (2.0 rules), and a small linear program for the rate the
+  design's own intermediate machines can sustain (refinery by-products included). It also counts layout patterns:
+  direct insertion, long-handed inserters reaching over a belt, belts served from both sides, belts that must carry
+  two items, splitter-free designs, beacons per machine and machines per beacon. `--map` draws the design as text.
 - **Solver.** One job per design in [`docs/community_benchmark/jobs/`](community_benchmark/jobs): same products and
   rates, same assembler tier, belt tier, modules and beacons, inputs on the west edge (for science that takes
   circuits in, circuits are an input too). Each ran for 5 minutes on 3 threads (two jobs at a time on a 10-core M5,
@@ -73,15 +73,15 @@ Most labels state a rate; the "made" column is what `analyze.py` computes from t
   these are not the solver's best; [Tuning experiments](#tuning-experiments) shows what a few settings change.
   The solver's box below is the entity bounding box of `best_output_string.txt`, which includes the port ring
   (one tile on each side), the same way the community designs are measured.
-- **In game.** `tools/blueprints/testcopy.py` turns a community design into a test copy like the solver's own: a
+- **In game.** `fo bp testcopy` (then testcopy.py) turns a community design into a test copy like the solver's own: a
   loader from an infinity chest on every belt that starts open and carries outside items, a loader into a void chest
   on every open end carrying a product. What a belt carries is worked out from the recipes of the machines that take
   from it and drop onto it; when it also carries items made inside (gears next to copper), or two outside items, each
   goes onto its own lane by side-loading, on the lane the inside drops leave free. Lamps and combinators are left out.
-  `tools/factorio-verify/verify.py` (from the `claude/zealous-cray-a0cdb6` branch) builds it on a headless server and
-  measures 300 s after a 300 s warm-up, once with no research and once with inserter capacity research 7 (hand size
-  +2, bulk +10), because many community designs assume it. The solver's own test copies ran the same way with the
-  job's research.
+  The in-game check (`fo-check`; then verify.py, from the `claude/zealous-cray-a0cdb6` branch) builds it on a
+  headless server and measures 300 s after a 300 s warm-up, once with no research and once with inserter capacity
+  research 7 (hand size +2, bulk +10), because many community designs assume it. The solver's own test copies ran
+  the same way with the job's research.
 
 ## Results
 
@@ -151,7 +151,7 @@ Why the ✗:
 
 ## Patterns the community designs use
 
-Counted by `analyze.py` (community / solver for the matching job):
+Counted by `fo bp analyze` (community / solver for the matching job):
 
 | design | inserters per machine (C / S) | belt tiles per machine | undergrounds | splitters | direct insertion | long-handed over a belt | belts with 2+ items | belts served from both sides |
 |---|---|---|---|---|---|---|---|---|
@@ -171,7 +171,7 @@ Counted by `analyze.py` (community / solver for the matching job):
 | red22 | 2.3 / 3.1 | 7.4 / 18.9 | 9 / 98 | 2 / 5 | 0 / 0 | 0 / 6 | 1 / 0 | 0 / 5 |
 | green22 | 2.7 / 3.1 | 7.5 / 16.2 | 20 / 146 | 3 / 3 | 0 / 0 | 0 / 3 | 2 / 0 | 1 / 7 |
 
-What the numbers and the maps (`analyze.py --map`) show, design by design:
+What the numbers and the maps (`fo bp analyze --map`) show, design by design:
 
 1. **Direct insertion chains for high-ratio intermediates.** Every circuit design puts a row of cable assemblers
    against a row of circuit assemblers with inserters straight from one into the other: 8 of 22 inserters in circ6,
@@ -223,7 +223,7 @@ In order of expected gain for the effort, each tied to the designs that show it:
 2. **Turn on two items per belt for science, after checking the lane facts in game.** *Evidence: all 9 science
    designs; KoS, red1p5, green1p5, red1, green1 and red22 ran at their rate in game with it.* `lane_sharing` exists
    but is opt-in until the drop-lane facts in docs/VERIFY.md (`v2-inserter-lanes`, `v13-splitter-lanes`,
-   `v4-sideload-underground`) are confirmed; `tools/factorio-verify` can now confirm them. Then make it the default
+   `v4-sideload-underground`) are confirmed; `fo-check` can now confirm them. Then make it the default
    for consumers with two belt-fed solid ingredients and let the producer of one of them (gears, inserters) drop
    onto the free lane of the line that carries the other (copper, transport belts), as red1p5 and KoS do.
 3. **Row templates for repeated machines.** *Evidence: KoS (rows of 12 and 10 on one shared belt), plastic24 (two
@@ -310,43 +310,48 @@ waiting on a full belt (surplus gears, harmless).
 - The automatic test copy cannot feed every design: designs whose input belt is side-loaded into another belt inside
   them (lanes change) and tileable designs that take an input from their neighbour through an underground came out
   starved, which says nothing about the designs. Those rows are marked.
-- The community plastic and sulfuric acid designs were not run in game: `testcopy.py` does not feed pipes yet (the
+- The community plastic and sulfuric acid designs were not run in game: `fo bp testcopy` does not feed pipes yet (the
   solver's layouts for those jobs were, and pass).
 - Rates assume every machine runs at full speed; research productivity is off (the jobs have none either).
 
 ## Reproducing
 
+Build first (`cargo build --release`; the commands are in target/release). The study itself ran on the Python tools
+and the Kotlin solver of its day (tools/blueprints, `./optimize`, verify.py; in the history up to commit a1f46bc);
+these are the same steps today.
+
 ```bash
-python3 tools/blueprints/fetch.py search "green circuit" --version 2.0
+fo bp fetch search "green circuit" --version 2.0
 ```
 
 ```bash
-python3 tools/blueprints/fetch.py get -- -O5tdYHBzmLLrYWeydMv
+fo bp fetch get -- -O5tdYHBzmLLrYWeydMv
 ```
 
 ```bash
-python3 tools/blueprints/analyze.py ~/.cache/factorio-optimizer/blueprints/-O5tdYHBzmLLrYWeydMv.json --list
+fo bp analyze ~/.cache/factorio-optimizer/blueprints/-O5tdYHBzmLLrYWeydMv.json --list
 ```
 
 ```bash
-python3 tools/blueprints/analyze.py ~/.cache/factorio-optimizer/blueprints/-O5tdYHBzmLLrYWeydMv.json --pick 0 --map
+fo bp analyze ~/.cache/factorio-optimizer/blueprints/-O5tdYHBzmLLrYWeydMv.json --pick 0 --map
 ```
 
 ```bash
-for j in docs/community_benchmark/jobs/*.json; do ./optimize --config=$j --out=solves/$(basename $j .json) --plain; done
+for j in docs/community_benchmark/jobs/*.json; do fo run $j --runs solves --name $(basename $j .json); done
 ```
 
 ```bash
-python3 tools/blueprints/testcopy.py ~/.cache/factorio-optimizer/blueprints/-O5tdYHBzmLLrYWeydMv.json --pick 0 --out tc/circ12.txt
+fo bp testcopy ~/.cache/factorio-optimizer/blueprints/-O5tdYHBzmLLrYWeydMv.json --pick 0 --out tc/circ12.txt
 ```
 
 ```bash
-python3 tools/factorio-verify/verify.py tc/circ12.txt --job research7.json
+fo-check tc/circ12.txt --job research7.json > tc7/circ12.verify.log
 ```
 
 ```bash
-python3 tools/blueprints/benchmark.py docs/community_benchmark/designs.json --solves solves --verify 0=tc0 --verify 7=tc7
+fo bp benchmark docs/community_benchmark/designs.json --solves solves --verify 0=tc0 --verify 7=tc7
 ```
 
-`designs.json` lists each design (key, `pick` path, matching job); add rows to grow the benchmark. The verify step
-needs `tools/factorio-verify` (branch `claude/zealous-cray-a0cdb6`) and `tools/factorio-exporter`.
+`designs.json` lists each design (key, `pick` path, matching job); add rows to grow the benchmark. The check step
+needs a local Factorio (`FACTORIO`, `FACTORIO_USER_DIR`; docs/CLOUD_SETUP.md). `fo bp benchmark` reads each job's
+layout from `solves/<job>/` and the checks' logs from `<job>.verify.log` and `<dir>/<id>.verify.log`.

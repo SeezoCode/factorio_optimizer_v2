@@ -1,7 +1,7 @@
 //! Port of tools/blueprints/analyze.py Data, SIZES, BELT_TIERS, UG_REACH, POLES, PIPES, QUALITY_LEVEL: what the
 //! analysis of a blueprint needs from the game data.
 //!
-//! The data is the optimizer's own (src/main/resources/recipes.json, built in) or a file the exporter wrote (--data,
+//! The data is the optimizer's own (data/recipes.json, built in) or a file the exporter wrote (--data,
 //! a modded game). It is read as written, without the planner's split of fluids by temperature: a blueprint names
 //! recipes and fluids as the game does, and steam at 500° runs in the same pipe as steam at 165°.
 //!
@@ -153,7 +153,7 @@ pub struct BpData {
 }
 
 impl BpData {
-    /// The optimizer's built-in data (src/main/resources/recipes.json: the base game and Space Age).
+    /// The optimizer's built-in data (data/recipes.json: the base game and Space Age).
     pub fn built_in() -> Result<BpData> {
         let text = fo_core::data::loader::built_in("recipes.json").expect("the built-in recipes.json");
         BpData::parse(text).context("the built-in recipes.json")

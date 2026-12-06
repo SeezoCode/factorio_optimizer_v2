@@ -206,12 +206,12 @@ fn an_export_over_rcon_with_the_names_from_the_locale_dump() {
         assert!(c.contains(&format!("--config {}", kept.join("config.ini").display())), "{c}");
         assert!(c.contains(&format!("--mod-directory {}", kept.join("mods").display())), "{c}");
     }
-    let info: Value =
-        serde_json::from_str(&std::fs::read_to_string(root().join("tools/factorio-exporter/info.json")).unwrap())
-            .unwrap();
+    let info: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("mods/factorio-optimizer-exporter/info.json")).unwrap(),
+    )
+    .unwrap();
     let m = kept.join("mods").join(format!("{}_{}", info["name"].as_str().unwrap(), info["version"].as_str().unwrap()));
     assert!(m.join("control.lua").is_file() && m.join("info.json").is_file());
-    assert!(!m.join("export.py").exists());
     let list: Value = serde_json::from_str(&std::fs::read_to_string(kept.join("mods/mod-list.json")).unwrap()).unwrap();
     assert!(list["mods"].as_array().unwrap().iter().any(|x| x["name"] == info["name"] && x["enabled"] == true));
     // The user's mods folder and settings are untouched: nothing was written there.

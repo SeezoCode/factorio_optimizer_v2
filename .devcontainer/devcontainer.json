@@ -1,15 +1,13 @@
 {
-  "name": "factorio_optimizer_v2 (Kotlin, Java 25)",
-  "image": "mcr.microsoft.com/devcontainers/java:25-trixie",
+  "name": "factorio_optimizer_v2 (Rust)",
+  "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
   "customizations": {
     "vscode": {
       "extensions": [
-        "fwcd.kotlin",
-        "vscjava.vscode-java-pack",
-        "vscjava.vscode-gradle"
+        "rust-lang.rust-analyzer"
       ]
     }
   },
   "hostRequirements": { "cpus": 4, "memory": "8gb" },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends libfreetype6 fontconfig fonts-dejavu-core && ./gradlew --no-daemon compileTestKotlin"
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake g++ libclang-dev && cargo build --release"
 }

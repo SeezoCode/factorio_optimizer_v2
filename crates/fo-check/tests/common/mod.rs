@@ -1,6 +1,7 @@
 //! What the parity tests share: the repository, the golden files tests/golden/check/dump.py wrote, the run folders
 //! they were made from (the small ones in tests/golden/check/runs, Pyanodon factories in solves/, local only: a missing
-//! one is skipped), and paths written as <RUN>, <TMP> and <REPO>.
+//! one is skipped), and paths written as <RUN>, <TMP> and <REPO>. dump.py and the Python scripts it ran, which the test
+//! files name, were removed on 2026-12-06; they are in the history up to commit a1f46bc.
 #![allow(dead_code)]
 
 use flate2::read::GzDecoder;

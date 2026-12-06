@@ -480,7 +480,7 @@ fn run(py: bool) {
         s.ends_with(".json.gz") && s.contains(&filter) && s.starts_with("py_") == py
     });
     files.sort();
-    assert!(py || files.len() >= 20 || !filter.is_empty(), "golden layouts missing: run tests/golden/make.sh");
+    assert!(py || files.len() >= 20 || !filter.is_empty(), "golden layouts missing from tests/golden/validate");
     // Deep belt chains: the rate walk recurses (as the Kotlin version did).
     let tally = std::thread::Builder::new()
         .stack_size(512 << 20)

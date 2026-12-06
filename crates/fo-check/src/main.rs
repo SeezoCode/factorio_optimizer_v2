@@ -600,7 +600,7 @@ fn pack_cmd(mut args: Vec<String>) -> Result<i32> {
     let env = GameEnv::from_env();
     let build = take_value(&mut args, "--build")?.map_or_else(|| env.repo.join("build"), PathBuf::from);
     positionals(args, 0, 0, "fo-check pack [--build DIR]")?;
-    println!("{}", pack::pack(&env.repo.join("tools/factory-flow"), &build)?.display());
+    println!("{}", pack::pack(&env.repo.join(fo_check::mods::FLOW_MOD.dir), &build)?.display());
     Ok(0)
 }
 

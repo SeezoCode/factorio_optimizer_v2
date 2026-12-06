@@ -18,8 +18,8 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// Where the game is, where its user folder with the mods is, and the repository (for the check's own mod and the
-/// mods it installs beside it: tools/factorio-verify, tools/factory-flow, tools/flow-combinator; and data files a job
-/// names by a relative path).
+/// mods it installs beside it: mods/factorio-optimizer-verify, mods/factory-flow, mods/flow-combinator; and data
+/// files a job names by a relative path).
 #[derive(Clone, Debug)]
 pub struct GameEnv {
     /// The game binary (FACTORIO).

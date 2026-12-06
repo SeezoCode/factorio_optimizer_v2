@@ -60,8 +60,8 @@ fn tags_match_tag_py() {
         // (tag.py ran in the repository, which a relative data file is read from.)
         let recipes = recipes_for(&job, a.recipes.as_deref(), &root()).expect("recipes");
         // A base game job (no data file, no --recipes) is tagged with the built-in game data here: its makers of
-        // targets carry "target", which tag.py never gave them (it looked for data/recipes.json). Without those, the
-        // rest is tag.py's.
+        // targets carry "target", which tag.py never gave them (it looked for data/recipes.json, not there then).
+        // Without those, the rest is tag.py's.
         let base_game = job.get("data").is_none_or(|d| d.is_null()) && a.recipes.is_none();
         let failed_before = fails.len();
         match tag_run(&folder, &a, &recipes) {

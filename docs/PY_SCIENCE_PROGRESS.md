@@ -1,9 +1,10 @@
 # Py science campaign: progress by science
 
 The 11 Pyanodon sciences, each at 0.02 packs/s from `jobs/py_sciences/`, laid out by the optimizer (2% planner
-margin unless said) and run in Factorio 2.1.24 headless by `tools/factorio-verify/verify.py`. Levels from the most
-help to none are described in [CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md#help-levels-most-help-first). The table is
-written by `tools/py-campaign/progress.py`; the sections below it are written by hand as runs finish.
+margin unless said) and run in Factorio 2.1.24 headless by the in-game check (verify.py then, `fo-check` now).
+Levels from the most help to none are described in
+[CAMPAIGN_CONTEXT.md](CAMPAIGN_CONTEXT.md#help-levels-most-help-first). The table is written by `fo results`
+(progress.py then); the sections below it are written by hand as runs finish.
 
 <!-- campaign:start -->
 | Science | Machines | Fairest pass | L5 fed | L4 ideal | L3s rules+starters | L2s mod+starters | L1s built+starters | L3 rules | L2 mod | L1c circuit | L1 built | L0 plain |
@@ -26,7 +27,7 @@ Updated 2026-12-04 19:55 UTC. Hours are game hours (warm-up included); a pass is
 ## Phase 2: L1 through circuit control (to 2026-12-06 19:00 UTC)
 
 The user extended the campaign by a week with a new goal: each science at **L1**, real parts only, the factory run
-by circuits. The tool for that is **tools/flow-combinator**, a small mod of our own: a combinator that runs a program
+by circuits. The tool for that is **mods/flow-combinator**, a small mod of our own: a combinator that runs a program
 on what its wires carry (red and green apart) and sets its own output signals, nothing else. Level **L1c (circuit)**:
 the check puts one beside each machine. Its red wire is the machine's own network (the machine reads out its
 contents, its working signal and its recipe-finished pulse; it and its inserters read their enable signals there);
@@ -88,8 +89,9 @@ carrier kit and the flags are listed with each science below.
   own tile get a chest there, emptied into their output every ten ticks (they had been held to about one item a
   second); "waiting for space in destination" counts as a full output; the relief limit is one craft for them.
 - Levels L3s, L2s and L1s (the level's help plus loop starters all along); the end-of-run rule in the verdict.
-- Tools: the scheduler (`tools/py-campaign/launch.py`), the results table (`progress.py`), the builds page
-  (`builds_page.py`), probes for live runs (`tools/factorio-verify/probes/`).
+- Tools: the scheduler (launch.py; now the queue of `fo serve`), the results table and the builds page
+  (progress.py, builds_page.py; now `fo results`), probes for live runs (now in mods/factorio-optimizer-verify/probes/,
+  run with `fo-check probe`).
 
 **What would come next**, in the order it would pay:
 

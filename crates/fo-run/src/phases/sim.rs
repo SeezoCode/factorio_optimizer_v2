@@ -77,7 +77,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
     let dir = ctx.run.dir(Phase::Sim);
     write_gz(&dir.join("model.json.gz"), &built.model)?;
 
-    // The Lua flow programs (tools/flow-combinator/programs) for levels with flow combinators.
+    // The Lua flow programs (mods/flow-combinator/programs) for levels with flow combinators.
     let programs = find_programs(&env.repo).unwrap_or_default();
     let sim_opts = flow_sim::run::Options { seed: Some(7), ..Default::default() };
     let warmup = prepared.params["warmup_s"].as_f64().unwrap_or(level.warmup_s as f64);
