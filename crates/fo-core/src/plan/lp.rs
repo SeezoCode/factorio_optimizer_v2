@@ -1151,6 +1151,9 @@ fn balance_exactly(
                 eprintln!("  balance: {} {:.4} -> {:.4} machines", choices[k].recipe.name, a, b);
             }
         }
+        for k in (0..choices.len()).filter(|&k| from.x[k] > EPS && from.x[k] < MIN_CRAFTS) {
+            eprintln!("  balance: below the floor: {} at {:e} crafts/s -> {:e}", choices[k].recipe.name, from.x[k], sol.x[k]);
+        }
         for (i, v) in &sol.s {
             let was = from.s.get(i).copied().unwrap_or(0.0);
             if (v - was).abs() > 1e-6 {
