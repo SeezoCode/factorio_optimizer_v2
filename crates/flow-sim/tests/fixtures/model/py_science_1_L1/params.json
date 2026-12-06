@@ -1,0 +1,616 @@
+{
+ "belt_stack_size": 1,
+ "bootstrap": true,
+ "carrier_kit": "warmup",
+ "demand_of": {
+  "Moss-4-without-sludge": {
+   "coarse": 0.031089565147175074,
+   "limestone": 0.02072637676478338,
+   "stone": 0.04145275352956676
+  },
+  "acid-gas-fawogae": {
+   "fawogae": 0.001498978543833651,
+   "sulfur": 0.001498978543833651
+  },
+  "agar": {
+   "seaweed": 0.14369827495930448
+  },
+  "benzene-aromatics": {
+   "nexelit-plate": 0.00038055555555555336
+  },
+  "cadaveric-processing-03": {
+   "cadaveric-arum": 0.00859261668691796
+  },
+  "cellulose-02": {
+   "sodium-hydroxide": 0.059691965082576154,
+   "wood": 0.1989732169419205
+  },
+  "clean-nexelit": {
+   "nexelit-ore": 0.006471705397983384
+  },
+  "coal-gas": {
+   "coal": 0.08125840320526807
+  },
+  "copper-plate": {
+   "copper-ore": 0.23402420123117204
+  },
+  "creamy-latex": {
+   "limestone": 0.0034592920835684305,
+   "saps": 0.0034592920835684305
+  },
+  "ethylene-from-fruit": {
+   "yotoi-fruit": 0.004154541963109145
+  },
+  "fawogae-substrate": {
+   "cellulose": 0.03823406913785923,
+   "moss": 0.06372344856309872,
+   "petri-dish-bacteria": 0.02548937942523949
+  },
+  "fertilizer-3": {
+   "ash": 0.012383476989970001,
+   "biomass": 0.012383476989970001,
+   "seaweed": 0.0061917384949850005,
+   "urea": 0.0012383476989970001
+  },
+  "fluidize-coke": {
+   "coke": 0.04684307949480159,
+   "copper-plate": 0.028105847696880952
+  },
+  "glass-1": {
+   "ore-quartz": 1.339543768346954
+  },
+  "hotair-flask": {
+   "stopper": 0.028321532694710543
+  },
+  "latex": {
+   "latex-slab": 0.001596647499547828
+  },
+  "latex-slab": {
+   "sodium-alginate": 0.0016618167852436578
+  },
+  "nexelit-plate-2": {
+   "clean-nexelit": 0.0018000000000000002
+  },
+  "petri-dish": {
+   "agar": 0.027612609698062434,
+   "empty-petri-dish": 0.027612609698062434
+  },
+  "petri-dish-bacteria": {
+   "petri-dish": 0.02652976225892273
+  },
+  "polybutadiene": {
+   "titanium-plate": 0.004527771893062971
+  },
+  "py-science-pack-1": {
+   "fawogae-substrate": 0.12244897959183675,
+   "flask": 0.020408163265306124
+  },
+  "py-sodium-hydroxide": {
+   "salt": 0.06474762872611929
+  },
+  "redhot-coke": {
+   "coal": 0.4857773928362837
+  },
+  "rubber-04": {
+   "carbon-black": 0.001150525404085935,
+   "latex": 0.00153403387211458
+  },
+  "seaweed-3-dry": {
+   "fertilizer": 0.005948925220671864
+  },
+  "slacked-lime-from-seaweed": {
+   "coal": 0.032326943508034355,
+   "seaweed": 0.012930777403213743
+  },
+  "sodium-alginate": {
+   "limestone": 0.006918584167136861,
+   "seaweed": 0.008648230208921076,
+   "stone": 0.008648230208921076
+  },
+  "stopper-2": {
+   "rubber": 0.01473875681051263
+  },
+  "styrene": {
+   "iron-oxide": 0.000399161874886957
+  },
+  "titanium-plate-1": {
+   "ore-titanium": 0.047125789091063575
+  },
+  "warm-air-1": {
+   "warm-stone-brick": 0.04912918936837543
+  },
+  "warm-stone-brick-1": {
+   "stone-brick": 0.049129189368375445
+  }
+ },
+ "exit_catalyst": true,
+ "inserter_capacity": 7,
+ "loop_first": {
+  "inside": {
+   "seaweed": {
+    "fertilizer-3": true,
+    "slacked-lime-from-seaweed": true
+   }
+  },
+  "outside": {
+   "seaweed": {
+    "agar": true,
+    "sodium-alginate": true
+   }
+  },
+  "window": 1800
+ },
+ "measure_s": 79200.0,
+ "mixed_at": [
+  [
+   20.5,
+   138.5
+  ]
+ ],
+ "overflow": [
+  "agar",
+  "ash",
+  "biomass",
+  "carbon-black",
+  "cellulose",
+  "clean-nexelit",
+  "coarse",
+  "coke",
+  "copper-plate",
+  "empty-petri-dish",
+  "fawogae",
+  "fawogae-substrate",
+  "fertilizer",
+  "flask",
+  "iron-oxide",
+  "latex",
+  "latex-slab",
+  "limestone",
+  "moss",
+  "nexelit-plate",
+  "petri-dish",
+  "petri-dish-bacteria",
+  "rubber",
+  "saps",
+  "seaweed",
+  "sodium-alginate",
+  "sodium-hydroxide",
+  "stopper",
+  "titanium-plate",
+  "urea"
+ ],
+ "overflow_at": [
+  [
+   53.5,
+   138.5
+  ],
+  [
+   47.5,
+   138.5
+  ],
+  [
+   22.5,
+   138.5
+  ],
+  [
+   55.5,
+   138.5
+  ],
+  [
+   45.5,
+   138.5
+  ],
+  [
+   15.5,
+   138.5
+  ],
+  [
+   8.5,
+   138.5
+  ],
+  [
+   51.5,
+   138.5
+  ],
+  [
+   48.5,
+   138.5
+  ],
+  [
+   12.5,
+   138.5
+  ],
+  [
+   19.5,
+   138.5
+  ],
+  [
+   37.5,
+   138.5
+  ],
+  [
+   44.5,
+   138.5
+  ],
+  [
+   120.5,
+   138.5
+  ],
+  [
+   127.5,
+   138.5
+  ],
+  [
+   117.5,
+   138.5
+  ],
+  [
+   94.5,
+   138.5
+  ],
+  [
+   91.5,
+   138.5
+  ],
+  [
+   105.5,
+   138.5
+  ],
+  [
+   109.5,
+   138.5
+  ],
+  [
+   101.5,
+   138.5
+  ],
+  [
+   96.5,
+   138.5
+  ],
+  [
+   92.5,
+   138.5
+  ],
+  [
+   88.5,
+   138.5
+  ],
+  [
+   110.5,
+   138.5
+  ],
+  [
+   121.5,
+   138.5
+  ],
+  [
+   122.5,
+   138.5
+  ],
+  [
+   78.5,
+   138.5
+  ],
+  [
+   104.5,
+   138.5
+  ],
+  [
+   107.5,
+   138.5
+  ],
+  [
+   97.5,
+   138.5
+  ]
+ ],
+ "prime_all": true,
+ "pull_built": true,
+ "real_voids": true,
+ "relief": true,
+ "relief_exits": true,
+ "reserve": 4,
+ "reserve_built": 4,
+ "reserve_self": true,
+ "seed_carriers": [
+  "stone-brick",
+  "warm-stone-brick"
+ ],
+ "seed_rates": {
+  "Moss-4-without-sludge": {
+   "carbon-dioxide": 0.20726376764783383,
+   "coarse": 0.031089565147175074,
+   "limestone": 0.02072637676478338,
+   "muddy-sludge": 0.20726376764783383,
+   "stone": 0.04145275352956676
+  },
+  "acid-gas-fawogae": {
+   "fawogae": 0.001498978543833651,
+   "oxygen": 0.03747446359584128,
+   "sulfur": 0.001498978543833651
+  },
+  "agar": {
+   "seaweed": 0.14369827495930448,
+   "steam": 2.87396549918609
+  },
+  "benzene-aromatics": {
+   "aromatics": 0.038055555555555336,
+   "nexelit-plate": 0.00038055555555555336,
+   "steam": 0.05708333333333301
+  },
+  "cadaveric-processing-03": {
+   "cadaveric-arum": 0.00859261668691796
+  },
+  "carbon-black": {
+   "anthracene-oil": 0.059874281233043565,
+   "vacuum": 0.029937140616521783
+  },
+  "cellulose-02": {
+   "sodium-hydroxide": 0.059691965082576154,
+   "wood": 0.1989732169419205
+  },
+  "clean-nexelit": {
+   "nexelit-ore": 0.006471705397983384,
+   "water": 0.21572351326611278
+  },
+  "coal-gas": {
+   "coal": 0.08125840320526807
+  },
+  "copper-plate": {
+   "copper-ore": 0.23402420123117204
+  },
+  "creamy-latex": {
+   "limestone": 0.0034592920835684305,
+   "saps": 0.0034592920835684305,
+   "water": 0.17296460417842152
+  },
+  "electric-boiler-water-to-steam": {
+   "water": 3.050683478744705
+  },
+  "empty-petri-dish": {
+   "molten-glass": 1.4369827495930452,
+   "tar": 4.310948248779136
+  },
+  "ethylene-from-fruit": {
+   "yotoi-fruit": 0.004154541963109145
+  },
+  "fawogae": {
+   "water": 0.17551815092337905
+  },
+  "fawogae-substrate": {
+   "cellulose": 0.03823406913785923,
+   "moss": 0.06372344856309872,
+   "petri-dish-bacteria": 0.02548937942523949
+  },
+  "fertilizer-3": {
+   "ash": 0.012383476989970001,
+   "biomass": 0.012383476989970001,
+   "seaweed": 0.0061917384949850005,
+   "urea": 0.0012383476989970001
+  },
+  "fluidize-coke": {
+   "coke": 0.04684307949480159,
+   "copper-plate": 0.028105847696880952
+  },
+  "formamide": {
+   "ammonia": 0.1800243839408061,
+   "carbon-dioxide": 0.1800243839408061,
+   "methanol": 0.1800243839408061
+  },
+  "formic-acid": {
+   "formamide": 0.17296460417842155,
+   "sulfuric-acid": 0.08648230208921077,
+   "water": 0.17296460417842155
+  },
+  "geo-he-00": {
+   "geothermal-water": 0.17296460417842155
+  },
+  "glass-1": {
+   "ore-quartz": 1.339543768346954,
+   "tar": 55.81432368112308
+  },
+  "hotair-flask": {
+   "hot-air": 0.3540191586838818,
+   "molten-glass": 0.7080383173677636,
+   "stopper": 0.028321532694710543,
+   "tar": 1.0620574760516452
+  },
+  "hydrogen": {
+   "water": 1.1264044183154347
+  },
+  "latex": {
+   "latex-slab": 0.001596647499547828,
+   "steam": 0.2394971249321742
+  },
+  "latex-slab": {
+   "creamy-latex": 0.16618167852436577,
+   "formic-acid": 0.16618167852436577,
+   "sodium-alginate": 0.0016618167852436578
+  },
+  "nexelit-plate-2": {
+   "clean-nexelit": 0.0018000000000000002
+  },
+  "petri-dish": {
+   "agar": 0.027612609698062434,
+   "empty-petri-dish": 0.027612609698062434
+  },
+  "petri-dish-bacteria": {
+   "petri-dish": 0.02652976225892273
+  },
+  "polybutadiene": {
+   "aromatics": 0.9055543786125941,
+   "titanium-plate": 0.004527771893062971,
+   "water": 4.527771893062971
+  },
+  "py-science-pack-1": {
+   "fawogae-substrate": 0.12244897959183675,
+   "flask": 0.020408163265306124
+  },
+  "py-sodium-hydroxide": {
+   "salt": 0.06474762872611929,
+   "slacked-lime": 0.32373814363059644
+  },
+  "redhot-coke": {
+   "coal": 0.4857773928362837,
+   "steam": 4.090756992305547
+  },
+  "rubber-04": {
+   "carbon-black": 0.001150525404085935,
+   "dms": 0.01150525404085935,
+   "latex": 0.00153403387211458,
+   "polybutadiene": 0.01917542340143225,
+   "styrene": 0.01917542340143225
+  },
+  "seaweed-3-dry": {
+   "carbon-dioxide": 0.5948925220671865,
+   "fertilizer": 0.005948925220671864,
+   "slacked-lime": 0.29744626103359323
+  },
+  "slacked-lime-from-seaweed": {
+   "coal": 0.032326943508034355,
+   "oxygen": 0.32326943508034356,
+   "seaweed": 0.012930777403213743,
+   "water": 0.6465388701606871
+  },
+  "sodium-alginate": {
+   "limestone": 0.006918584167136861,
+   "seaweed": 0.008648230208921076,
+   "stone": 0.008648230208921076,
+   "water": 0.17296460417842152
+  },
+  "stopper-2": {
+   "rubber": 0.01473875681051263
+  },
+  "styrene": {
+   "benzene": 0.01995809374434785,
+   "ethylene": 0.01995809374434785,
+   "iron-oxide": 0.000399161874886957,
+   "steam": 0.01995809374434785
+  },
+  "sulfuric-acid-01": {
+   "acidgas": 0.1800243839408061,
+   "water": 0.1800243839408061
+  },
+  "tar-distilation": {
+   "tar": 3.5779438826033676
+  },
+  "tar-refining": {
+   "steam": 0.0830908392621829,
+   "tar": 0.0830908392621829
+  },
+  "titanium-plate-1": {
+   "ore-titanium": 0.047125789091063575
+  },
+  "warm-air-1": {
+   "pressured-air": 0.36846892026281575,
+   "warm-stone-brick": 0.04912918936837543
+  },
+  "warm-stone-brick-1": {
+   "coke-oven-gas": 0.982583787367509,
+   "stone-brick": 0.049129189368375445
+  },
+  "waste-water-urea": {
+   "waste-water": 0.02577785006075388
+  }
+ },
+ "seed_stop": 7200.0,
+ "seeds": [
+  "seaweed",
+  "warm-stone-brick"
+ ],
+ "self_exit_built": true,
+ "sink_rates": {
+  "mixed-1": 0.13180922680346221,
+  "py-science-pack-1": 0.020408163265306124
+ },
+ "source_rates": [
+  [
+   10.5,
+   138.5,
+   "cadaveric-arum",
+   0.00859261668691796
+  ],
+  [
+   13.5,
+   138.5,
+   "coal",
+   0.4857773928362837
+  ],
+  [
+   6.5,
+   138.5,
+   "yotoi-fruit",
+   0.004154541963109145
+  ],
+  [
+   49.5,
+   138.5,
+   "ore-quartz",
+   1.339543768346954
+  ],
+  [
+   26.5,
+   138.5,
+   "ore-titanium",
+   0.047125789091063575
+  ],
+  [
+   115.5,
+   138.5,
+   "stone",
+   0.050100983738487835
+  ],
+  [
+   99.5,
+   138.5,
+   "sulfur",
+   0.001498978543833651
+  ],
+  [
+   118.5,
+   138.5,
+   "wood",
+   0.1989732169419205
+  ],
+  [
+   111.5,
+   138.5,
+   "nexelit-ore",
+   0.006471705397983384
+  ],
+  [
+   87.5,
+   138.5,
+   "coal",
+   0.11358534671330242
+  ],
+  [
+   112.5,
+   138.5,
+   "copper-ore",
+   0.23402420123117204
+  ],
+  [
+   116.5,
+   138.5,
+   "salt",
+   0.06474762872611929
+  ]
+ ],
+ "speed": 1000,
+ "target_at": [
+  [
+   129.5,
+   16.5
+  ]
+ ],
+ "targets": [
+  "py-science-pack-1"
+ ],
+ "void_except": {
+  "stone-brick": true,
+  "warm-stone-brick": true
+ },
+ "warmup_s": 7200.0
+}

@@ -93,7 +93,7 @@ fn the_flow_model_passes_a_valid_factory_at_level_1c() {
     let log = log_of(&run, Phase::Sim);
     assert_eq!(o.state, "done", "{}\n{log}", o.summary);
     assert!(o.summary.starts_with("L1c: PASS"), "{}\n{log}", o.summary);
-    assert!(!log.contains("not in the model"), "{log}");
+    assert!(!log.contains("is not built from the layout"), "{log}");
     let report: Value =
         serde_json::from_str(&std::fs::read_to_string(run.dir(Phase::Sim).join("report.json")).unwrap()).unwrap();
     assert_eq!(report["pass"], true);

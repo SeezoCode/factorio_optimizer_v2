@@ -7,10 +7,11 @@
 //! against its plan, the verdict), sim/verdict.json (the verdict in brief, for the page) and sim/model.json.gz (the model document, to run again with the `flow-sim`
 //! binary). Commands: stop (the report then covers the part that ran).
 //!
-//! The model builds the flow-control parts of the built levels (L1c's flow combinators, L1 and L1s's pull, exit and
-//! relief deciders) as the check builds them; what it does not build (the script rules and virtual robots of levels 2
-//! to 5, reserve gates, sinkholes for real voids, helper poles) is left out, and the phase says so ("not in the
-//! model").
+//! The model builds the parts of the built levels as the check builds them (L1c's flow combinators; L1 and L1s's
+//! pull, exit and relief deciders and reserve gates; real voids and helper poles); what it does not build (the
+//! script rules and virtual robots of levels 2 to 5, belt_hold) is left out, and the phase says so ("model: params.X
+//! is not built from the layout"), as it says where the check's own build leaves a machine's flow combinator out
+//! (no room for it, a rocket silo's left without a program).
 
 use super::{Ctx, Outcome};
 use crate::rundir::Phase;
@@ -67,7 +68,7 @@ pub fn run(ctx: &Ctx) -> Result<Outcome> {
         fixed(t_build.elapsed().as_secs_f64(), 1)
     ));
     for w in &built.warnings {
-        ctx.say(&format!("not in the model: {w}"));
+        ctx.say(&format!("model: {w}"));
     }
     let dir = ctx.run.dir(Phase::Sim);
     write_gz(&dir.join("model.json.gz"), &built.model)?;

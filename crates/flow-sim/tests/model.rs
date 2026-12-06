@@ -180,6 +180,15 @@ fn calibration_py_automation_built() {
     calibrate("py_automation_L1", 2.0);
 }
 
+/// Level L1 on Py science 1 (solves/py1_L1d, 2,540 entities): relief exits (a fast inserter, the steel chest that
+/// took the infinity chest's place and deciders at seven machines; the spore collector, with no room, goes without),
+/// the moss farm's self exit for the coarse it gives back, gas vents and sinkholes where the fluid ports find room,
+/// and the demand and pull deciders (157 deciders in all), as the game check builds them.
+#[test]
+fn calibration_py_science_1_built() {
+    calibrate("py_science_1_L1", 1.0);
+}
+
 /// params.reserve_built's gates, which the check sets ten seconds into its run (after its export at the build): on
 /// the same Py layout with params.reserve_items (a gate past the last user of every item on each belt network), the
 /// belts' circuit settings and wires as the game's export 1,481 ticks into the run has them (live_belts.json.gz, its

@@ -253,13 +253,8 @@ impl Builder<'_> {
                     break 'sides;
                 }
             }
-            let (Some(ins), Some(chest)) = (ins, chest) else {
-                self.warnings.push(format!(
-                    "no room for a relief exit at {} at {:?}",
-                    self.s.ents[e].name, self.machines[k].pos
-                ));
-                continue;
-            };
+            // (No room: the check counts it and the machine goes without, in the game as here.)
+            let (Some(ins), Some(chest)) = (ins, chest) else { continue };
             // (A plain chest in its place, emptied and counted by the check.)
             let cpos = self.s.ents[chest].pos;
             self.s.destroy(chest);
