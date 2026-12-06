@@ -288,9 +288,9 @@ against a fake game and its RCON). The fetch tests use a fake site and clock: no
 search pages are hand-made fixtures shaped like the site's (fo-blueprints/tests/fixtures).
 
 Compared with the Python tools on the 22 repository blueprints with a run folder (tests/golden/check/runs,
-docs/examples, docs/status) and on one community blueprint fetched live:
+docs/examples, docs/status) and on community blueprints fetched live (7 records, below):
 
-- analyze: the same metrics on 20 of them and on the community one. The two that differ are Python bugs 1 and 4:
+- analyze: the same metrics on 20 of them and on every community one. The two that differ are Python bugs 1 and 4:
   gleba_agricultural_carbon_fiber (jellynut-seed 6.0 → 0.12/s and yumako-seed 27 → 0.54/s, the seeds' 2 %
   probability) and metallurgic_science (inputs: lava 834.9 → 815.5/s and calcite 1.67 → 1.63/s; bottleneck "carbon"
   → "carbon, molten-copper-from-lava").
@@ -303,7 +303,13 @@ docs/examples, docs/status) and on one community blueprint fetched live:
   two_science_per_second, six_science_ore_*: 400-830 electric furnaces) and chemical_science. Their furnaces carry no
   recipe: the blueprints predate the optimizer's furnace tag, and one --furnace-recipe cannot name iron, copper,
   steel and bricks at once. So their plate lines look like inputs, to both. Where the two feed different lines
-  there, it is the candidate rule (testcopy bug 5).
+  there, it is the candidate rule (testcopy bug 5). On the live community blueprint both feed and sink the same.
+- benchmark: docs/community_benchmark/designs.json (15 designs from 6 books, records fetched live into a scratch
+  cache; no optimizer runs of these jobs here, so the solver columns are empty in both). The first and third tables
+  are the same line for line. The second differs only by the header fix (benchmark bug 3). `--json` is the same but
+  for the rounding, the favourites count on the row and the added `pattern_counts`.
+- fetch: a live search ("green circuit", 2.0) and 7 downloads through this environment's proxy worked, at the 2 s
+  pace. fetch.py `get` read the same records from the same cache (the file layout is shared).
 
 Differences on purpose:
 
