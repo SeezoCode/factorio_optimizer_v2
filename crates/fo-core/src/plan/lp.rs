@@ -957,8 +957,16 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
     };
     // Again from the best so far while that improves: its cost bounds each recipe's machines (see the program) far
     // more tightly than the rounds' start did, so the next search starts from a relaxation closer to whole machines.
+    // Each time with the best's substitutes beside the candidates ([substitutes]).
+    let mut cands: Vec<usize> = f.cands.to_vec();
     for round in 2..=FIXED_CHARGE_ROUNDS {
-        let Some(next) = fixed_charge_solved(FixedCharge { start: &cur.all, ..f }) else { break };
+        let added = substitutes(&cur.on, &cands, f);
+        if std::env::var("FO_PLAN_TRACE").is_ok() {
+            let names: Vec<&str> = added.iter().map(|&k| f.choices[k].recipe.name.as_str()).collect();
+            eprintln!("planner: fixed charge, round {round}: {} substitutes [{}]", added.len(), names.join(", "));
+        }
+        cands.extend(added);
+        let Some(next) = fixed_charge_solved(FixedCharge { start: &cur.all, cands: &cands, ..f }) else { break };
         if std::env::var("FO_PLAN_TRACE").is_ok() {
             eprintln!("planner: fixed charge, round {round}: objective {} -> {}", cur.objective, next.objective);
         }
@@ -971,6 +979,39 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
         let _ = std::fs::write(c, serde_json::to_string(&cur).unwrap_or_default());
     }
     Some(cur)
+}
+
+/// The recipes not among [cands] that could stand in for some of [sol]'s: each takes only what [sol]'s recipes make
+/// or the block is supplied, and makes something they use or a target. Needing nothing new, one of them can replace a
+/// chain at one machine (Py science 1: sap-01, a sap extractor its trees are put in once, for the four recipes of a
+/// sap tree farm). The plain program never runs such a one when the chain costs less a sap in fractions of machines,
+/// so the rounds never touch it. Py science 1, from the searches' best without them (58 recipes, objective 303.7): 87
+/// substitutes, and the next search 170.3 with 27 recipes (Kotlin's plan: 50 recipes, its sap-01 a lucky touch of its
+/// rounds). Those of the rounds' best instead (217 recipes) were 1331, a program twice the size that found no better
+/// than 337.4 in 50 minutes.
+fn substitutes(sol: &Sol, cands: &[usize], f: FixedCharge) -> Vec<usize> {
+    let mut made: HashSet<&str> = f.supply_allowed.iter().map(|s| s.as_str()).collect();
+    let mut used: HashSet<&str> = f.targets.keys().map(|s| s.as_str()).collect();
+    for (k, &v) in sol.x.iter().enumerate() {
+        if v <= EPS {
+            continue;
+        }
+        for (i, &n) in &f.net[k] {
+            if n > 0.0 {
+                made.insert(i.as_str());
+            } else if n < 0.0 {
+                used.insert(i.as_str());
+            }
+        }
+    }
+    let known: HashSet<usize> = cands.iter().copied().collect();
+    (0..f.choices.len())
+        .filter(|k| !known.contains(k))
+        .filter(|&k| {
+            f.net[k].iter().all(|(i, &n)| n >= 0.0 || made.contains(i.as_str()))
+                && f.net[k].iter().any(|(i, &n)| n > 0.0 && used.contains(i.as_str()))
+        })
+        .collect()
 }
 
 /// Searches of the fixed-charge program at most, each from the best of the one before (see [fixed_charge]).
@@ -1035,8 +1076,8 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     // positive or zero, so a recipe of a better solution costs (its crafts and its fixed charge) no more than the start's
     // whole objective. At most 500 machines all the same. The smaller big is, the closer the relaxation the solver
     // branches on is to whole machines (at 500 machines for every recipe, a recipe's fixed charge in the relaxation was
-    // 1/500 of a machine for each machine it ran): Py science 1 at its 5000 nodes, 515.8 with 500, Kotlin's (SCIP's,
-    // at 20000 nodes) 278.7.
+    // 1/500 of a machine for each machine it ran). Py science 1's first search, 5000 nodes: 515.8 with 500, 339.9 with
+    // this bound; the next from there 303.7 (Kotlin's SCIP at 20000 nodes: 278.7, with sap-01 among its recipes).
     let start_cost: f64 = start.iter().enumerate().map(|(c, v)| p.cost(c) * v).sum();
     for (j, &k) in f.cands.iter().enumerate() {
         let mt = f.choices[k].machine_time();
