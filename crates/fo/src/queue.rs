@@ -120,7 +120,12 @@ impl Queue {
             phase,
             limit_s: opts.limit_s,
             until_stopped: opts.until_stopped,
-            threads: if matches!(phase, Phase::Plan | Phase::Emit) { 1 } else { threads },
+            threads: match phase {
+                // The planner's integer program runs its searches side by side: no more threads than searches.
+                Phase::Plan => threads.min(dir.tuning().map_or(1, |t| t.planner.fixed_charge_searches.max(1) as i32)),
+                Phase::Emit => 1,
+                _ => threads,
+            },
             fresh: opts.fresh,
             level: opts.level.clone(),
             check_flags: opts.check_flags.clone(),

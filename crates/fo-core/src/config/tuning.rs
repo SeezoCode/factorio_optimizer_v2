@@ -81,11 +81,15 @@ pub struct PlannerTuning {
     /// for 302.0, 20 000 (the Kotlin version's) 107 s for 295.3. The whole plan at 5000 nodes in the cloud container
     /// (4 shared cores): 573 s, 29 machines.
     pub fixed_charge_nodes: i64,
-    /// Searches of that program at most. Each after the first starts from the best so far, whose cost bounds every
+    /// Rounds of that program at most. Each after the first starts from the best so far, whose cost bounds every
     /// recipe's machine count far more tightly (the program's big-M), and adds the recipes that could stand in for
     /// some of its chain: a reformulation the solver cannot make on its own. The rounds stop early once one finds
-    /// nothing cheaper. 1: one search.
+    /// nothing cheaper. 1: one round.
     pub fixed_charge_rounds: usize,
+    /// Searches of each round: this many, each with its own random seed, the best kept (seed 0 is the one search
+    /// there was before). Each is bounded by [fixed_charge_nodes] alone, so the plan is the same however many run at
+    /// once: the plan phase runs its threads' worth side by side (fo diag and the other tools: one per core).
+    pub fixed_charge_searches: usize,
     /// Share of the tiles around a machine its belt inserters may take. A recipe whose machines would need more gets
     /// more machines, each with a smaller share (fast machines with productivity need this most).
     pub access_share: f64,
@@ -133,6 +137,7 @@ impl Default for PlannerTuning {
             surplus_cost_fluid: 0.1,
             fixed_charge_nodes: 5_000,
             fixed_charge_rounds: 3,
+            fixed_charge_searches: 4,
             access_share: 0.75,
             beacon_side: true,
             di_consumers_per_producer: 0,

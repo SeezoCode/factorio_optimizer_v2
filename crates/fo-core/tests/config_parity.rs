@@ -5,9 +5,12 @@
 //! A job's checks (validate) must fail with the same message; a file that does not read as a job at all (unknown key,
 //! wrong type, missing field) must fail too, with the JSON reader's own message, which differs between the versions.
 //! Jobs load game data (process-wide tables) in turn, so everything runs in one test, in the golden file's order.
+//!
+//! A job file changed on purpose since (the campaign jobs without `search.stop_after`, 2026-12-06) differs from its
+//! golden: tests/golden/blessed/config_parity.json holds such jobs as read now (common::Blessed).
 
 mod common;
-use common::{golden, root};
+use common::{digest_of, golden, root, Blessed};
 use fo_core::config::{RunConfiguration, Tuning};
 use fo_core::util::json::to_value;
 use fo_core::util::jsoncmp::diff;
@@ -21,7 +24,8 @@ fn check(what: &str, expected: &Value, actual: &Value, failures: &mut Vec<String
 
 /// Tuning settings the Kotlin version did not have (section, key, default): added to its dumps before comparing, so a
 /// new setting is declared here and every other value is still compared.
-const RUST_ONLY_TUNING: &[(&str, &str, i64)] = &[("planner", "fixed_charge_rounds", 3)];
+const RUST_ONLY_TUNING: &[(&str, &str, i64)] =
+    &[("planner", "fixed_charge_rounds", 3), ("planner", "fixed_charge_searches", 4)];
 
 fn with_rust_only(kotlin: &Value) -> Value {
     let mut t = kotlin.clone();
@@ -65,6 +69,7 @@ fn jobs_and_tuning_read_as_in_kotlin() {
 
     let jobs = g["jobs"].as_array().unwrap();
     assert!(jobs.len() > 90, "golden jobs: {}", jobs.len());
+    let mut blessed = Blessed::load("config_parity");
     let mut read = 0;
     for case in jobs {
         let file = case[0].as_str().unwrap();
@@ -72,18 +77,23 @@ fn jobs_and_tuning_read_as_in_kotlin() {
         match (exp.get("ok"), RunConfiguration::load(file)) {
             (Some(job), Ok(c)) => {
                 read += 1;
-                check(file, job, &to_value(&c), &mut failures);
+                let mut differs = Vec::new();
+                let ours = to_value(&c);
+                check(file, job, &ours, &mut differs);
                 let weave = c.weave().map(|t| json!([t.key, t.throughput]));
-                check(&format!("{} weave", file), &exp["weave"], &json!(weave), &mut failures);
+                check(&format!("{} weave", file), &exp["weave"], &json!(weave), &mut differs);
                 check(
                     &format!("{} module quality", file),
                     &exp["module_quality"],
                     &json!(c.module_quality()),
-                    &mut failures,
+                    &mut differs,
                 );
                 let rr: Vec<Value> = c.reserved_rects(40, 30).iter().map(|r| json!([r.x, r.y, r.w, r.h])).collect();
-                check(&format!("{} reserved", file), &exp["reserved"], &json!(rr), &mut failures);
-                check(&format!("{} B14", file), &exp["b14"], &json!(c.trick("B14")), &mut failures);
+                check(&format!("{} reserved", file), &exp["reserved"], &json!(rr), &mut differs);
+                check(&format!("{} B14", file), &exp["b14"], &json!(c.trick("B14")), &mut differs);
+                let all = json!([ours, weave, c.module_quality(), rr, c.trick("B14")]).to_string();
+                let d = (!differs.is_empty()).then(|| differs.join("\n"));
+                failures.extend(blessed.check(file, d, digest_of(&all)));
             }
             (None, Err(e)) => {
                 let theirs = exp["error"].as_str().unwrap();
@@ -100,6 +110,7 @@ fn jobs_and_tuning_read_as_in_kotlin() {
             (None, Ok(_)) => failures.push(format!("{}: accepted, Kotlin refused it: {}", file, exp["error"])),
         }
     }
+    blessed.save();
     assert!(read > 60, "jobs read: {}", read);
     assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.join("\n"));
 }

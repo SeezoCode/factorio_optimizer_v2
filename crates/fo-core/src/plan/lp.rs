@@ -13,7 +13,7 @@ use crate::data::game;
 use crate::data::temperatures::game_name;
 use crate::emit::split_quality;
 use crate::plan::modules::{farm_module, module_productivity, module_speed, needs_modules, planned_beacons};
-use crate::plan::solver::{Options, Program, Solution, Status};
+use crate::plan::solver::{Options, Program, Solution, Status, TracePoint, Tracer};
 use crate::util::fmt::fixed;
 use crate::util::kotlin_list;
 use anyhow::{bail, Result};
@@ -446,11 +446,88 @@ fn solved(st: Status) -> bool {
     st == Status::Optimal || st == Status::Feasible
 }
 
+/// How the planner runs, not what it plans: the plan is the same whatever these are.
+#[derive(Clone, Debug, Default)]
+pub struct PlanRun {
+    /// The integer program's searches ([PlannerTuning::fixed_charge_searches]) at once; 0: one per core.
+    pub threads: usize,
+    /// Where the planner reports its steps as it goes ([PlanStep]).
+    pub on_step: Option<StepSink>,
+}
+
+/// A sink for [PlanStep]s, called from the planner's threads.
+#[derive(Clone)]
+pub struct StepSink(pub std::sync::Arc<dyn Fn(PlanStep) + Send + Sync>);
+
+impl std::fmt::Debug for StepSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("StepSink")
+    }
+}
+
+impl PlanRun {
+    fn step(&self, step: PlanStep) {
+        if let Some(s) = &self.on_step {
+            (s.0)(step);
+        }
+    }
+
+    fn threads(&self) -> usize {
+        if self.threads > 0 {
+            self.threads
+        } else {
+            std::thread::available_parallelism().map_or(1, |n| n.get())
+        }
+    }
+}
+
+/// A step of the planner, for the plan phase's live view and plan/trace.jsonl. Costs are whole-machine costs (each
+/// recipe's machines rounded up, times their area, plus inputs and leftovers: the planner's measure), except a
+/// search's, which are its program's own objective.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct PlanStep {
+    /// "relaxed": the plain program, fractional machines; its objective is a lower bound on every plan's cost.
+    /// "round": a round of the plain program re-weighted by whole machines. "search": a search of the integer program
+    /// ([point]). "searched": a round of searches done, the best of them. "balanced": a solution balanced exactly
+    /// (each the planner tried). "chosen": the solution the plan takes.
+    pub kind: &'static str,
+    /// The re-weighting round or the integer program's round (1, 2, ...); 0 for the rest.
+    pub round: usize,
+    /// What it is ("the rounds'", "the integer program's", ...).
+    pub label: String,
+    /// Cost (see above); the relaxed program's objective for "relaxed".
+    pub cost: f64,
+    /// Recipes used (a search: the recipes the program chooses from).
+    pub recipes: usize,
+    /// Whole machines (0 where not counted).
+    pub machines: f64,
+    /// A search's progress.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub point: Option<TracePoint>,
+}
+
+impl PlanStep {
+    fn new(kind: &'static str, round: usize, label: impl Into<String>, cost: f64, recipes: usize) -> PlanStep {
+        PlanStep { kind, round, label: label.into(), cost, recipes, machines: 0.0, point: None }
+    }
+}
+
 /// Stage 1 rates: crafts/s per recipe, supply per input, output per item (see the module's description).
 pub fn solve_rates<'a>(
     data: &'a RootData,
     config: &RunConfiguration,
     tun: &PlannerTuning,
+    warn: &mut dyn FnMut(String),
+) -> Result<LpResult<'a>> {
+    solve_rates_with(data, config, tun, &PlanRun::default(), warn)
+}
+
+/// [solve_rates], run as [run] says.
+pub fn solve_rates_with<'a>(
+    data: &'a RootData,
+    config: &RunConfiguration,
+    tun: &PlannerTuning,
+    run: &PlanRun,
     warn: &mut dyn FnMut(String),
 ) -> Result<LpResult<'a>> {
     let g = game();
@@ -649,6 +726,13 @@ pub fn solve_rates<'a>(
     if !solved(sol.status) {
         bail!("{}", no_plan_message(&choices, &targets, &supply_allowed, sol.status));
     }
+    run.step(PlanStep::new(
+        "relaxed",
+        0,
+        "the plain program's (fractional machines)",
+        sol.objective,
+        x.iter().filter(|&&c| sol.value(c) > EPS).count(),
+    ));
     // Machines are whole: a recipe run at 1% of a machine costs a machine, not 1% of one. With many recipes to choose
     // from (Pyanodon's 10,000) the program above would rather run hundreds of recipes at slivers of a machine, each to
     // use up some by-product. So, for big recipe sets, it is solved again a few times with each recipe it used costed
@@ -673,8 +757,16 @@ pub fn solve_rates<'a>(
         a + b + d
     };
     let used_of = |sol: &Sol| -> Vec<usize> { (0..choices.len()).filter(|&k| sol.x[k] > EPS).collect() };
+    let machines_of = |sol: &Sol| -> f64 {
+        choices.iter().zip(&sol.x).filter(|(_, &v)| v > EPS).map(|(c, &v)| (v * c.machine_time() - 1e-6).ceil()).sum()
+    };
+    let step = |kind: &'static str, round: usize, label: &str, sol: &Sol| {
+        let cost = true_cost(sol);
+        PlanStep { machines: machines_of(sol), ..PlanStep::new(kind, round, label, cost, used_of(sol).len()) }
+    };
     let mut best = snapshot(&sol);
     let mut best_name = "the plain program's";
+    run.step(step("round", 0, best_name, &best));
     // Other solutions balanced exactly beside [best] below: the one whose balance costs least is kept (a solution's
     // cost before the balance is not its cost after: the integer program's can lean on slivers the balance has to
     // replace with whole chains of recipes).
@@ -687,7 +779,7 @@ pub fn solve_rates<'a>(
         // Each round at most 2 minutes (a re-weighted program can stall the simplex); one that runs out ends the
         // rounds.
         let round_opts = Options { time_limit: Some(120.0), ..Default::default() };
-        for _ in 0..6 {
+        for round in 1..=6 {
             for (k, c) in choices.iter().enumerate() {
                 let v = cur.x[k];
                 let m = v * c.machine_time();
@@ -710,6 +802,7 @@ pub fn solve_rates<'a>(
             }
             cur = next;
             let cost = true_cost(&cur);
+            run.step(step("round", round, "the rounds'", &cur));
             if cost < best_cost {
                 best = cur.clone();
                 best_cost = cost;
@@ -738,9 +831,13 @@ pub fn solve_rates<'a>(
                 start: &best,
                 nodes: tun.fixed_charge_nodes,
                 rounds: tun.fixed_charge_rounds,
+                searches: tun.fixed_charge_searches,
+                round: 1,
+                run,
             })
         };
         if let Some(fc) = &fc {
+            run.step(step("round", 0, "the integer program's", &fc.on));
             let cost = true_cost(&fc.on);
             if cost < best_cost {
                 others.push((best_name, std::mem::replace(&mut best, fc.on.clone())));
@@ -778,7 +875,10 @@ pub fn solve_rates<'a>(
                 );
             }
             match balance_exactly(&prog, &x, &choices, &area, from, &snapshot) {
-                Ok(e) => balanced.push((name, true_cost(&e.sol), e)),
+                Ok(e) => {
+                    run.step(step("balanced", 0, name, &e.sol));
+                    balanced.push((name, true_cost(&e.sol), e))
+                }
                 Err(st) => {
                     failed.get_or_insert(st);
                 }
@@ -806,6 +906,7 @@ pub fn solve_rates<'a>(
             best = e.sol;
         }
     }
+    run.step(step("chosen", 0, best_name, &best));
     let crafts: Vec<(RecipeChoice<'a>, f64)> =
         choices.iter().zip(&best.x).filter(|(_, v)| **v > EPS).map(|(c, v)| (c.clone(), *v)).collect();
     let supply: IndexMap<String, f64> =
@@ -932,6 +1033,11 @@ struct FixedCharge<'s, 'a> {
     nodes: i64,
     /// Searches at most (see [fixed_charge]).
     rounds: usize,
+    /// Searches of each round, each with its own seed ([Options::searches]).
+    searches: usize,
+    /// This round (1, 2, ...).
+    round: usize,
+    run: &'s PlanRun,
 }
 
 /// The planner's balance as a mixed-integer program over the candidates only: each recipe's crafts x, and y = 1 if
@@ -970,7 +1076,7 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
             eprintln!("planner: fixed charge, round {round}: {} substitutes [{}]", added.len(), names.join(", "));
         }
         cands.extend(added);
-        let Some(next) = fixed_charge_solved(FixedCharge { start: &cur.all, cands: &cands, ..f }) else { break };
+        let Some(next) = fixed_charge_solved(FixedCharge { start: &cur.all, cands: &cands, round, ..f }) else { break };
         if std::env::var("FO_PLAN_TRACE").is_ok() {
             eprintln!("planner: fixed charge, round {round}: objective {} -> {}", cur.objective, next.objective);
         }
@@ -1125,11 +1231,21 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
         hint[xj] = start[xj];
         hint[yj] = start[yj];
     }
+    let label = format!("the integer program's, round {} ({} recipes to choose from)", f.round, f.cands.len());
+    let trace = f.run.on_step.clone().map(|sink| {
+        let (round, recipes, label) = (f.round, f.cands.len(), label.clone());
+        Tracer(std::sync::Arc::new(move |p: TracePoint| {
+            (sink.0)(PlanStep { point: Some(p), ..PlanStep::new("search", round, label.clone(), p.primal, recipes) })
+        }))
+    });
     let sol = p.solve(&Options {
         time_limit: Some(1800.0),
         mip_nodes: Some(f.nodes),
         mip_integrality: Some(1e-9),
         start: Some(hint),
+        searches: f.searches,
+        threads: f.run.threads(),
+        trace,
         // (FO_MIP_DUMP=<file.mps>: the program written out, to try solver settings on it outside.)
         write_mps: std::env::var("FO_MIP_DUMP").ok(),
         ..Default::default()
@@ -1146,6 +1262,7 @@ fn fixed_charge_solved(f: FixedCharge) -> Option<FixedChargeSol> {
     if !sol.status.has_solution() {
         return None;
     }
+    f.run.step(PlanStep::new("searched", f.round, label, sol.objective, f.cands.len()));
     // A recipe the program left off (y = 0 within the solver's integrality tolerance, which solvers fill: y = 1e-10)
     // can still carry crafts of up to 500 machines times that y, a sliver it paid nothing for, that would cost a whole
     // machine in the plan (Pyanodon's chem_margin: 45 of them, 380 tiles of machines). So the solution is read both

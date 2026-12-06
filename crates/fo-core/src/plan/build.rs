@@ -6,7 +6,7 @@ use crate::data::data_model::RootData;
 use crate::data::game;
 use crate::data::game_constants::{spoils, OVERFLOW_VALVE};
 use crate::plan::launches::is_launch;
-use crate::plan::lp::{burnt_per_craft, fuel_item, fuel_per_craft, products_per_craft, solve_rates};
+use crate::plan::lp::{burnt_per_craft, fuel_item, fuel_per_craft, products_per_craft, solve_rates_with, PlanRun};
 use crate::plan::model::{
     belt_drop_rate, best_inserter_rate, inserter_count, MachineInstance, Net, Port, ProductionPlan, Rates, Role,
     Terminal, SUSHI_BELT,
@@ -30,6 +30,17 @@ pub fn build_plan_with(
     tuning: &Tuning,
     on_warn: &mut dyn FnMut(&str),
 ) -> Result<ProductionPlan> {
+    build_plan_run(data, config, tuning, &PlanRun::default(), on_warn)
+}
+
+/// [build_plan_with], run as [run] says (its threads, where its steps go).
+pub fn build_plan_run(
+    data: &RootData,
+    config: &RunConfiguration,
+    tuning: &Tuning,
+    run: &PlanRun,
+    on_warn: &mut dyn FnMut(&str),
+) -> Result<ProductionPlan> {
     check_modules(data, config)?;
     let g = game();
     let mut warnings: Vec<String> = Vec::new();
@@ -38,7 +49,7 @@ pub fn build_plan_with(
         warnings.push(w);
     };
     let pt = &tuning.planner;
-    let lp = solve_rates(data, config, pt, &mut warn)?;
+    let lp = solve_rates_with(data, config, pt, run, &mut warn)?;
     let is_fluid = |name: &str| lp.fluids.contains(name);
     let output_of = |item: &str| lp.output.get(item).copied().unwrap_or(0.0);
 

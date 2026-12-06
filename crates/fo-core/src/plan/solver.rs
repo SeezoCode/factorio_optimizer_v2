@@ -5,9 +5,10 @@
 //!
 //! A [Program] is plain data (columns with bounds and costs, rows with bounds and coefficients); every [Program::solve]
 //! hands the whole program to a fresh solver, so changing costs or bounds between solves is just changing the data
-//! (the Kotlin version reset the solver before each solve as well: a warm start stalled GLOP on Py's programs). Both
-//! run serially, and an integer program's search is bounded by nodes, not the clock, so the same program gives the
-//! same answer whatever else the machine is doing.
+//! (the Kotlin version reset the solver before each solve as well: a warm start stalled GLOP on Py's programs). Each
+//! solver runs serially, an integer program's search is bounded by nodes, not the clock, and several searches of one
+//! (each with its own seed, [Options::searches]) are told apart by their seeds alone, not by which ran first, so the
+//! same program gives the same answer whatever else the machine is doing and however many cores it has.
 
 use highs_sys::*;
 use std::ffi::CString;
@@ -102,6 +103,90 @@ pub struct Options {
     pub ipm: bool,
     /// Write the program to this file (MPS) before solving it, to try solver settings on it outside.
     pub write_mps: Option<String>,
+    /// An integer program's searches: this many, each with its own random seed (SCIP's randomization/randomseedshift
+    /// 0, 1, ...), the best kept (ties: the lowest seed). Each is bounded by [mip_nodes] alone, so the result depends
+    /// on how many there are, not on how many run at once. 0 or 1: one search, seed 0.
+    pub searches: usize,
+    /// How many of the [searches] run at once; 0: all of them.
+    pub threads: usize,
+    /// Where an integer program's searches report how they go ([TracePoint]).
+    pub trace: Option<Tracer>,
+}
+
+/// How one of an integer program's searches stands: at its start, at each better solution, at a better bound (at
+/// most every half second of the search) and at its end.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct TracePoint {
+    /// Which search (its seed).
+    pub search: usize,
+    /// The search's own seconds so far.
+    pub search_s: f64,
+    pub nodes: usize,
+    /// The best solution's objective (infinite: none yet).
+    pub primal: f64,
+    /// The proven bound: no solution of the program costs less (minus infinity: none yet).
+    pub dual: f64,
+    /// The search ended.
+    pub end: bool,
+}
+
+/// A sink for [TracePoint]s, called from the searches' threads.
+#[derive(Clone)]
+pub struct Tracer(pub std::sync::Arc<dyn Fn(TracePoint) + Send + Sync>);
+
+impl std::fmt::Debug for Tracer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Tracer")
+    }
+}
+
+/// Reports a search's better solutions and bounds to its [Tracer].
+struct Watch {
+    search: usize,
+    tracer: Tracer,
+    /// The search's seconds at the last bound reported.
+    last: f64,
+}
+
+impl russcip::Eventhdlr for Watch {
+    fn get_type(&self) -> russcip::EventMask {
+        russcip::EventMask::BEST_SOL_FOUND | russcip::EventMask::DUAL_BOUND_IMPROVED
+    }
+
+    fn execute(&mut self, model: russcip::Model<russcip::Solving>, _: russcip::SCIPEventhdlr, event: russcip::Event) {
+        use russcip::WithSolvingStats;
+        let t = model.solving_time();
+        let found = event.event_type() == russcip::EventMask::BEST_SOL_FOUND;
+        if !found && t - self.last < 0.5 {
+            return;
+        }
+        self.last = t;
+        // (The solution just found: the primal bound may not have taken it yet.)
+        let primal = if found {
+            unsafe { russcip::ffi::SCIPgetSolOrigObj(model.scip_ptr(), russcip::ffi::SCIPeventGetSol(event.inner())) }
+        } else {
+            model.obj_val()
+        };
+        (self.tracer.0)(TracePoint {
+            search: self.search,
+            search_s: t,
+            nodes: model.n_nodes(),
+            primal: unbounded(primal),
+            dual: unbounded(model.best_bound()),
+            end: false,
+        });
+    }
+}
+
+/// SCIP's infinity (1e20) as f64's.
+fn unbounded(v: f64) -> f64 {
+    if v >= 1e20 {
+        f64::INFINITY
+    } else if v <= -1e20 {
+        f64::NEG_INFINITY
+    } else {
+        v
+    }
 }
 
 impl Program {
@@ -200,8 +285,48 @@ impl Program {
             .collect()
     }
 
+    /// [Options::searches] searches of an integer program, [Options::threads] at a time; the best.
     fn solve_scip(&self, opts: &Options) -> Solution {
-        use russcip::{Model, ObjSense, ProblemCreated, ProblemOrSolving, Retcode, VarType, Variable, WithSolutions};
+        let n = opts.searches.max(1);
+        if n == 1 {
+            return self.solve_scip_seeded(opts, 0);
+        }
+        let workers = if opts.threads == 0 { n } else { opts.threads.min(n) };
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let found: std::sync::Mutex<Vec<(usize, Solution)>> = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|s| {
+            for _ in 0..workers {
+                // (SCIP's own stack needs: the main thread's 8 MB, as one search had.)
+                let _ = std::thread::Builder::new().stack_size(8 << 20).spawn_scoped(s, || loop {
+                    let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if seed >= n {
+                        break;
+                    }
+                    let sol = self.solve_scip_seeded(opts, seed);
+                    found.lock().unwrap_or_else(|e| e.into_inner()).push((seed, sol));
+                });
+            }
+        });
+        let mut found = found.into_inner().unwrap_or_else(|e| e.into_inner());
+        found.sort_by_key(|f| f.0);
+        let best = found
+            .iter()
+            .filter(|f| f.1.status.has_solution())
+            .min_by(|a, b| a.1.objective.total_cmp(&b.1.objective).then(a.0.cmp(&b.0)))
+            .map(|f| f.0);
+        let pick = best.or(found.first().map(|f| f.0));
+        match pick.and_then(|p| found.into_iter().find(|f| f.0 == p)) {
+            Some((_, sol)) => sol,
+            None => Solution { status: Status::Failed, model_status: -1, values: vec![], objective: f64::NAN },
+        }
+    }
+
+    /// One search of an integer program with SCIP, its random seeds shifted by [seed].
+    fn solve_scip_seeded(&self, opts: &Options, seed: usize) -> Solution {
+        use russcip::{
+            Model, ObjSense, ProblemCreated, ProblemOrSolving, Retcode, VarType, Variable, WithSolutions,
+            WithSolvingStats,
+        };
         static MUTE: std::sync::Once = std::sync::Once::new();
         MUTE.call_once(|| unsafe { fo_mute_cxx_stderr() });
         let failed = |code: i32| Solution { status: Status::Failed, model_status: code, values: vec![], objective: f64::NAN };
@@ -231,7 +356,7 @@ impl Program {
             m.add_cons(vs, &cs, finite(row.lo), finite(row.hi), &format!("r{i}"));
         }
         let configured = (|| -> Result<Model<ProblemCreated>, Retcode> {
-            let mut m = m.set_int_param("randomization/randomseedshift", 0)?;
+            let mut m = m.set_int_param("randomization/randomseedshift", seed as i32)?;
             if let Some(t) = opts.time_limit {
                 m = m.set_real_param("limits/time", t)?;
             }
@@ -243,7 +368,19 @@ impl Program {
             }
             Ok(m)
         })();
-        let Ok(m) = configured else { return failed(-1) };
+        let Ok(mut m) = configured else { return failed(-1) };
+        if let Some(tracer) = &opts.trace {
+            let watch = Watch { search: seed, tracer: tracer.clone(), last: f64::NEG_INFINITY };
+            m.include_eventhdlr("fo_watch", "reports better solutions and bounds", Box::new(watch));
+            (tracer.0)(TracePoint {
+                search: seed,
+                search_s: 0.0,
+                nodes: 0,
+                primal: f64::INFINITY,
+                dual: f64::NEG_INFINITY,
+                end: false,
+            });
+        }
         if let Some(s) = &opts.start {
             if s.len() == vars.len() {
                 let sol = m.create_partial_sol();
@@ -258,8 +395,19 @@ impl Program {
             }
         }
         // (SCIP's concurrent mode, deterministic, 4 threads on Py science 1: 20 000 nodes in 204 s for 290.4, the
-        // serial search 107 s for 295.3; the start did not reach its searches.)
+        // serial search 107 s for 295.3; the start did not reach its searches. Hence [Options::searches]: whole
+        // searches side by side, each with the start.)
         let Ok(m) = m.try_solve() else { return failed(-1) };
+        if let Some(tracer) = &opts.trace {
+            (tracer.0)(TracePoint {
+                search: seed,
+                search_s: m.solving_time(),
+                nodes: m.n_nodes(),
+                primal: unbounded(m.obj_val()),
+                dual: unbounded(m.best_bound()),
+                end: true,
+            });
+        }
         let st = m.status();
         let status = match st {
             russcip::Status::Optimal => Status::Optimal,
@@ -499,5 +647,41 @@ mod tests {
         // An infeasible program says so.
         p.add_row(f64::NEG_INFINITY, 1.0, vec![(b, 1.0), (a, 1.0)]);
         assert_eq!(p.solve(&Options::default()).status, Status::Infeasible);
+    }
+
+    #[test]
+    fn searches_side_by_side_answer_the_same_whatever_runs_at_once_and_report_how_they_go() {
+        // A knapsack with many optima of one value: min -sum(v x) with sum(w x) <= cap, x binary.
+        let mut p = Program::new();
+        let items: Vec<(f64, f64)> = (0..24).map(|k| (3.0 + (k % 5) as f64, 2.0 + (k % 7) as f64)).collect();
+        let xs: Vec<usize> = items.iter().map(|&(v, _)| p.add_int_col(0.0, 1.0, -v)).collect();
+        p.add_row(f64::NEG_INFINITY, 31.0, xs.iter().zip(&items).map(|(&x, &(_, w))| (x, w)).collect());
+        let points = std::sync::Arc::new(std::sync::Mutex::new(Vec::<TracePoint>::new()));
+        let sink = points.clone();
+        let tracer = Tracer(std::sync::Arc::new(move |pt| sink.lock().unwrap().push(pt)));
+        let opts = |threads: usize, trace: Option<Tracer>| Options {
+            mip_nodes: Some(200),
+            searches: 3,
+            threads,
+            trace,
+            ..Default::default()
+        };
+        let one = p.solve(&opts(1, Some(tracer)));
+        let three = p.solve(&opts(3, None));
+        assert!(one.status.has_solution());
+        assert_eq!(one.values, three.values);
+        assert_eq!(one.objective, three.objective);
+        // The best of three is no worse than seed 0 alone (the one search there was before).
+        assert!(one.objective <= p.solve(&Options { mip_nodes: Some(200), ..Default::default() }).objective + 1e-9);
+        let pts = points.lock().unwrap();
+        for k in 0..3 {
+            let mine: Vec<&TracePoint> = pts.iter().filter(|t| t.search == k).collect();
+            assert!(mine.first().is_some_and(|t| !t.end && t.primal.is_infinite()), "search {k} starts");
+            let last = mine.last().unwrap();
+            assert!(
+                last.end && last.primal.is_finite() && last.dual <= last.primal + 1e-9,
+                "search {k} ends: {last:?}"
+            );
+        }
     }
 }
