@@ -76,7 +76,9 @@ pub struct PlannerTuning {
     pub surplus_cost_item: f64,
     pub surplus_cost_fluid: f64,
     /// Branch-and-bound nodes the planner's integer program (recipes at whole machines) may search: a work limit, so
-    /// the same job plans the same however busy the machine is.
+    /// the same job plans the same however busy the machine is. HiGHS takes about 0.1 s a node on Py logistic science
+    /// (1531 recipes): 5000 nodes reach an objective of 2097, 1000 or 2500 nodes 2901 (the Kotlin version's SCIP
+    /// searched 20 000 nodes, which HiGHS does not reach in 10 minutes).
     pub fixed_charge_nodes: i64,
     /// Share of the tiles around a machine its belt inserters may take. A recipe whose machines would need more gets
     /// more machines, each with a smaller share (fast machines with productivity need this most).
@@ -123,7 +125,7 @@ impl Default for PlannerTuning {
             supply_cost_fluid: 0.0001,
             surplus_cost_item: 10.0,
             surplus_cost_fluid: 0.1,
-            fixed_charge_nodes: 20_000,
+            fixed_charge_nodes: 5_000,
             access_share: 0.75,
             beacon_side: true,
             di_consumers_per_producer: 0,
