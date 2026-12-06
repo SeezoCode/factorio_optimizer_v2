@@ -937,10 +937,6 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
         .iter()
         .map(|&k| p.add_int_col(0.0, 1.0, (f.area)(&f.choices[k]) / f.choices[k].machine_time()))
         .collect();
-    for (j, &k) in f.cands.iter().enumerate() {
-        // At most 500 machines of a recipe.
-        p.add_row(-INF, 0.0, vec![(x[j], 1.0), (y[j], -500.0 / f.choices[k].machine_time())]);
-    }
     let mut used: HashSet<&str> = f.targets.keys().map(|s| s.as_str()).collect();
     for &k in f.cands {
         used.extend(f.net[k].keys().map(|s| s.as_str()));
@@ -988,6 +984,19 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
     for (i, &c) in &out {
         start[c] = f.start.out.get(*i).copied().unwrap_or(0.0);
     }
+    // x <= big * y, big as small as it can be without cutting off a solution better than the start: every cost is
+    // positive or zero, so a recipe of a better solution costs (its crafts and its fixed charge) no more than the start's
+    // whole objective. At most 500 machines all the same. The smaller big is, the closer the relaxation the solver
+    // branches on is to whole machines (at 500 machines for every recipe, a recipe's fixed charge in the relaxation was
+    // 1/500 of a machine for each machine it ran): Py science 1 at its 5000 nodes, 515.8 with 500, Kotlin's (SCIP's,
+    // at 20000 nodes) 278.7.
+    let start_cost: f64 = start.iter().enumerate().map(|(c, v)| p.cost(c) * v).sum();
+    for (j, &k) in f.cands.iter().enumerate() {
+        let mt = f.choices[k].machine_time();
+        let room = (start_cost - p.cost(y[j])).max(0.0) / p.cost(x[j]).max(1e-12);
+        let big = (500.0 / mt).min(room * (1.0 + 1e-6) + 1e-9).max(start[x[j]]);
+        p.add_row(-INF, 0.0, vec![(x[j], 1.0), (y[j], -big)]);
+    }
     // The clock stays only as a safety net. Whole means within 1e-9: at HiGHS's 1e-6 the program ran Py logistic
     // science's 424 recipes at y below 1e-6, 0.03 machines' worth that each cost a whole machine in the plan (objective
     // 1321, its recipes' whole machines 4376; at 1e-9: 2097 and 2088).
@@ -1001,7 +1010,13 @@ fn fixed_charge(f: FixedCharge) -> Option<FixedChargeSol> {
         ..Default::default()
     });
     if std::env::var("FO_PLAN_TRACE").is_ok() {
-        eprintln!("planner: fixed charge over {} recipes: {} objective {}", f.cands.len(), sol.status, sol.objective);
+        eprintln!(
+            "planner: fixed charge over {} recipes (the start at {:.1}): {} objective {}",
+            f.cands.len(),
+            start_cost,
+            sol.status,
+            sol.objective
+        );
     }
     if !sol.status.has_solution() {
         return None;
